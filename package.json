@@ -1,0 +1,43 @@
+{
+  "name": "smartest-state",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite web",
+    "dev:api": "tsx watch api/src/main.ts",
+    "db:start": "node scripts/database.mjs start",
+    "db:stop": "node scripts/database.mjs stop",
+    "db:migrate": "tsx api/src/migrate.ts",
+    "build": "npm run typecheck && vite build web && tsc -p api",
+    "start": "node api/dist/api/src/main.js",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:integration": "tsx --test tests/*.integration.ts",
+    "typecheck": "tsc --noEmit",
+    "load": "tsx scripts/load.ts",
+    "test:ui": "node --import tsx --test tests/*.browser.ts",
+    "format": "prettier -w \"api/src/*.ts\" \"tests/*.ts\" \"scripts/*.{mjs,ts}\" \"web/src/*.{tsx,ts,css}\" web/vite.config.ts shared/game.ts"
+  },
+  "dependencies": {
+    "pg": "8.16.3",
+    "ws": "8.22.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.0",
+    "@types/pg": "8.16.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@types/ws": "8.18.1",
+    "lucide-react": "0.555.0",
+    "playwright": "^1.63.0",
+    "prettier": "^3.9.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "8.1.0"
+  }
+}

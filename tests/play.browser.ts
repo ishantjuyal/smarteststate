@@ -1,0 +1,81 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium, type Browser, type Page } from 'playwright'
+import { createServer, type ViteDevServer } from 'vite'
+import { fixture } from './fixture.js'
+
+test('Mobile and desktop play, IP preselection, correction, EN/HI and refresh', async () => {
+  const base = 'http://127.0.0.1:5193'
+  const { ports, stop } = await fixture(base)
+  let web: ViteDevServer | undefined, browser: Browser | undefined
+  const issues: string[] = []
+  async function open(region: string, width: number) {
+    const p = await browser!.newPage({
+      viewport: { width, height: 850 },
+      extraHTTPHeaders: { 'cf-ipcountry': 'IN', 'cf-region-code': region },
+    })
+    p.on('pageerror', (e) => issues.push(e.message))
+    p.setDefaultTimeout(8000)
+    await p.goto(base)
+    await p.locator('.selectteam small').waitFor()
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    return p
+  }
+  async function snap(p: Page, name: string) {
+    await p.screenshot({ path: '.local/' + name + '.png', fullPage: true })
+  }
+  try {
+    web = await createServer({
+      root: 'web',
+      server: { port: 5193, proxy: { '/api': { target: 'http://127.0.0.1:' + ports[0], ws: true } } },
+      logLevel: 'error',
+    })
+    await web.listen()
+    browser = await chromium.launch()
+    const a = await open('MH', 1320)
+    const b = await open('PB', 390)
+    await snap(a, 'landing')
+    await snap(b, 'landing-mobile')
+    assert.match(await a.locator('.selectteam').innerText(), /Maharashtra/)
+    await a.locator('.selectteam').click()
+    await a.locator('.search input').fill('Kerala')
+    await a.locator('.teamlist button').click()
+    await a.locator('.primary').click()
+    await a.getByText('Finding an opponent').waitFor()
+    await b.locator('.language select').selectOption('hi')
+    assert.match(await b.locator('.selectteam').innerText(), /पंजाब/)
+    await b.locator('.primary').click()
+    for (let round = 0; round < 5; round++) {
+      await a.locator('.answers button:enabled').first().waitFor()
+      await b.locator('.answers button:enabled').first().waitFor()
+      assert.equal(await a.locator('.answers button').count(), 4)
+      assert.match(await b.locator('h3').innerText(), /[ऀ-ॿ]/)
+      if (round === 0) {
+        await snap(b, 'question-hi')
+        await a.keyboard.press('1')
+        await a.locator('.selected').waitFor()
+        await a.reload()
+        await a.locator('.selected').waitFor()
+        assert.equal(await b.locator('.right').count(), 0)
+      } else await a.locator('.answers button').first().click()
+      await b.locator('.answers button').last().click()
+      await Promise.all([a, b].map((p) => p.locator('.right').waitFor()))
+      assert.equal(await a.locator('.right b').innerText(), await b.locator('.right b').innerText())
+    }
+    await a.getByText('Play again').waitFor()
+    await b.getByText('फिर खेलें').waitFor()
+    await snap(a, 'result')
+    await a.getByText('Back home').click()
+    await a.locator('.selectteam').waitFor()
+    assert.equal(await a.locator('.selectteam').innerText(), 'Kerala')
+    assert.ok(await a.locator('.selectteam').isDisabled())
+    await a.locator('nav').getByText('Rankings').click()
+    await a.locator('table tbody tr').first().waitFor()
+    assert.equal(await a.locator('table tbody tr').count(), 36)
+    assert.deepEqual(issues, [])
+  } finally {
+    await browser?.close()
+    await web?.close()
+    await stop()
+  }
+})

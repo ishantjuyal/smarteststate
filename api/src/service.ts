@@ -1,0 +1,373 @@
+import type { PoolClient } from 'pg'
+import { pool, tx } from './db.js'
+import {
+  advance,
+  answer,
+  calendar,
+  createGame,
+  deck,
+  now,
+  ready,
+  view,
+  type Game,
+  type Card,
+  type Player,
+} from './engine.js'
+import { record } from './rankings.js'
+import { teams, type Action, type View } from '../../shared/game.js'
+
+type Guest = Player & {
+  season: string | null
+  match_id: string | null
+  queued_at: string | null
+  seen_at: string
+  rating: number
+  recent: string[]
+  cooldown: string
+}
+type Match = { state: Game; deck: Card[] }
+const guestFields = 'id,team,lang,season::text,match_id,queued_at,seen_at,rating,recent,cooldown'
+const terminal = (g: Game) => g.phase === 'aborted' || g.phase === 'done'
+export class GameError extends Error {}
+export const validId = (v: unknown): v is string =>
+  typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)
+export function parseAction(input: string): Action {
+  let a
+  try {
+    a = JSON.parse(input)
+  } catch {
+    throw new GameError('invalid')
+  }
+  switch (a?.type) {
+    case 'sync':
+    case 'pulse':
+    case 'cancel':
+      return a
+    case 'join':
+      if (
+        typeof a.team === 'string' &&
+        Object.hasOwn(teams, a.team) &&
+        ['en', 'hi'].includes(a.lang) &&
+        ['practice', 'recorded', 'live'].includes(a.mode)
+      )
+        return a
+      break
+    case 'answer':
+      if (
+        !Number.isInteger(a.round) ||
+        a.round < 0 ||
+        a.round > 4 ||
+        !Number.isInteger(a.choice) ||
+        a.choice < 0 ||
+        a.choice > 3
+      )
+        break
+      if (validId(a.id)) return a
+      break
+    case 'ready':
+    case 'leave':
+      if (validId(a.id)) return a
+  }
+  throw new GameError('invalid')
+}
+function lobby(p: Guest): View {
+  const season = calendar(now()).season
+  return {
+    phase: p.queued_at && p.season === season && +p.seen_at > now() - 25000 ? 'queue' : 'home',
+    team: p.season === season ? p.team : null,
+    season,
+    since: Number(p.queued_at),
+  }
+}
+export async function snapshot(id: string): Promise<View> {
+  const {
+    rows: [row],
+  } = await pool.query<Guest & Match>(
+    `select ${guestFields
+      .split(',')
+      .map((f) => 'p.' + f)
+      .join(',')},m.state,m.deck
+    from championship.guests p left join championship.matches m on p.match_id=m.id where p.id=$1`,
+    [id],
+  )
+  if (!row) return { phase: 'home', season: calendar(now()).season, team: null }
+  if (!row.state) return lobby(row)
+  return view(
+    row.state,
+    row.deck,
+    row.state.players.findIndex((p) => p.id === id),
+  )
+}
+async function notify(db: PoolClient, id: string, v: View) {
+  await db.query("select pg_notify('championship_updates',$1)", [JSON.stringify({ id, view: v })])
+}
+async function publish(db: PoolClient, g: Game, cards: Card[]) {
+  for (const [index, p] of g.players.entries()) if (p.id) await notify(db, p.id, view(g, cards, index))
+}
+async function create(db: PoolClient, guests: Guest[], recorded?: Match) {
+  const season = calendar(now()).season
+  const players = guests.map(({ id, team, lang }) => ({ id, team, lang }))
+  const mode = recorded ? 'recorded' : guests.length === 2 ? 'live' : 'practice'
+  const cards =
+    recorded?.deck ??
+    deck(
+      guests.flatMap((p) => p.recent),
+      mode === 'practice' && players[0].lang === 'en',
+    )
+  if (recorded) {
+    const rival = recorded.state.players.find((p) => p.team !== players[0].team)!
+    players.push({ id: '', lang: players[0].lang, team: rival.team })
+  }
+  const g = createGame(players, mode, season, now())
+  if (recorded) {
+    const i = recorded.state.players.findIndex((p) => p.team === players[1].team)
+    g.replay = recorded.state.picks.map((r) => r[i])
+    g.ready[1] = true
+  }
+  await db.query('insert into championship.matches(id,state,deck,next_at) values($1,$2,$3,$4)', [
+    g.id,
+    g,
+    JSON.stringify(cards),
+    g.due,
+  ])
+  await db.query('update championship.guests set match_id=$1,queued_at=null where id=any($2::uuid[])', [
+    g.id,
+    guests.map((p) => p.id),
+  ])
+  await publish(db, g, cards)
+}
+// Both guest rows are locked until the new game and both assignments commit.
+async function pair(db: PoolClient, p: Guest) {
+  const {
+    rows: [other],
+  } = await db.query<Guest>(
+    `select ${guestFields} from championship.guests
+    where queued_at is not null and team<>$1 and season=$2 and seen_at>$3
+      and (abs(rating-$4::real)<=0.20 or queued_at<=$5 or $6)
+    order by queued_at limit 1 for update skip locked`,
+    [p.team, p.season, now() - 25000, p.rating, now() - 4000, Number(p.queued_at) <= now() - 4000],
+  )
+  if (other) await create(db, [other, p])
+  return Boolean(other)
+}
+async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'join' }> | { type: 'cancel' }) {
+  const time = now(),
+    { season } = calendar(time)
+  await db.query('insert into championship.guests(id,seen_at) values($1,$2) on conflict do nothing', [
+    id,
+    time,
+  ])
+  const {
+    rows: [p],
+  } = await db.query<Guest>(`select ${guestFields} from championship.guests where id=$1 for update`, [id])
+  if (p.match_id) {
+    const {
+      rows: [match],
+    } = await db.query<Match>('select state,deck from championship.matches where id=$1', [p.match_id])
+    if (!terminal(match.state)) {
+      await notify(
+        db,
+        id,
+        view(
+          match.state,
+          match.deck,
+          match.state.players.findIndex((p) => p.id === id),
+        ),
+      )
+      return
+    }
+  }
+  if (a.type === 'cancel') {
+    await db.query('update championship.guests set queued_at=null,match_id=null where id=$1', [id])
+    return notify(db, id, lobby({ ...p, queued_at: null }))
+  }
+  if (p.season === season && p.team !== a.team) throw new GameError('locked')
+  if (a.mode === 'live' && +p.cooldown > time) throw new GameError('cooldown')
+  const since = p.season === season && +p.seen_at > time - 25000 && p.queued_at ? Number(p.queued_at) : time
+  if (a.mode === 'recorded' && time - since < 8000) throw new GameError('early')
+  const {
+    rows: [updated],
+  } = await db.query<Guest>(
+    `update championship.guests set
+    team=case when $6 then $2 else team end,season=case when $6 then $3::date else season end,
+    lang=$4,seen_at=$5,queued_at=case when $6 then $7::bigint else null end,match_id=null
+    where id=$1 returning ${guestFields}`,
+    [id, a.team, season, a.lang, time, a.mode === 'live', since],
+  )
+  if (a.mode === 'live') {
+    if (!(await pair(db, updated))) await notify(db, id, lobby(updated))
+  } else {
+    let recorded
+    if (a.mode === 'recorded') {
+      const { rows } = await db.query<Match>(
+        `select state,deck from championship.matches
+        where finished_at is not null and state->>'reason'='ranked' and void_reason is null
+        and state#>>'{players,0,id}'<>$1 and state#>>'{players,1,id}'<>$1
+        order by finished_at desc limit 1`,
+        [id],
+      )
+      recorded = rows[0]
+      if (!recorded) throw new GameError('noRecording')
+    }
+    await create(db, [{ ...updated, team: a.team }], recorded)
+  }
+}
+async function abandon(db: PoolClient, ids: string[]) {
+  if (ids.length)
+    await db.query(
+      `update championship.guests set
+    cooldown=case when abandoned>=2 then $2 else cooldown end,
+    abandoned=case when abandoned>=2 then 0 else abandoned+1 end where id=any($1::uuid[])`,
+      [ids, now() + 60000],
+    )
+}
+// One DB round trip even when several matches expire together. Each notification contains
+// only the public view for its recipient and becomes visible after the transaction commits.
+async function save(db: PoolClient, matches: Match[]) {
+  if (!matches.length) return
+  await record(
+    db,
+    matches.filter((m) => m.state.phase === 'done'),
+  )
+  const updates = matches.map(({ state: g, deck: cards }) => ({
+    id: g.id,
+    state: g,
+    due: terminal(g) ? null : g.due,
+    events:
+      g.phase === 'paired'
+        ? []
+        : g.players.flatMap((p, i) => (p.id ? [{ id: p.id, view: view(g, cards, i) }] : [])),
+  }))
+  await db.query(
+    `with updates as (
+      select * from jsonb_to_recordset($1) as x(id uuid,state jsonb,due bigint,events jsonb)
+    ), saved as (
+      update championship.matches m set state=u.state,next_at=u.due,
+        finished_at=case when u.due is null then now() end
+        from updates u where m.id=u.id returning u.events
+    )
+    select pg_notify('championship_updates',event::text) from saved, jsonb_array_elements(events) event`,
+    [JSON.stringify(updates)],
+  )
+}
+// Heartbeats can arrive in a burst after a reconnect. Keep only the most recent
+// per guest and use one pool slot for bounded batches. Never block an answer on a pulse.
+const heartbeats = new Map<string, number>()
+export async function flushPresence() {
+  if (!heartbeats.size) return
+  const batch = Array.from(heartbeats)
+  heartbeats.clear()
+  for (let offset = 0; offset < batch.length; offset += 500) {
+    const rows = batch.slice(offset, offset + 500)
+    await pool.query(
+      `with incoming as (
+         select g.id, h.stamp from unnest($1::uuid[], $2::bigint[]) h(id, stamp)
+         join championship.guests g on g.id=h.id
+         where g.seen_at<h.stamp and (g.queued_at is not null or g.match_id is not null)
+         for update of g skip locked
+       )
+       update championship.guests g set seen_at=i.stamp from incoming i where g.id=i.id`,
+      [rows.map(([id]) => id), rows.map(([, stamp]) => stamp)],
+    )
+  }
+}
+
+export async function command(id: string, a: Action, received: number) {
+  if (a.type === 'pulse') {
+    heartbeats.set(id, received)
+    return
+  }
+  if (a.type === 'sync') return
+  await tx(async (db) => {
+    if (a.type === 'join' || a.type === 'cancel') return queue(db, id, a)
+    if (!('id' in a)) return
+    const {
+      rows: [match],
+    } = await db.query<Match>(
+      `select state,deck from championship.matches
+      where id=$1 and id=(select match_id from championship.guests where id=$2) for update`,
+      [a.id, id],
+    )
+    if (!match) throw new GameError('stale')
+    const { state: g, deck: cards } = match
+    const side = g.players.findIndex((p) => p.id === id)
+    if (side === -1 || terminal(g)) throw new GameError('stale')
+    if (a.type === 'ready') {
+      if (!ready(g, cards, side, now())) return
+    } else if (a.type === 'leave') {
+      if (g.phase === 'reveal' && g.round === 4) return
+      g.phase = 'aborted'
+      if (g.mode === 'live') await abandon(db, [id])
+    } else if (a.type === 'answer') {
+      if (!answer(g, cards, side, a.round, a.choice, received)) throw new GameError('stale')
+    }
+    await save(db, [match])
+  })
+}
+// Any replica can pick up deadlines after a restart. No timer per client.
+export async function tick() {
+  return tx(async (db) => {
+    const { rows } = await db.query<Match>(
+      `select state,deck from championship.matches
+      where next_at<=$1 order by next_at limit 16 for update skip locked`,
+      [now()],
+    )
+    const leavers: string[] = []
+    for (const { state: g, deck } of rows) {
+      advance(g, deck, now())
+      if (g.mode === 'live' && g.phase === 'aborted')
+        leavers.push(...g.players.filter((_, i) => !g.ready[i]).map((p) => p.id))
+    }
+    const completed = rows.filter(({ state: g }) => g.mode === 'live' && g.phase === 'done')
+    if (completed.length) {
+      const { rows: offline } = await db.query(
+        `select id from championship.guests
+          where match_id=any($1::uuid[]) and seen_at<$2`,
+        [completed.map((m) => m.state.id), now() - 16000],
+      )
+      const missing = new Set(offline.map((p) => p.id))
+      for (const { state: g } of completed) {
+        g.players.forEach((p, i) => {
+          if (missing.has(p.id) && !g.picks.at(-1)![i]) {
+            g.phase = 'aborted'
+            leavers.push(p.id)
+          }
+        })
+      }
+    }
+    await abandon(db, leavers)
+    await save(db, rows)
+    return rows.length
+  })
+}
+// Retry simultaneous joins skipped by row locks and widen the skill band.
+export async function sweep() {
+  const { season } = calendar(now())
+  await tx(async (db) => {
+    const {
+      rows: [p],
+    } = await db.query<Guest>(
+      `select ${guestFields} from championship.guests
+      where queued_at is not null and season=$1 and seen_at>$2
+      order by queued_at limit 1 for update skip locked`,
+      [season, now() - 25000],
+    )
+    if (p) await pair(db, p)
+  })
+}
+
+// Abandoned tabs must not accumulate in the queue index or block account deletion.
+export async function expireQueue() {
+  const time = now()
+  const { season } = calendar(time)
+  await tx(async (db) => {
+    const { rows } = await db.query<Guest>(
+      `update championship.guests set queued_at=null
+      where id in (select id from championship.guests where queued_at is not null
+        and (seen_at<$1 or season<>$2) limit 500 for update skip locked)
+      returning ${guestFields}`,
+      [time - 25000, season],
+    )
+    for (const p of rows) if (+p.seen_at >= time - 25000) await notify(db, p.id, lobby(p))
+  })
+}

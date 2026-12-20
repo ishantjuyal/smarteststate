@@ -1,0 +1,85 @@
+export const teams: Record<string, [string, string]> = {
+  AN: ['Andaman and Nicobar Islands', 'अंडमान और निकोबार द्वीपसमूह'],
+  AP: ['Andhra Pradesh', 'आंध्र प्रदेश'],
+  AR: ['Arunachal Pradesh', 'अरुणाचल प्रदेश'],
+  AS: ['Assam', 'असम'],
+  BR: ['Bihar', 'बिहार'],
+  CH: ['Chandigarh', 'चंडीगढ़'],
+  CG: ['Chhattisgarh', 'छत्तीसगढ़'],
+  DN: ['Dadra and Nagar Haveli and Daman and Diu', 'दादरा और नगर हवेली और दमन और दीव'],
+  DL: ['Delhi', 'दिल्ली'],
+  GA: ['Goa', 'गोवा'],
+  GJ: ['Gujarat', 'गुजरात'],
+  HR: ['Haryana', 'हरियाणा'],
+  HP: ['Himachal Pradesh', 'हिमाचल प्रदेश'],
+  JK: ['Jammu and Kashmir', 'जम्मू और कश्मीर'],
+  JH: ['Jharkhand', 'झारखंड'],
+  KA: ['Karnataka', 'कर्नाटक'],
+  KL: ['Kerala', 'केरल'],
+  LA: ['Ladakh', 'लद्दाख'],
+  LD: ['Lakshadweep', 'लक्षद्वीप'],
+  MP: ['Madhya Pradesh', 'मध्य प्रदेश'],
+  MH: ['Maharashtra', 'महाराष्ट्र'],
+  MN: ['Manipur', 'मणिपुर'],
+  ML: ['Meghalaya', 'मेघालय'],
+  MZ: ['Mizoram', 'मिज़ोरम'],
+  NL: ['Nagaland', 'नागालैंड'],
+  OD: ['Odisha', 'ओडिशा'],
+  PY: ['Puducherry', 'पुदुचेरी'],
+  PB: ['Punjab', 'पंजाब'],
+  RJ: ['Rajasthan', 'राजस्थान'],
+  SK: ['Sikkim', 'सिक्किम'],
+  TN: ['Tamil Nadu', 'तमिलनाडु'],
+  TS: ['Telangana', 'तेलंगाना'],
+  TR: ['Tripura', 'त्रिपुरा'],
+  UP: ['Uttar Pradesh', 'उत्तर प्रदेश'],
+  UK: ['Uttarakhand', 'उत्तराखंड'],
+  WB: ['West Bengal', 'पश्चिम बंगाल'],
+}
+export type Lang = 'en' | 'hi'
+export type Mode = 'live' | 'practice' | 'recorded'
+export type Category = 'maths' | 'gk' | 'logic'
+export type Score = { correct: number; ms: number }
+export type Question = { stem: string; options: string[] }
+export type Reason = 'ranked' | 'practice' | 'recorded' | 'daily' | 'pair' | 'incomplete' | 'void'
+export type Lobby = { phase: 'home' | 'queue'; team: string | null; season: string; since?: number }
+export type MatchView = {
+  phase: 'paired' | 'round' | 'reveal' | 'done' | 'aborted'
+  id: string
+  mode: Mode
+  season: string
+  lang: Lang
+  teams: string[]
+  scores: Score[]
+  round: number
+  starts: number
+  due: number
+  choice: number | null
+  category: Category
+  duration: number
+  question?: Question
+  solution?: { option: number; explanation: string; choices: (number | null)[] }
+  reason?: Reason
+  verdict?: 'win' | 'draw' | 'loss'
+  elapsed: number
+}
+export type View = Lobby | MatchView
+export type Standing = {
+  team: string
+  rank: number | null
+  score: number
+  players: number
+  played: number
+  wins: number
+  draws: number
+  accuracy: Record<Category, number>
+}
+export type Board = { season: string; previous: string; rows: Standing[] }
+export type Action =
+  | { type: 'join'; mode: Mode; lang: Lang; team: string }
+  | { type: 'cancel' }
+  | { type: 'sync' }
+  | { type: 'pulse' }
+  | { type: 'ready' | 'leave'; id: string }
+  | { type: 'answer'; id: string; round: number; choice: number }
+export type Message = { now: number; view?: View; error?: string; suggestion?: string }

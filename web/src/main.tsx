@@ -1,0 +1,859 @@
+import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowRight,
+  ChevronDown,
+  Check,
+  Globe2,
+  MapPin,
+  Gamepad2,
+  Trophy,
+  HelpCircle,
+  Search,
+  X,
+  Target,
+  LoaderCircle,
+  Shield,
+  Hourglass,
+  Share2,
+  Copy,
+  Timer,
+  Flag,
+  LockKeyhole,
+  RotateCcw,
+  BookOpen,
+  Brain,
+  Calculator,
+  Play,
+  Medal,
+  CheckCircle2,
+  Users,
+} from 'lucide-react'
+import {
+  teams,
+  type Lang,
+  type Mode,
+  type Board,
+  type MatchView,
+  type Action,
+  type Reason,
+} from '../../shared/game'
+import { useGame, track } from './useGame'
+import './style.css'
+
+const labels = (lang: Lang) => (en: string, hi: string) => (lang === 'hi' ? hi : en)
+const name = (team: string, lang: Lang) => teams[team]?.[lang === 'hi' ? 1 : 0] || team
+const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
+function Clock({ time, children }: { time: () => number; children: (t: number) => ReactNode }) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => tick((x) => x + 1), 100)
+    return () => clearInterval(id)
+  }, [])
+  return children(time())
+}
+function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = ref.current!
+    el.showModal()
+    el.querySelector('input')?.focus()
+    return () => el.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose()
+      }}
+    >
+      <div className="modal">
+        <div className="row">
+          <h2>{title}</h2>
+          <button className="icon" aria-label="Close" onClick={onClose}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+function Standings({ lang, full, more }: { lang: Lang; full: boolean; more: () => void }) {
+  const l = labels(lang)
+  const [previous, setPrevious] = useState(false)
+  const [board, setBoard] = useState<Board>()
+  const [failed, fail] = useState(false)
+  useEffect(() => {
+    let alive = true
+    async function get() {
+      try {
+        const r = await fetch('/api/rankings' + (previous ? '?season=previous' : ''))
+        if (!r.ok) throw Error()
+        const data = await r.json()
+        if (alive) {
+          setBoard(data)
+          fail(false)
+        }
+      } catch {
+        if (alive) fail(true)
+      }
+    }
+    get()
+    const timer = setInterval(() => {
+      if (!document.hidden) get()
+    }, 30000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [previous])
+  const rows = board?.rows || []
+  const sorted = [
+    ...rows.map((r) => r.team),
+    ...Object.keys(teams).filter((t) => !rows.find((r) => r.team === t)),
+  ]
+  return (
+    <section className={'standings ' + (full ? 'expanded' : '')}>
+      <div className="row boardhead">
+        <h2>
+          <Trophy />
+          {l('State rankings', 'राज्य रैंकिंग')}
+        </h2>
+        {full ? (
+          <select
+            value={Number(previous)}
+            onChange={(e) => setPrevious(Boolean(Number(e.target.value)))}
+            aria-label="Season"
+          >
+            <option value="0">{l('This week', 'इस सप्ताह')}</option>
+            <option value="1">{l('Last week', 'पिछले सप्ताह')}</option>
+          </select>
+        ) : (
+          <button onClick={more} className="text">
+            {l('View all teams', 'सभी टीमें')} <ArrowRight />
+          </button>
+        )}
+      </div>
+      {full && board && (
+        <p>
+          {l('Week of', 'सप्ताह शुरू')} {board.season} · IST
+        </p>
+      )}
+      {failed ? (
+        <p>{l('Unable to load standings. Retrying…', 'रैंकिंग फिर से लोड हो रही है…')}</p>
+      ) : !board ? (
+        <p>…</p>
+      ) : (
+        <>
+          {!rows.some((r) => r.rank) && (
+            <div className="empty">
+              <Medal size={30} />
+              <div>
+                <strong>{l('The race is open', 'मुकाबला खुला है')}</strong>
+                <div>
+                  {l(
+                    'Teams earn a rank after 30 players and 100 ranked matches this week.',
+                    'इस सप्ताह 30 खिलाड़ी और 100 रैंक वाले मैच होने पर टीम को रैंक मिलेगी।',
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+          {(full || rows.length > 0) && (
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>{l('Team', 'टीम')}</th>
+                    <th>{l('Players', 'खिलाड़ी')}</th>
+                    <th>{l('Matches', 'मैच')}</th>
+                    <th>{l('Adjusted', 'स्कोर')}</th>
+                    {full && (
+                      <>
+                        <th>{l('Maths', 'गणित')}</th>
+                        <th>{l('India GK', 'भारत')}</th>
+                        <th>{l('Logic', 'तर्क')}</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(full ? sorted : sorted.slice(0, Math.min(rows.length, 3))).map((t) => {
+                    const r = rows.find((r) => r.team === t)
+                    return (
+                      <tr key={t}>
+                        <td>{r?.rank ?? '—'}</td>
+                        <td>
+                          {name(t, lang)}
+                          {!r?.rank && <small>{l('Provisional', 'अनंतिम')}</small>}
+                        </td>
+                        <td>{r?.players ?? 0}</td>
+                        <td>{r?.played ?? 0}</td>
+                        <td>{r ? r.score.toFixed(1) + '%' : '—'}</td>
+                        {full &&
+                          (['maths', 'gk', 'logic'] as const).map((k) => (
+                            <td key={k}>{r ? r.accuracy[k] + '%' : '—'}</td>
+                          ))}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+      <p className="fine">
+        {l(
+          'Ranks reflect the players who took part. They say nothing about the intelligence of a state’s population.',
+          'रैंक सिर्फ़ भाग लेने वाले खिलाड़ियों का प्रदर्शन दिखाती हैं। ये किसी राज्य के लोगों की बुद्धिमत्ता का माप नहीं हैं।',
+        )}
+      </p>
+    </section>
+  )
+}
+function Game({
+  v,
+  send,
+  time,
+  busy,
+  report,
+}: {
+  v: MatchView
+  send: (a: Action) => void
+  time: () => number
+  busy: boolean
+  report: () => void
+}) {
+  const { lang, question, solution, teams: ids, scores } = v
+  const l = labels(lang)
+  const [copied, setCopied] = useState(false)
+  const solo = v.mode === 'practice'
+  const cat = { maths: l('Mental maths', 'गणित'), gk: l('India GK', 'भारत ज्ञान'), logic: l('Logic', 'तर्क') }
+  const reason: Record<Reason, string> = {
+    ranked: l('Counts towards your state’s rank', 'आपकी टीम के लिए गिना गया'),
+    practice: l('Solo practice · Unranked', 'एकल अभ्यास · बिना रैंक'),
+    recorded: l('Recorded challenge · Unranked', 'रिकॉर्ड किया गया मुकाबला · बिना रैंक'),
+    pair: l('Unranked · Pair limit reached', 'इस जोड़ी की सीमा पूरी हुई'),
+    daily: l('Unranked · Daily limit reached', 'आज की सीमा पूरी हुई'),
+    incomplete: l('Unranked · Incomplete game', 'अधूरा मैच'),
+    void: l('Unranked · Result removed', 'परिणाम हटा दिया गया'),
+  }
+  const leave = () => {
+    if (confirm(l('Leave this match? It will not count.', 'मैच छोड़ें? नतीजा नहीं गिना जाएगा।')))
+      send({ type: 'leave', id: v.id })
+  }
+  function choose(choice: number) {
+    if (!busy && v.phase === 'round' && v.choice === null && time() >= v.starts && time() < v.due)
+      send({ type: 'answer', id: v.id, round: v.round, choice })
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (!document.querySelector('dialog[open]') && !e.repeat && /^[1-4]$/.test(e.key)) choose(+e.key - 1)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  async function share() {
+    track('share_clicked', lang, ids[0], v.mode)
+    const url = location.origin + '/?ref=match'
+    const text =
+      (solo
+        ? name(ids[0], lang) + ' ' + scores[0].correct + '/5'
+        : name(ids[0], lang) + ' ' + scores[0].correct + '–' + scores[1].correct + ' ' + name(ids[1], lang)) +
+      ' · ' +
+      Math.round(v.elapsed / 1000) +
+      's · ' +
+      reason[v.reason!] +
+      '\n' +
+      l('Play for your state on Smartest State!', 'Smartest State पर अपने राज्य के लिए खेलें!')
+    try {
+      if (navigator.share) await navigator.share({ title: 'Smartest State', text, url })
+      else {
+        await navigator.clipboard.writeText(text + ' ' + url)
+        setCopied(true)
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError')
+        prompt(l('Copy your result', 'नतीजा कॉपी करें'), text + ' ' + url)
+    }
+  }
+  const matchup = (
+    <div className="matchup">
+      {ids.map((t, i) => (
+        <div key={i}>
+          <small>
+            {i === 0
+              ? l('You', 'आप')
+              : v.mode === 'recorded'
+                ? l('Recorded', 'रिकॉर्डिंग')
+                : l('Opponent', 'प्रतिद्वंद्वी')}
+          </small>
+          <strong>{name(t, lang)}</strong>
+          <b>
+            {scores[i].correct}
+            {solo ? '/5' : ''}
+          </b>
+        </div>
+      ))}
+    </div>
+  )
+  if (v.phase === 'paired')
+    return (
+      <div className="panel center">
+        <LoaderCircle className="spin" />
+        <h2>{l('Get ready…', 'तैयार हो जाइए…')}</h2>
+        {matchup}
+      </div>
+    )
+  if (v.phase === 'done' || v.phase === 'aborted')
+    return (
+      <div className="panel center">
+        <Trophy size={48} color="#ef681e" />
+        <h2>
+          {v.phase === 'aborted'
+            ? l('Match ended early', 'मैच बीच में समाप्त हुआ')
+            : solo
+              ? l('Practice complete', 'अभ्यास पूरा')
+              : v.verdict === 'win'
+                ? l('You won!', 'आप जीत गए!')
+                : v.verdict === 'draw'
+                  ? l('It’s a draw', 'बराबरी हुई')
+                  : l('Your opponent won', 'प्रतिद्वंद्वी जीत गया')}
+        </h2>
+        {v.phase === 'done' ? (
+          <>
+            {matchup}
+            <div className="stat">
+              {scores.map((s, i) => (
+                <p key={i}>
+                  {s.correct * 20}% {l('accuracy', 'सही')}
+                  <br />
+                  {seconds(s.ms)} {l('on correct answers', 'सही जवाबों में')}
+                </p>
+              ))}
+            </div>
+            <p>{reason[v.reason!]}</p>
+            <button className="secondary" onClick={share}>
+              {copied ? <Copy /> : <Share2 />}
+              {copied ? l('Result copied', 'कॉपी किया') : l('Share result', 'नतीजा शेयर करें')}
+            </button>
+          </>
+        ) : (
+          <p>
+            {l(
+              'One player left or didn’t connect. No points awarded.',
+              'एक खिलाड़ी नहीं जुड़ सका या चला गया। कोई अंक नहीं मिले।',
+            )}
+          </p>
+        )}
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={() => send({ type: 'join', team: ids[0], lang, mode: solo ? 'practice' : 'live' })}
+        >
+          <RotateCcw />
+          {l('Play again', 'फिर खेलें')}
+        </button>
+        <button className="text" onClick={() => send({ type: 'cancel' })}>
+          {l('Back home', 'होम')}
+        </button>
+        <button className="text" onClick={report}>
+          <Flag />
+          {l('Report', 'रिपोर्ट')}
+        </button>
+      </div>
+    )
+  return (
+    <div className="panel">
+      <div className="row">
+        <span className="eyebrow">
+          {solo
+            ? l('Practice', 'अभ्यास')
+            : v.mode === 'recorded'
+              ? l('Recorded challenge', 'रिकॉर्ड मुकाबला')
+              : l('Live match', 'लाइव मैच')}
+        </span>
+        <button className="icon" aria-label="Leave match" onClick={leave}>
+          <X />
+        </button>
+      </div>
+      {matchup}
+      <Clock time={time}>
+        {(now) => {
+          const left = Math.min(v.duration, Math.max(0, v.due - now))
+          return (
+            <>
+              <div className="row">
+                <strong>
+                  {v.round + 1} / 5　{cat[v.category]}
+                </strong>
+                <div className="dots">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <i className={i <= v.round ? 'lit' : ''} key={i} />
+                  ))}
+                </div>
+                <b>
+                  <Timer size={16} /> {Math.ceil(left / 1000)}s
+                </b>
+              </div>
+              <progress aria-label="Time" max={solution ? 2000 : v.duration} value={left} />
+              <h3 aria-live="polite">{question?.stem}</h3>
+              <div className="answers">
+                {question?.options.map((o, i) => (
+                  <button
+                    key={i}
+                    disabled={busy || !!solution || v.choice !== null || now < v.starts || left <= 0}
+                    onClick={() => choose(i)}
+                    className={
+                      solution?.option === i
+                        ? 'right'
+                        : v.choice === i
+                          ? solution
+                            ? 'wrong'
+                            : 'selected'
+                          : ''
+                    }
+                  >
+                    <b>{i + 1}</b>
+                    {o}
+                    {solution?.option === i ? (
+                      <Check />
+                    ) : v.choice === i ? (
+                      solution ? (
+                        <X />
+                      ) : (
+                        <LockKeyhole />
+                      )
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+              <div className="feedback" role="status">
+                {solution ? (
+                  <>
+                    <strong>
+                      {solution.choices
+                        .map(
+                          (c, i) =>
+                            (i === 0 ? l('You', 'आप') : l('Opponent', 'प्रतिद्वंद्वी')) +
+                            ' — ' +
+                            (c === null
+                              ? l('time up', 'समय समाप्त')
+                              : c === solution.option
+                                ? l('correct', 'सही')
+                                : l('incorrect', 'गलत')),
+                        )
+                        .join(' · ')}
+                    </strong>
+                    <p>{solution.explanation}</p>
+                  </>
+                ) : v.choice !== null ? (
+                  l(
+                    'Answer locked. Waiting for your opponent…',
+                    'जवाब दर्ज हुआ। प्रतिद्वंद्वी की प्रतीक्षा है…',
+                  )
+                ) : left === 0 ? (
+                  l('Time’s up', 'समय समाप्त')
+                ) : (
+                  l('Choose one answer', 'एक उत्तर चुनें')
+                )}
+              </div>
+            </>
+          )
+        }}
+      </Clock>
+      <button className="text" onClick={report}>
+        <Flag />
+        {l('Report question', 'सवाल की रिपोर्ट करें')}
+      </button>
+    </div>
+  )
+}
+function App() {
+  const { view: v, send, error, pending, offline, time, suggestion } = useGame()
+  const [lang, language] = useState<Lang>(localStorage.getItem('lang') === 'hi' ? 'hi' : 'en')
+  const [team, choose] = useState('')
+  const [page, setPage] = useState('play')
+  const [modal, show] = useState('')
+  const [search, filter] = useState('')
+  const [round, setRound] = useState<number>()
+  const [notice, notify] = useState('')
+  const landed = useRef(false)
+  useEffect(() => {
+    if (v && home && !landed.current) {
+      landed.current = true
+      track('landing_view', lang, locked || '')
+      if (new URLSearchParams(location.search).has('ref')) track('referred_visit', lang)
+    }
+  }, [v])
+  const l = labels(lang)
+  const home = !v || v.phase === 'home'
+  const locked = v && 'team' in v ? v.team : null
+  const chosen = locked || team || suggestion
+  const detected = !locked && !team && !!suggestion
+  const messages: Record<string, string> = {
+    stale: l('Answer too late or already locked.', 'समय समाप्त या जवाब पहले से दर्ज है।'),
+    retry: l('Could not save. Please try again.', 'कृपया फिर कोशिश करें।'),
+    cooldown: l('Too many early exits. Try again in a minute.', 'एक मिनट बाद फिर कोशिश करें।'),
+    locked: l('Your team is locked for this season.', 'इस सप्ताह टीम तय हो चुकी है।'),
+    slow: l('Please wait a few seconds.', 'कुछ सेकंड रुकें।'),
+    noRecording: l(
+      'No recorded match yet. Try solo practice.',
+      'अभी कोई रिकॉर्डिंग नहीं है। एकल अभ्यास करें।',
+    ),
+  }
+  const report = () => {
+    setRound(v && 'round' in v ? v.round : undefined)
+    show('report')
+  }
+  useEffect(() => {
+    document.documentElement.lang = lang
+    localStorage.setItem('lang', lang)
+  }, [lang])
+  useEffect(() => {
+    if (!home) {
+      setPage('play')
+      if (modal !== 'report') show('')
+    }
+  }, [v?.phase])
+  useEffect(() => {
+    if (notice) {
+      const id = setTimeout(() => notify(''), 4000)
+      return () => clearTimeout(id)
+    }
+  }, [notice])
+  function pick() {
+    filter('')
+    show('teams')
+  }
+  function join(mode: Mode) {
+    if (!chosen && mode === 'live') return pick()
+    if (!chosen) {
+      filter('')
+      show('practice')
+      return
+    }
+    send({ type: 'join', team: chosen, lang, mode })
+  }
+  async function reset() {
+    if (
+      !confirm(
+        l(
+          'Delete this guest profile and its reports? Past match records will remain.',
+          'प्रोफ़ाइल और रिपोर्ट हटाएँ? पुराने मैचों का रिकॉर्ड रहेगा।',
+        ),
+      )
+    )
+      return
+    const res = await fetch('/api/session', { method: 'DELETE' })
+    if (res.ok) {
+      localStorage.removeItem('lang')
+      location.reload()
+    } else notify(l('Finish your match first.', 'पहले मैच पूरा करें।'))
+  }
+  return (
+    <>
+      <header>
+        <div className="wrap nav">
+          <button className="brand" disabled={!home} onClick={() => setPage('play')}>
+            <span className="crest">
+              <Shield size={39} fill="currentColor" />
+              <Trophy size={19} />
+            </span>
+            <span>
+              Smartest <span className="brand-accent">State</span>
+            </span>
+          </button>
+          {home && (
+            <nav>
+              {[
+                ['play', <Gamepad2 />, l('Play', 'खेलें')],
+                ['board', <Trophy />, l('Rankings', 'रैंकिंग')],
+                ['rules', <HelpCircle />, l('How to play', 'कैसे खेलें')],
+              ].map(([key, icon, label]) => (
+                <button
+                  key={String(key)}
+                  className={page === key ? 'active' : ''}
+                  onClick={() => (key === 'rules' ? show('rules') : setPage(String(key)))}
+                >
+                  {icon}
+                  {label}
+                </button>
+              ))}
+            </nav>
+          )}
+          <label className="language">
+            <Globe2 />
+            <select
+              aria-label="Language"
+              disabled={!home}
+              value={lang}
+              onChange={(e) => language(e.target.value as Lang)}
+            >
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+            </select>
+            <ChevronDown />
+          </label>
+        </div>
+      </header>
+      <main className="wrap">
+        {home ? (
+          page === 'board' ? (
+            <Standings key="full" lang={lang} full more={() => {}} />
+          ) : (
+            <>
+              <section className="hero">
+                <div className="intro">
+                  <div className="eyebrow">
+                    <span className="flag">✺</span>
+                    {l('India Championship', 'भारत चैंपियनशिप')}
+                  </div>
+                  <h1>
+                    {l('Which Indian state', 'भारत का कौन सा राज्य')}
+                    <br />
+                    {l('is the ', 'है सबसे ')}
+                    <em>{l('smartest?', 'होशियार?')}</em>
+                  </h1>
+                  <p className="tag">
+                    {l('5 questions. 2 strangers. 1 winner.', '5 सवाल। 2 अनजान खिलाड़ी। 1 विजेता।')}
+                  </p>
+                </div>
+                <img className="heroart" src="/cup.webp" width="1536" height="1024" alt="" />
+                <div className="actions">
+                  <button className="selectteam" disabled={!!locked} onClick={pick}>
+                    <MapPin />
+                    {chosen
+                      ? name(chosen, lang)
+                      : l('Select your state or UT', 'राज्य या केंद्रशासित प्रदेश चुनें')}
+                    {detected && <small>{l('Auto-detected', 'अनुमानित')}</small>}
+                    {locked ? <LockKeyhole /> : <ChevronDown />}
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={!v || pending || offline}
+                    onClick={() => join('live')}
+                  >
+                    <Play fill="currentColor" size={20} />
+                    {l('Play now', 'अभी खेलें')}
+                    <ArrowRight />
+                  </button>
+                  <button
+                    className="text practice"
+                    disabled={!v || pending || offline}
+                    onClick={() => join('practice')}
+                  >
+                    <Target />
+                    {l('Solo practice', 'एकल अभ्यास')}
+                  </button>
+                  {chosen && (
+                    <div className="fine">
+                      {locked
+                        ? l('Team locked until Monday, 00:00 IST.', 'सोमवार 00:00 IST तक टीम तय है।')
+                        : detected
+                          ? l(
+                              'Based on your IP. Change it before live play locks your team for the week.',
+                              'आईपी से अनुमान। लाइव खोज से पहले टीम बदल सकते हैं।',
+                            )
+                          : l(
+                              'Playing live locks your team for this week.',
+                              'लाइव खेलने पर टीम इस सप्ताह के लिए तय होगी।',
+                            )}
+                    </div>
+                  )}
+                </div>
+              </section>
+              <Standings
+                key="preview"
+                lang={lang}
+                full={false}
+                more={() => {
+                  setPage('board')
+                  window.scrollTo(0, 0)
+                }}
+              />
+            </>
+          )
+        ) : v.phase === 'queue' ? (
+          <div className="panel center">
+            <LoaderCircle className="spin" size={45} />
+            <h2>{l('Finding an opponent', 'प्रतिद्वंद्वी की तलाश')}</h2>
+            <p>{name(chosen, lang)} vs …</p>
+            <Clock time={time}>
+              {(t) => {
+                const s = Math.max(0, Math.floor((t - v.since!) / 1000))
+                return (
+                  <>
+                    <p>
+                      <Hourglass size={17} /> {s}s
+                    </p>
+                    {s >= 8 && (
+                      <button className="secondary" disabled={pending} onClick={() => join('recorded')}>
+                        {l('Try a recorded match · Unranked', 'रिकॉर्ड किया गया मैच · बिना रैंक')}
+                      </button>
+                    )}
+                  </>
+                )
+              }}
+            </Clock>
+            <button className="secondary" disabled={pending} onClick={() => join('practice')}>
+              {l('Switch to solo practice', 'एकल अभ्यास करें')}
+            </button>
+            <button className="text" onClick={() => send({ type: 'cancel' })}>
+              {l('Cancel search', 'रद्द करें')}
+            </button>
+          </div>
+        ) : 'id' in v ? (
+          <Game v={v} time={time} busy={pending || offline} send={send} report={report} />
+        ) : null}
+      </main>
+      {home && (
+        <footer className="wrap">
+          <span>{l('India Championship · 18+', 'भारत चैंपियनशिप · 18+')}</span>
+          <button onClick={() => show('rules')}>{l('Rules & privacy', 'नियम और गोपनीयता')}</button>
+          <button onClick={report}>{l('Feedback', 'सुझाव')}</button>
+        </footer>
+      )}
+      {(offline || error || notice) && (
+        <div role="alert" className="toast">
+          {offline
+            ? l('Reconnecting…', 'फिर से जुड़ रहे हैं…')
+            : notice || messages[error] || l('Try again in a moment.', 'फिर कोशिश करें।')}
+        </div>
+      )}
+      {['teams', 'practice'].includes(modal) && (
+        <Dialog
+          title={l('Which state or UT do you represent?', 'आप किस राज्य या केंद्रशासित प्रदेश से खेलेंगे?')}
+          onClose={() => show('')}
+        >
+          <label className="search">
+            <Search />
+            <input
+              placeholder={l('Search 36 teams', '36 टीमें खोजें')}
+              value={search}
+              onChange={(e) => filter(e.target.value)}
+            />
+          </label>
+          <div className="teamlist">
+            {Object.keys(teams)
+              .filter((k) => [k, ...teams[k]].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+              .sort((a, b) => name(a, lang).localeCompare(name(b, lang), lang))
+              .map((k) => (
+                <button
+                  key={k}
+                  onClick={() => {
+                    choose(k)
+                    track('team_selected', lang, k)
+                    show('')
+                    if (modal === 'practice') send({ type: 'join', team: k, lang, mode: 'practice' })
+                  }}
+                >
+                  <span>{k}</span>
+                  {name(k, lang)}
+                  {chosen === k && <Check />}
+                </button>
+              ))}
+            <p>{l('No teams found', 'टीम नहीं मिली')}</p>
+          </div>
+        </Dialog>
+      )}
+      {modal === 'rules' && (
+        <Dialog title={l('How to play', 'कैसे खेलें')} onClose={() => show('')}>
+          <div className="rules">
+            <p>
+              <Users />
+              {l(
+                'Choose a state or UT and tap Play now. Your first live search locks your team until Monday at 00:00 IST. For ages 18+.',
+                'टीम चुनें और अभी खेलें दबाएँ। पहली लाइव खोज से सोमवार 00:00 IST तक टीम तय रहेगी। आयु 18+।',
+              )}
+            </p>
+            <p>
+              <Calculator />
+              {l(
+                'Face another team on five shared questions. Tap once or press 1–4 to lock your answer.',
+                'दूसरी टीम के साथ 5 सवाल खेलें। जवाब के लिए एक बार टैप करें या 1–4 दबाएँ।',
+              )}
+            </p>
+            <p>
+              <Brain />
+              {l(
+                '2 maths (18s each), 2 India GK (12s each), 1 logic (20s). A correct answer earns a point. Wrong answers and timeouts score zero.',
+                '2 गणित (18 सेकंड), 2 भारत ज्ञान (12 सेकंड), 1 तर्क (20 सेकंड)। सही उत्तर पर 1 अंक, बाकी पर 0।',
+              )}
+            </p>
+            <p>
+              <Timer />
+              {l(
+                'Most correct wins. Ties go to the faster total time on correct answers. A gap of 0.5 seconds or less, or two zero scores, is a draw.',
+                'ज़्यादा सही जवाब जीतते हैं। बराबरी पर सही जवाबों का कम कुल समय जीतता है। आधे सेकंड या कम का अंतर, या दोनों शून्य, तो ड्रॉ।',
+              )}
+            </p>
+            <p>
+              <Trophy />
+              {l(
+                'Only completed random live matches count, up to 10 daily per guest and 2 per pair (IST). Both players must qualify. Repeated exits pause matchmaking.',
+                'केवल पूरे लाइव मैच गिने जाते हैं। रोज़ प्रति खिलाड़ी 10 और प्रति जोड़ी 2 तक। दोनों पात्र हों। बार-बार छोड़ने पर अस्थायी रोक।',
+              )}
+            </p>
+            <p>
+              <BookOpen />
+              {l(
+                'Adjusted score = 100 × (wins + ½ draws + 10) ÷ (matches + 20). At least 30 players and 100 games in a week are needed to rank.',
+                'स्कोर = 100 × (जीत + आधे ड्रॉ + 10) ÷ (मैच + 20)। रैंक के लिए सप्ताह में 30 खिलाड़ी और 100 मैच चाहिए।',
+              )}
+            </p>
+            <p>
+              <LockKeyhole />
+              {l(
+                'A 30-day guest cookie remembers this browser. We store your team, language, match history, reports and basic usage events. We may suggest a team from an approximate IP region. No GPS or account needed. Deleting your profile clears this cookie, usage events and reports. Match records remain under random IDs.',
+                '30 दिन की कुकी, टीम, भाषा, मैच, रिपोर्ट और उपयोग संबंधी आँकड़े रखे जाते हैं। आईपी से टीम का सुझाव मिल सकता है। जीपीएस या खाते की ज़रूरत नहीं। प्रोफ़ाइल हटाने पर कुकी और रिपोर्ट हटेंगी। मैच रिकॉर्ड अनाम आईडी से रहेंगे।',
+              )}
+            </p>
+            <button className="text" onClick={reset}>
+              {l('Delete guest profile', 'प्रोफ़ाइल हटाएँ')}
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {modal === 'report' && (
+        <Dialog title={l('Send feedback', 'सुझाव भेजें')} onClose={() => show('')}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const comment = new FormData(e.currentTarget).get('comment')
+              const r = await fetch('/api/report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ comment, round }),
+              }).catch(() => null)
+              if (r?.ok) {
+                show('')
+                notify(l('Feedback received', 'सुझाव मिला'))
+              } else notify(l('Please try again.', 'फिर कोशिश करें।'))
+            }}
+          >
+            <textarea
+              maxLength={500}
+              name="comment"
+              required
+              placeholder={l(
+                'What went wrong? Leave out personal details.',
+                'क्या समस्या आई? निजी जानकारी न लिखें।',
+              )}
+            />
+            <button className="primary">
+              <CheckCircle2 />
+              {l('Submit', 'भेजें')}
+            </button>
+          </form>
+        </Dialog>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

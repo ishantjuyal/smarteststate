@@ -1,0 +1,285 @@
+import { createServer, type IncomingMessage } from 'node:http'
+import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto'
+import { WebSocket, WebSocketServer } from 'ws'
+import pg from 'pg'
+import { teams, type Message, type View } from '../../shared/game.js'
+import { prod, pool, config } from './db.js'
+import { now, calendar } from './engine.js'
+import { locationHint } from './location.js'
+import { board } from './rankings.js'
+import {
+  command,
+  tick,
+  sweep,
+  expireQueue,
+  flushPresence,
+  parseAction,
+  GameError,
+  snapshot,
+  validId,
+} from './service.js'
+
+const secret =
+  process.env.SESSION_SECRET || (prod ? '' : 'local-development-secret-do-not-use-outside-localhost')
+const origin = process.env.APP_ORIGIN || (prod ? '' : 'http://127.0.0.1:5173')
+if (secret.length < 32 || (prod && !origin.startsWith('https://')))
+  throw Error('Provide SESSION_SECRET (32+ characters) and HTTPS APP_ORIGIN')
+const allowed = (o?: string) => o === origin || (!prod && o === 'http://localhost:5173')
+function sign(id: string) {
+  return createHmac('sha256', secret).update(id).digest('base64url')
+}
+function guest(req: IncomingMessage) {
+  const raw = req.headers.cookie?.match(/(?:^|;\s*)state_guest=([^;]*)/)?.[1]
+  if (!raw) return
+  const [id, sig] = raw.split('.')
+  if (!validId(id) || !sig) return
+  const mac = Buffer.from(sign(id)),
+    given = Buffer.from(sig)
+  if (mac.length === given.length && timingSafeEqual(mac, given)) return id
+}
+const cookie = (value: string, age: number) =>
+  `state_guest=${value}; Max-Age=${age}; HttpOnly; SameSite=Lax; Path=/api${prod ? '; Secure' : ''}`
+let listening = false,
+  stopping = false
+const sessionLimit = Number(process.env.SESSION_LIMIT || 120)
+if (!Number.isInteger(sessionLimit) || sessionLimit <= 0)
+  throw Error('SESSION_LIMIT must be a positive integer')
+const windows = new Map<string, { until: number; n: number }>()
+function limited(key: string, cap: number) {
+  const t = now()
+  let w = windows.get(key)
+  if (!w || w.until < t) {
+    w = { until: t + 10000, n: 0 }
+    windows.set(key, w)
+  }
+  return ++w.n > cap
+}
+function address(r: IncomingMessage) {
+  const forwarded =
+    process.env.TRUST_PROXY === 'cloudflare'
+      ? r.headers['cf-connecting-ip']
+      : process.env.TRUST_PROXY === '1' && r.headers['x-real-ip']
+  return String(forwarded || r.socket.remoteAddress)
+}
+const server = createServer(async (req, res) => {
+  const send = (status: number, value: unknown) => {
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    res.end(JSON.stringify(value))
+  }
+  res.setHeader('Cache-Control', 'no-store')
+  try {
+    const url = new URL(req.url || '/', 'http://localhost')
+    const get = req.method === 'GET'
+    if (get && url.pathname === '/api/health') return send(listening ? 200 : 503, { ready: listening })
+    if (get && url.pathname === '/api/rankings') {
+      const data = await board(url.searchParams.get('season') === 'previous')
+      res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10')
+      return send(200, data)
+    }
+    const id = guest(req)
+    if (get && url.pathname === '/api/session') {
+      if (limited('session' + address(req), sessionLimit)) return send(429, { error: 'slow' })
+      if (!id) {
+        const key = randomUUID()
+        res.setHeader('Set-Cookie', cookie(key + '.' + sign(key), 60 * 60 * 24 * 30))
+      }
+      const view = id ? await snapshot(id) : { phase: 'home', season: calendar(now()).season, team: null }
+      const suggestion = view.phase === 'home' && !view.team ? locationHint(req.headers) : undefined
+      return send(200, { view, now: now(), suggestion })
+    }
+    if (!id || !allowed(req.headers.origin)) return send(403, { error: 'session' })
+    if (req.method === 'POST' && url.pathname === '/api/event') {
+      if (limited('event' + id, 16)) return send(429, {})
+      const kind = url.searchParams.get('kind') || ''
+      if (
+        ![
+          'landing_view',
+          'referred_visit',
+          'team_selected',
+          'queue_started',
+          'share_clicked',
+          'replay_started',
+        ].includes(kind)
+      )
+        return send(400, {})
+      const team = url.searchParams.get('team') || ''
+      const lang = url.searchParams.get('lang') === 'hi' ? 'hi' : 'en'
+      const mode = url.searchParams.get('mode') || ''
+      await pool.query('insert into championship.events(kind,guest,team,lang,mode) values($1,$2,$3,$4,$5)', [
+        kind,
+        id,
+        Object.hasOwn(teams, team) ? team : null,
+        lang,
+        ['live', 'recorded', 'practice'].includes(mode) ? mode : null,
+      ])
+      return send(200, { ok: true })
+    }
+    if (req.method === 'POST' && url.pathname === '/api/report') {
+      if (limited('report' + id, 2)) return send(429, { error: 'slow' })
+      let data = ''
+      for await (const chunk of req) {
+        data += chunk
+        if (data.length > 2048) return send(413, {})
+      }
+      let body
+      try {
+        body = JSON.parse(data)
+      } catch {
+        return send(400, {})
+      }
+      if (typeof body?.comment !== 'string' || !body.comment.trim() || body.comment.length > 500)
+        return send(400, {})
+      await pool.query(
+        `insert into championship.reports(guest,match_id,round,comment)
+        values($1,(select match_id from championship.guests where id=$1),$2,$3)`,
+        [
+          id,
+          Number.isInteger(body.round) && body.round >= 0 && body.round <= 4 ? body.round : null,
+          body.comment.trim(),
+        ],
+      )
+      return send(200, { ok: true })
+    }
+    if (req.method === 'DELETE' && url.pathname === '/api/session') {
+      await pool.query(
+        'delete from championship.guests where id=$1 and queued_at is null and (match_id is null or exists(select 1 from championship.matches where id=match_id and next_at is null))',
+        [id],
+      )
+      if ((await pool.query('select 1 from championship.guests where id=$1', [id])).rowCount)
+        return send(409, { error: 'active' })
+      await pool.query('delete from championship.reports where guest=$1', [id])
+      await pool.query('delete from championship.events where guest=$1', [id])
+      res.setHeader('Set-Cookie', cookie('', 0))
+      return send(200, { ok: true })
+    }
+    send(404, {})
+  } catch (e) {
+    console.error('HTTP failure', e)
+    send(503, { error: 'retry' })
+  }
+})
+const sockets = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false })
+const connections = new Map<string, Set<WebSocket>>()
+const alive = new WeakSet<WebSocket>()
+function push(socket: WebSocket, payload: Omit<Message, 'now'>) {
+  if (socket.readyState !== WebSocket.OPEN) return
+  if (socket.bufferedAmount > 64000) return socket.close(1013)
+  socket.send(JSON.stringify({ ...payload, now: now() }))
+}
+server.on('upgrade', (req, stream, head) => {
+  const id = guest(req)
+  if (
+    !id ||
+    !listening ||
+    req.url !== '/api/play' ||
+    !allowed(req.headers.origin) ||
+    limited('socket' + id, 12) ||
+    (connections.get(id)?.size ?? 0) >= 4
+  ) {
+    stream.end('HTTP/1.1 403 Forbidden\r\n\r\n')
+    return
+  }
+  sockets.handleUpgrade(req, stream, head, (socket) => {
+    const set = connections.get(id) ?? new Set()
+    connections.set(id, set)
+    set.add(socket)
+    alive.add(socket)
+    socket.on('error', () => socket.terminate())
+    socket.on('pong', () => alive.add(socket))
+    socket.on('close', () => {
+      set.delete(socket)
+      if (!set.size) connections.delete(id)
+    })
+    let pending = Promise.resolve()
+    socket.on('message', (data) => {
+      const received = now()
+      if (limited('actions' + id, 30)) return socket.close(1008, 'Too many requests')
+      pending = pending
+        .then(async () => {
+          const action = parseAction(data.toString())
+          if (action.type === 'sync') return push(socket, { view: await snapshot(id) })
+          if (action.type === 'join' && limited('join' + id, 6)) throw new GameError('slow')
+          await command(id, action, received)
+        })
+        .catch((e) => {
+          if (!(e instanceof GameError)) console.error('Game action failed', e)
+          push(socket, { error: e instanceof GameError ? e.message : 'retry' })
+        })
+    })
+  })
+})
+setInterval(() => {
+  for (const [key, value] of windows) if (value.until < now()) windows.delete(key)
+  for (const socket of sockets.clients) {
+    if (!alive.has(socket)) socket.terminate()
+    else {
+      alive.delete(socket)
+      socket.ping()
+    }
+  }
+}, 15000).unref()
+
+// NOTIFY only fires after commit. On listener loss, force clients to resume from Postgres.
+let listener: pg.Client
+async function listen() {
+  listener = new pg.Client(config)
+  let ended = false
+  const reconnect = () => {
+    if (stopping || ended) return
+    ended = true
+    listening = false
+    for (const s of sockets.clients) s.close(1012)
+    listener.end().catch(() => {})
+    setTimeout(listen, 1500)
+  }
+  listener.on('error', reconnect).on('end', reconnect)
+  listener.on('notification', (n) => {
+    try {
+      const msg = JSON.parse(n.payload!) as { id: string; view: View }
+      for (const s of connections.get(msg.id) ?? []) push(s, { view: msg.view })
+    } catch {
+      console.error('Invalid database notification')
+    }
+  })
+  try {
+    await listener.connect()
+    await listener.query('listen championship_updates')
+    listening = true
+  } catch (e) {
+    console.error('Database listener failed', e)
+    reconnect()
+  }
+}
+async function worker(task: () => Promise<unknown>, interval: number) {
+  if (stopping) return
+  let delay = interval
+  try {
+    if (listening && (await task()) === 16) delay = 1
+  } catch (e) {
+    console.error('Game worker failed', e)
+    delay = 1000
+  }
+  setTimeout(() => worker(task, interval), delay).unref()
+}
+await pool.query('select 1 from championship.matches limit 0')
+await listen()
+worker(tick, 100)
+worker(sweep, 400)
+worker(flushPresence, 500)
+worker(expireQueue, 15000)
+const port = Number(process.env.PORT || 8080)
+server.listen(port, process.env.HOST || '127.0.0.1', () => console.log('Game server listening on', port))
+async function close() {
+  if (stopping) return
+  stopping = true
+  listening = false
+  server.close()
+  for (const s of sockets.clients) s.close(1012)
+  await listener.end()
+  await pool.end()
+}
+process.once('SIGINT', close)
+process.once('SIGTERM', close)
