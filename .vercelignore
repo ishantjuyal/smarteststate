@@ -1,0 +1,9 @@
+.local/
+.env*
+web/.env*
+server/
+supabase/
+deploy/
+tests/
+scripts/
+docs/

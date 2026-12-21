@@ -11,12 +11,13 @@ import {
   answer,
   durations,
   verdict,
-} from '../api/src/engine.js'
-import { parseAction, validId } from '../api/src/service.js'
-import { indianTeam, locationHint } from '../api/src/location.js'
-import { rank, adjusted } from '../api/src/rankings.js'
+} from '../server/src/engine.js'
+import { validId } from '../server/src/auth.js'
+import { parseAction } from '../server/src/service.js'
+import { indianTeam, locationHint } from '../shared/location.js'
+import { rank, adjusted } from '../server/src/rankings.js'
 import { teams, type Standing } from '../shared/game.js'
-import bank from '../api/content/questions.json' with { type: 'json' }
+import bank from '../server/content/questions.json' with { type: 'json' }
 
 test('All 36 teams map to an Indian IP hint, including legacy codes', () => {
   assert.equal(Object.keys(teams).length, 36)
@@ -173,7 +174,7 @@ test('Smoothed ratings, publication threshold and alphabetical ties', () => {
 })
 
 test('Either guest reaching the daily or pair limit disqualifies both sides', async () => {
-  const { eligibility } = await import('../api/src/rankings.js')
+  const { eligibility } = await import('../server/src/rankings.js')
   const game = createGame(
     [
       { id: 'first', team: 'KA', lang: 'en' },

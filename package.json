@@ -8,20 +8,25 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:web": "vite web",
-    "dev:api": "tsx watch api/src/main.ts",
+    "dev:api": "tsx watch server/src/main.ts",
     "db:start": "node scripts/database.mjs start",
     "db:stop": "node scripts/database.mjs stop",
-    "db:migrate": "tsx api/src/migrate.ts",
-    "build": "npm run typecheck && vite build web && tsc -p api",
-    "start": "node api/dist/api/src/main.js",
+    "db:migrate": "tsx server/src/migrate.ts",
+    "build": "npm run typecheck && npm run build:web && npm run build:server",
+    "start": "node server/dist/server/src/main.js",
+    "check:deployment": "tsx scripts/check-deployment.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:integration": "tsx --test tests/*.integration.ts",
     "typecheck": "tsc --noEmit",
     "load": "tsx scripts/load.ts",
-    "test:ui": "node --import tsx --test tests/*.browser.ts",
-    "format": "prettier -w \"api/src/*.ts\" \"tests/*.ts\" \"scripts/*.{mjs,ts}\" \"web/src/*.{tsx,ts,css}\" web/vite.config.ts shared/game.ts"
+    "test:ui": "npm run build:server && node --import tsx --test tests/*.browser.ts",
+    "format": "prettier -w \"server/src/*.ts\" \"api/*.ts\" \"gateway/*.ts\" \"tests/*.ts\" \"scripts/*.{mjs,ts}\" \"web/src/*.{tsx,ts,css}\" web/vite.config.ts \"shared/*.ts\"",
+    "build:web": "tsc -p web/tsconfig.json --noEmit && vite build web",
+    "build:server": "tsc -p server",
+    "check:supabase": "tsx scripts/check-supabase.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "pg": "8.16.3",
     "ws": "8.22.2"
   },
@@ -36,6 +41,7 @@
     "prettier": "^3.9.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "supabase": "^3.7.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vite": "8.1.0"

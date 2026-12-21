@@ -1,6 +1,10 @@
 .git
 .local
+.vercel
+.railway
 .env*
+**/.env*
+supabase/
 node_modules
 **/node_modules
 **/dist

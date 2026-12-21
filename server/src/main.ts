@@ -1,11 +1,12 @@
 import { createServer, type IncomingMessage } from 'node:http'
-import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
+import { equalSecret, sessionAuth } from './auth.js'
 import { WebSocket, WebSocketServer } from 'ws'
 import pg from 'pg'
 import { teams, type Message, type View } from '../../shared/game.js'
 import { prod, pool, config } from './db.js'
 import { now, calendar } from './engine.js'
-import { locationHint } from './location.js'
+import { locationHint } from '../../shared/location.js'
 import { board } from './rankings.js'
 import {
   command,
@@ -16,7 +17,6 @@ import {
   parseAction,
   GameError,
   snapshot,
-  validId,
 } from './service.js'
 
 const secret =
@@ -25,18 +25,15 @@ const origin = process.env.APP_ORIGIN || (prod ? '' : 'http://127.0.0.1:5173')
 if (secret.length < 32 || (prod && !origin.startsWith('https://')))
   throw Error('Provide SESSION_SECRET (32+ characters) and HTTPS APP_ORIGIN')
 const allowed = (o?: string) => o === origin || (!prod && o === 'http://localhost:5173')
-function sign(id: string) {
-  return createHmac('sha256', secret).update(id).digest('base64url')
-}
-function guest(req: IncomingMessage) {
-  const raw = req.headers.cookie?.match(/(?:^|;\s*)state_guest=([^;]*)/)?.[1]
-  if (!raw) return
-  const [id, sig] = raw.split('.')
-  if (!validId(id) || !sig) return
-  const mac = Buffer.from(sign(id)),
-    given = Buffer.from(sig)
-  if (mac.length === given.length && timingSafeEqual(mac, given)) return id
-}
+const auth = sessionAuth(secret)
+const gatewayKey = process.env.GATEWAY_SECRET
+if (
+  (process.env.RAILWAY_ENVIRONMENT_ID || gatewayKey) &&
+  (!gatewayKey || gatewayKey.length < 32 || gatewayKey === secret)
+)
+  throw Error('Set a distinct GATEWAY_SECRET (32+ characters) on Railway and Vercel')
+if (prod && new URL(origin).origin !== origin)
+  throw Error('APP_ORIGIN must be an HTTPS origin with no trailing slash')
 const cookie = (value: string, age: number) =>
   `state_guest=${value}; Max-Age=${age}; HttpOnly; SameSite=Lax; Path=/api${prod ? '; Secure' : ''}`
 let listening = false,
@@ -55,6 +52,7 @@ function limited(key: string, cap: number) {
   return ++w.n > cap
 }
 function address(r: IncomingMessage) {
+  if (gatewayKey) return String(r.headers['x-game-client'] || r.socket.remoteAddress)
   const forwarded =
     process.env.TRUST_PROXY === 'cloudflare'
       ? r.headers['cf-connecting-ip']
@@ -74,23 +72,32 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost')
     const get = req.method === 'GET'
     if (get && url.pathname === '/api/health') return send(listening ? 200 : 503, { ready: listening })
+    if (!gatewayKey && get && url.pathname === '/api/geo')
+      return send(200, { suggestion: locationHint(req.headers) ?? null })
+    if (gatewayKey && !equalSecret(req.headers['x-game-gateway'], gatewayKey))
+      return send(403, { error: 'gateway' })
     if (get && url.pathname === '/api/rankings') {
       const data = await board(url.searchParams.get('season') === 'previous')
       res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10')
       return send(200, data)
     }
-    const id = guest(req)
+    const id = auth.fromCookie(req.headers.cookie)
     if (get && url.pathname === '/api/session') {
       if (limited('session' + address(req), sessionLimit)) return send(429, { error: 'slow' })
       if (!id) {
         const key = randomUUID()
-        res.setHeader('Set-Cookie', cookie(key + '.' + sign(key), 60 * 60 * 24 * 30))
+        res.setHeader('Set-Cookie', cookie(auth.signedCookie(key), 60 * 60 * 24 * 30))
       }
       const view = id ? await snapshot(id) : { phase: 'home', season: calendar(now()).season, team: null }
-      const suggestion = view.phase === 'home' && !view.team ? locationHint(req.headers) : undefined
+      const suggestion =
+        !gatewayKey && view.phase === 'home' && !view.team ? locationHint(req.headers) : undefined
       return send(200, { view, now: now(), suggestion })
     }
     if (!id || !allowed(req.headers.origin)) return send(403, { error: 'session' })
+    if (req.method === 'POST' && url.pathname === '/api/ticket') {
+      if (limited('ticket' + id, 12)) return send(429, { error: 'slow' })
+      return send(200, { ticket: auth.ticket(id, req.headers.origin!) })
+    }
     if (req.method === 'POST' && url.pathname === '/api/event') {
       if (limited('event' + id, 16)) return send(429, {})
       const kind = url.searchParams.get('kind') || ''
@@ -170,7 +177,15 @@ function push(socket: WebSocket, payload: Omit<Message, 'now'>) {
   socket.send(JSON.stringify({ ...payload, now: now() }))
 }
 server.on('upgrade', (req, stream, head) => {
-  const id = guest(req)
+  // ws selects the first offered protocol. Never echo the credential as the selected value.
+  const protocols = req.headers['sec-websocket-protocol']?.split(',').map((s) => s.trim())
+  const id = protocols
+    ? protocols.length === 2 && protocols[0] === 'smartest-state-v1' && protocols[1].startsWith('ticket.')
+      ? auth.fromTicket(protocols[1].slice(7), req.headers.origin || '')
+      : undefined
+    : !gatewayKey
+      ? auth.fromCookie(req.headers.cookie)
+      : undefined
   if (
     !id ||
     !listening ||

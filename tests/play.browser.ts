@@ -2,17 +2,28 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
+import { randomBytes } from 'node:crypto'
 import { fixture } from './fixture.js'
+import { testGateway } from './gateway.js'
+import { checkDeployment } from '../scripts/check-deployment.js'
 
-test('Mobile and desktop play, IP preselection, correction, EN/HI and refresh', async () => {
+test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings and deletion', async () => {
   const base = 'http://127.0.0.1:5193'
-  const { ports, stop } = await fixture(base)
+  process.env.NODE_ENV = 'test'
+  process.env.GATEWAY_SECRET = randomBytes(32).toString('hex')
+  const { ports, stop, db } = await fixture(base, process.env.GATEWAY_SECRET)
+  const gameHost = 'http://localhost:' + ports[0]
+  delete process.env.GAME_SERVER_URL
+  const sockets: string[] = []
   let web: ViteDevServer | undefined, browser: Browser | undefined
   const issues: string[] = []
   async function open(region: string, width: number) {
     const p = await browser!.newPage({
       viewport: { width, height: 850 },
-      extraHTTPHeaders: { 'cf-ipcountry': 'IN', 'cf-region-code': region },
+      extraHTTPHeaders: { 'x-vercel-ip-country': 'IN', 'x-vercel-ip-country-region': region },
+    })
+    p.on('websocket', (ws) => {
+      if (ws.url().includes('/api/play')) sockets.push(ws.url())
     })
     p.on('pageerror', (e) => issues.push(e.message))
     p.setDefaultTimeout(8000)
@@ -27,11 +38,24 @@ test('Mobile and desktop play, IP preselection, correction, EN/HI and refresh', 
   try {
     web = await createServer({
       root: 'web',
-      server: { port: 5193, proxy: { '/api': { target: 'http://127.0.0.1:' + ports[0], ws: true } } },
+      plugins: [testGateway(base)],
+      server: { port: 5193 },
       logLevel: 'error',
     })
     await web.listen()
     browser = await chromium.launch()
+    const offline = await open('DL', 390)
+    await offline.getByText('Play is unavailable until the game server is connected.').waitFor()
+    assert.match(await offline.locator('.selectteam').innerText(), /Delhi/)
+    assert.ok(await offline.locator('.primary').isDisabled())
+    await offline.close()
+    process.env.GAME_SERVER_URL = gameHost
+    assert.equal((await fetch(gameHost + '/api/session')).status, 403)
+    assert.equal(await checkDeployment(base), null)
+    assert.equal(
+      (await db.query("select has_schema_privilege('championship','create') as ddl")).rows[0].ddl,
+      false,
+    )
     const a = await open('MH', 1320)
     const b = await open('PB', 390)
     await snap(a, 'landing')
@@ -72,6 +96,28 @@ test('Mobile and desktop play, IP preselection, correction, EN/HI and refresh', 
     await a.locator('nav').getByText('Rankings').click()
     await a.locator('table tbody tr').first().waitFor()
     assert.equal(await a.locator('table tbody tr').count(), 36)
+    assert.ok(sockets.length >= 3)
+    for (const url of sockets) assert.equal(url, 'ws://localhost:' + ports[0] + '/api/play')
+    assert.equal((await a.context().cookies(gameHost + '/api/play')).length, 0)
+    const post = await a.evaluate(
+      async () =>
+        (
+          await fetch('/api/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ comment: 'Fixture test', round: 1 }),
+          })
+        ).status,
+    )
+    assert.equal(post, 200)
+    assert.equal(
+      await a.evaluate(async () => (await fetch('/api/session', { method: 'DELETE' })).status),
+      200,
+    )
+    assert.equal(
+      (await a.context().cookies(base + '/api/session')).filter((c) => c.name === 'state_guest').length,
+      0,
+    )
     assert.deepEqual(issues, [])
   } finally {
     await browser?.close()

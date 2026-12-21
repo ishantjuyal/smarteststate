@@ -1,5 +1,5 @@
--- Run as the migration owner after creating a dedicated login called state_game.
--- Configure its password separately. The API does not need schema ownership.
+-- Local, disposable test environments only. The hosted permissions are applied
+-- by the matching game_server_access migration.
 grant usage on schema championship to state_game;
 grant select, insert, update, delete on championship.guests to state_game;
 grant select, insert, update on championship.matches to state_game;

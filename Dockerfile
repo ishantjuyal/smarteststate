@@ -1,33 +1,37 @@
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev
 COPY tsconfig.json ./
 COPY shared shared
-COPY api api
-COPY web web
-COPY scripts scripts
-COPY tests tests
-RUN npm run build
 
-# Copy this target to a CDN or use the nginx target behind a TLS ingress.
+# Optional self-hosted frontend. Vercel uses npm run build:web directly.
+FROM dependencies AS web-build
+COPY web web
+COPY gateway gateway
+COPY api api
+RUN npm run build:web
+
 FROM scratch AS assets
-COPY --from=build /app/web/dist/ /
+COPY --from=web-build /app/web/dist/ /
 
 FROM nginx:alpine AS web
 COPY deploy/nginx.conf /etc/nginx/nginx.conf
 COPY deploy/default.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=build /app/web/dist/ /usr/share/nginx/html/
+COPY --from=web-build /app/web/dist/ /usr/share/nginx/html/
 ENV API_UPSTREAM=api:8080
 EXPOSE 80
 
+FROM dependencies AS server-build
+COPY server server
+RUN npm run build:server
+
+# Railway builds the last stage. Its PORT is supplied at runtime.
 FROM node:24-bookworm-slim AS api
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY --from=build /app/api/dist api/dist
-COPY supabase/migrations supabase/migrations
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
+COPY --from=server-build /app/server/dist server/dist
+ENV NODE_ENV=production HOST=0.0.0.0
 USER node
-EXPOSE 8080
-CMD ["node","api/dist/api/src/main.js"]
+CMD ["node","server/dist/server/src/main.js"]

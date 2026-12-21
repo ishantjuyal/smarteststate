@@ -1,4 +1,4 @@
--- Run once as the migration owner. Keep championship outside the Data API.
+-- The game is private. Keep this schema outside the Supabase Data API.
 create schema if not exists championship;
 revoke all on schema championship from public;
 
@@ -57,3 +57,6 @@ create table championship.events(
   kind text not null, guest uuid not null, team text, lang text, mode text
 );
 create index by_guest on championship.events(guest);
+
+revoke all on all tables in schema championship from public;
+revoke all on all sequences in schema championship from public;

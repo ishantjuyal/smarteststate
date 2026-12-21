@@ -7,3 +7,8 @@ dist/
 .DS_Store
 *.log
 test-results/
+.vercel/
+.railway/
+supabase/.temp/
+supabase/.branches/
+supabase/.env*

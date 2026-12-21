@@ -1,0 +1,97 @@
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { WebSocket } from 'ws'
+import { teams } from '../shared/game.js'
+
+// Read an anonymous home view without joining a queue, creating a player or changing standings.
+export async function checkDeployment(site: string) {
+  const base = new URL(site)
+  const local = ['127.0.0.1', 'localhost'].includes(base.hostname) && base.protocol === 'http:'
+  if ((!local && base.protocol !== 'https:') || base.href !== base.origin + '/')
+    throw Error('Provide the HTTPS site origin without a path')
+  async function api(path: string, cookie?: string) {
+    const res = await fetch(base.origin + '/api/' + path, {
+      method: cookie ? 'POST' : 'GET',
+      headers: cookie ? { origin: base.origin, cookie } : {},
+      signal: AbortSignal.timeout(12000),
+      redirect: 'error',
+    })
+    if (!res.headers.get('content-type')?.includes('application/json'))
+      throw Error('/api/' + path + ' did not return JSON. Check the Vercel root and function routes.')
+    const data = await res.json()
+    if (!res.ok) {
+      const hint =
+        data?.error === 'unconfigured'
+          ? 'Check the Vercel production variables.'
+          : data?.error === 'gateway'
+            ? 'Compare GATEWAY_SECRET on both services.'
+            : path === 'ticket'
+              ? 'Check APP_ORIGIN and the guest cookie.'
+              : 'Check Railway health and logs.'
+      throw Error('/api/' + path + ' returned HTTP ' + res.status + '. ' + hint)
+    }
+    return { data, headers: res.headers }
+  }
+  const {
+    data: { suggestion },
+  } = await api('geo')
+  if (suggestion !== null && (typeof suggestion !== 'string' || !Object.hasOwn(teams, suggestion)))
+    throw Error('Unexpected /api/geo response')
+  if (!(await api('health')).data.ready) throw Error('Railway is not ready')
+  if (!Array.isArray((await api('rankings')).data.rows)) throw Error('Invalid standings')
+  const { headers } = await api('session')
+  const cookie = headers.get('set-cookie')?.split(';')[0]
+  if (!cookie?.startsWith('state_guest=')) throw Error('Missing guest cookie')
+  const {
+    data: { ticket },
+    headers: result,
+  } = await api('ticket', cookie)
+  const url = result.get('x-game-socket') || (local ? 'ws://' + base.host + '/api/play' : '')
+  const socket = new URL(url)
+  if (socket.pathname !== '/api/play' || socket.search || (!local && socket.protocol !== 'wss:') || !ticket)
+    throw Error('Invalid socket address or ticket')
+  await new Promise<void>((done, fail) => {
+    const ws = new WebSocket(socket, ['smartest-state-v1', 'ticket.' + ticket], {
+      origin: base.origin,
+      handshakeTimeout: 8000,
+    })
+    const timeout = setTimeout(() => {
+      fail(Error('Game server did not return the home view'))
+      ws.terminate()
+    }, 10000)
+    ws.once('error', () => fail(Error('WebSocket failed. Check the Railway domain and APP_ORIGIN.')))
+    ws.once('close', () => {
+      clearTimeout(timeout)
+      fail(Error('Socket closed before sync'))
+    })
+    ws.once('open', () => ws.send(JSON.stringify({ type: 'sync' })))
+    ws.once('message', (raw) => {
+      try {
+        if (ws.protocol !== 'smartest-state-v1' || JSON.parse(raw.toString()).view?.phase !== 'home')
+          throw Error('Unexpected sync response')
+        done()
+      } catch (err) {
+        fail(err)
+      } finally {
+        clearTimeout(timeout)
+        ws.close()
+      }
+    })
+  })
+  return suggestion as string | null
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const suggestion = await checkDeployment(process.argv[2] || 'https://smartest-state-navy.vercel.app')
+    console.log('Health, standings, guest session, socket ticket and live sync passed.')
+    console.log(
+      suggestion
+        ? 'Region hint received for ' + suggestion
+        : 'No region for this IP. The picker is available.',
+    )
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : 'Deployment check failed')
+    process.exitCode = 1
+  }
+}

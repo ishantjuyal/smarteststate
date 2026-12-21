@@ -1,3 +1,4 @@
+import { validId } from './auth.js'
 import type { PoolClient } from 'pg'
 import { pool, tx } from './db.js'
 import {
@@ -29,8 +30,6 @@ type Match = { state: Game; deck: Card[] }
 const guestFields = 'id,team,lang,season::text,match_id,queued_at,seen_at,rating,recent,cooldown'
 const terminal = (g: Game) => g.phase === 'aborted' || g.phase === 'done'
 export class GameError extends Error {}
-export const validId = (v: unknown): v is string =>
-  typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)
 export function parseAction(input: string): Action {
   let a
   try {

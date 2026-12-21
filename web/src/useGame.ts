@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Action, Message, View } from '../../shared/game'
+import { teams, type Action, type Message, type View } from '../../shared/game'
 
 export function track(kind: string, lang: string, team = '', mode = '') {
   const params = new URLSearchParams({ kind, lang, team, mode })
@@ -11,6 +11,7 @@ export function useGame() {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [offline, setOffline] = useState(false)
+  const [unconfigured, setUnconfigured] = useState(false)
   const sendRef = useRef<(a: Action) => void>(() => {})
   const offset = useRef(0)
   useEffect(() => {
@@ -39,36 +40,84 @@ export function useGame() {
       clearTimeout(timer)
       timer = window.setTimeout(session, Math.min(8000, 700 * 2 ** retry++) + Math.random() * 300)
     }
-    function connect(first: Action) {
+    let opening = false
+    async function connect(first: Action) {
       if (socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify(first))
         return
       }
-      const ws = new WebSocket(
-        (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/play',
-      )
-      socket = ws
-      ws.onopen = () => {
-        retry = 0
-        setOffline(false)
-        ws.send(JSON.stringify(first))
+      if (opening || socket?.readyState === WebSocket.CONNECTING) return
+      opening = true
+      try {
+        // The cookie is first-party on Vercel. Only a short-lived socket credential
+        // is sent to the game host, even when the two domains are unrelated.
+        const r = await fetch('/api/ticket', {
+          method: 'POST',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000),
+        })
+        if (!r.ok) throw Error('Unable to start game')
+        const { ticket } = await r.json()
+        if (!active) return
+        const endpoint =
+          r.headers.get('x-game-socket') ||
+          (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/play'
+        const ws = new WebSocket(endpoint, ['smartest-state-v1', 'ticket.' + ticket])
+        socket = ws
+        ws.onopen = () => {
+          retry = 0
+          setOffline(false)
+          ws.send(JSON.stringify(first))
+        }
+        ws.onmessage = (e) => {
+          if (socket === ws) receive(JSON.parse(e.data))
+        }
+        ws.onclose = (e) => {
+          if (socket !== ws) return
+          socket = undefined
+          if (e.code !== 1000) {
+            if (current?.phase === 'home') setError('connection')
+            reconnect()
+          }
+        }
+      } catch {
+        setError('connection')
+        reconnect()
+      } finally {
+        opening = false
       }
-      ws.onmessage = (e) => {
-        if (socket === ws) receive(JSON.parse(e.data))
-      }
-      ws.onclose = (e) => {
-        if (socket !== ws) return
-        socket = undefined
-        if (e.code !== 1000) reconnect()
+    }
+    async function detectRegion() {
+      try {
+        const response = await fetch('/api/geo', { cache: 'no-store', signal: AbortSignal.timeout(4000) })
+        if (!response.ok) return
+        const { suggestion } = await response.json()
+        if (
+          active &&
+          typeof suggestion === 'string' &&
+          Object.prototype.hasOwnProperty.call(teams, suggestion)
+        )
+          suggest(suggestion)
+      } catch {
+        // Suggestions are optional. The picker stays available on slow or unknown networks.
       }
     }
     async function session() {
       try {
-        const r = await fetch('/api/session')
-        if (!r.ok) throw Error()
+        const r = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
+        if (!r.ok) {
+          const detail = await r.json().catch(() => null)
+          if (r.status === 404 || detail?.error === 'unconfigured' || detail?.error === 'gateway') {
+            setUnconfigured(true)
+            setPending(false)
+            setOffline(true)
+            return
+          }
+          throw Error('Session unavailable')
+        }
         const message: Message = await r.json()
         if (!active) return
-        suggest(message.suggestion || '')
+        if (message.suggestion) suggest(message.suggestion)
         if (message.view?.phase !== 'home') connect({ type: 'sync' })
         else {
           receive(message)
@@ -88,7 +137,8 @@ export function useGame() {
       setPending(true)
       connect(a)
     }
-    session()
+    void detectRegion()
+    void session()
     const pulse = setInterval(() => {
       if (
         socket?.readyState === WebSocket.OPEN &&
@@ -123,6 +173,7 @@ export function useGame() {
     error,
     pending,
     offline,
+    unconfigured,
     time: () => performance.now() + offset.current,
   }
 }

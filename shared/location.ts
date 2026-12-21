@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http'
-import { teams } from '../../shared/game.js'
+import { teams } from './game.js'
 
 // Older IP datasets can return historic subdivision codes. DN is the merged UT in the game.
 const aliases: Record<string, string> = {
@@ -15,11 +15,11 @@ export function indianTeam(country: unknown, region: unknown, name?: unknown): s
   if (typeof country !== 'string' || country.trim().toUpperCase() !== 'IN') return
   if (typeof region === 'string') {
     const key = region.trim().toUpperCase().replace(/^IN-/, '')
-    if (Object.hasOwn(teams, key)) return key
-    if (Object.hasOwn(aliases, key)) return aliases[key]
+    if (Object.prototype.hasOwnProperty.call(teams, key)) return key
+    if (Object.prototype.hasOwnProperty.call(aliases, key)) return aliases[key]
   }
   if (typeof name === 'string') {
-    const value = name.trim().toLowerCase().replaceAll('&', 'and')
+    const value = name.trim().toLowerCase().replace(/&/g, 'and')
     return Object.keys(teams).find((k) => teams[k][0].toLowerCase() === value)
   }
 }

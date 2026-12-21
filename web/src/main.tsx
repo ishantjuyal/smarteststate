@@ -81,12 +81,23 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     </dialog>
   )
 }
-function Standings({ lang, full, more }: { lang: Lang; full: boolean; more: () => void }) {
+function Standings({
+  lang,
+  full,
+  more,
+  unconfigured,
+}: {
+  lang: Lang
+  full: boolean
+  more: () => void
+  unconfigured: boolean
+}) {
   const l = labels(lang)
   const [previous, setPrevious] = useState(false)
   const [board, setBoard] = useState<Board>()
   const [failed, fail] = useState(false)
   useEffect(() => {
+    if (unconfigured) return
     let alive = true
     async function get() {
       try {
@@ -109,7 +120,7 @@ function Standings({ lang, full, more }: { lang: Lang; full: boolean; more: () =
       alive = false
       clearInterval(timer)
     }
-  }, [previous])
+  }, [previous, unconfigured])
   const rows = board?.rows || []
   const sorted = [
     ...rows.map((r) => r.team),
@@ -142,7 +153,11 @@ function Standings({ lang, full, more }: { lang: Lang; full: boolean; more: () =
           {l('Week of', 'सप्ताह शुरू')} {board.season} · IST
         </p>
       )}
-      {failed ? (
+      {unconfigured ? (
+        <p>
+          {l('Standings will appear when the game server is connected.', 'सर्वर जुड़ने पर रैंकिंग दिखेगी।')}
+        </p>
+      ) : failed ? (
         <p>{l('Unable to load standings. Retrying…', 'रैंकिंग फिर से लोड हो रही है…')}</p>
       ) : !board ? (
         <p>…</p>
@@ -475,7 +490,7 @@ function Game({
   )
 }
 function App() {
-  const { view: v, send, error, pending, offline, time, suggestion } = useGame()
+  const { view: v, send, error, pending, offline, unconfigured, time, suggestion } = useGame()
   const [lang, language] = useState<Lang>(localStorage.getItem('lang') === 'hi' ? 'hi' : 'en')
   const [team, choose] = useState('')
   const [page, setPage] = useState('play')
@@ -497,6 +512,10 @@ function App() {
   const chosen = locked || team || suggestion
   const detected = !locked && !team && !!suggestion
   const messages: Record<string, string> = {
+    connection: l(
+      'Could not connect to the game. Please try again.',
+      'मैच से जुड़ नहीं पाए। फिर कोशिश करें।',
+    ),
     stale: l('Answer too late or already locked.', 'समय समाप्त या जवाब पहले से दर्ज है।'),
     retry: l('Could not save. Please try again.', 'कृपया फिर कोशिश करें।'),
     cooldown: l('Too many early exits. Try again in a minute.', 'एक मिनट बाद फिर कोशिश करें।'),
@@ -605,7 +624,7 @@ function App() {
       <main className="wrap">
         {home ? (
           page === 'board' ? (
-            <Standings key="full" lang={lang} full more={() => {}} />
+            <Standings unconfigured={unconfigured} key="full" lang={lang} full more={() => {}} />
           ) : (
             <>
               <section className="hero">
@@ -651,6 +670,14 @@ function App() {
                     <Target />
                     {l('Solo practice', 'एकल अभ्यास')}
                   </button>
+                  {unconfigured && (
+                    <div className="fine" role="status">
+                      {l(
+                        'Play is unavailable until the game server is connected.',
+                        'गेम सर्वर जुड़ने के बाद खेल सकेंगे।',
+                      )}
+                    </div>
+                  )}
                   {chosen && (
                     <div className="fine">
                       {locked
@@ -669,6 +696,7 @@ function App() {
                 </div>
               </section>
               <Standings
+                unconfigured={unconfigured}
                 key="preview"
                 lang={lang}
                 full={false}
@@ -719,7 +747,7 @@ function App() {
           <button onClick={report}>{l('Feedback', 'सुझाव')}</button>
         </footer>
       )}
-      {(offline || error || notice) && (
+      {!unconfigured && (offline || error || notice) && (
         <div role="alert" className="toast">
           {offline
             ? l('Reconnecting…', 'फिर से जुड़ रहे हैं…')

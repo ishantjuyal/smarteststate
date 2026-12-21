@@ -13,12 +13,15 @@ export function databaseConfig(url = process.env.DATABASE_URL): pg.ClientConfig 
   if (target.port === '6543') throw Error('Use direct Postgres or a session pooler on 5432 for LISTEN')
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
   if (!local) {
+    const ca =
+      process.env.DATABASE_CA_PEM?.replace(/\\n/g, '\n') ||
+      (process.env.DATABASE_CA_PATH ? readFileSync(process.env.DATABASE_CA_PATH, 'utf8') : undefined)
     for (const key of ['ssl', 'sslmode', 'sslrootcert', 'sslcert', 'sslkey']) target.searchParams.delete(key)
     return {
       connectionString: target.href,
       ssl: {
         rejectUnauthorized: true,
-        ...(process.env.DATABASE_CA_PATH ? { ca: readFileSync(process.env.DATABASE_CA_PATH, 'utf8') } : {}),
+        ...(ca ? { ca } : {}),
       },
     }
   }

@@ -1,0 +1,51 @@
+import type { Plugin } from 'vite'
+import { buffer } from 'node:stream/consumers'
+import * as geo from '../api/geo.js'
+import * as health from '../api/health.js'
+import * as session from '../api/session.js'
+import * as ticket from '../api/ticket.js'
+import * as rankings from '../api/rankings.js'
+import * as event from '../api/event.js'
+import * as report from '../api/report.js'
+
+type Route = (request: Request) => Response | Promise<Response>
+const handlers: Record<string, Record<string, Route>> = {
+  '/api/geo': geo,
+  '/api/health': health,
+  '/api/session': session,
+  '/api/ticket': ticket,
+  '/api/rankings': rankings,
+  '/api/event': event,
+  '/api/report': report,
+}
+
+// Exercise the actual Vercel handlers before Vite's development proxy.
+export function testGateway(base: string): Plugin {
+  return {
+    name: 'test-vercel-handlers',
+    configureServer(vite) {
+      vite.middlewares.use(async (req, res, next) => {
+        try {
+          const url = new URL(req.url || '/', base)
+          if (!url.pathname.startsWith('/api/')) return next()
+          const method = req.method || 'GET'
+          const route = handlers[url.pathname]?.[method]
+          if (!route) {
+            res.writeHead(404).end()
+            return
+          }
+          const headers = new Headers()
+          for (const [key, value] of Object.entries(req.headers)) {
+            if (typeof value === 'string') headers.set(key, value)
+          }
+          const body = method === 'POST' ? (await buffer(req)).toString() : undefined
+          const result = await route(new Request(url, { method, headers, body }))
+          res.writeHead(result.status, Object.fromEntries(result.headers))
+          res.end(Buffer.from(await result.arrayBuffer()))
+        } catch (e) {
+          next(e)
+        }
+      })
+    },
+  }
+}
