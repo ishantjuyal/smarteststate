@@ -56,6 +56,8 @@ import {
 } from '../../shared/game'
 import { useGame, track } from './useGame'
 import { useOpenMatches } from './useOpenMatches'
+import { resetAnalytics, trackEvent } from './analytics'
+import { gameAnalytics } from './gameAnalytics'
 import { SiteActivity } from './SiteActivity'
 import '@fontsource-variable/nunito'
 import './style.css'
@@ -558,6 +560,7 @@ function Game({
   })
   async function share() {
     track('share_clicked', lang, ids[0], v.mode)
+    trackEvent('share_clicked', { quiz: v.quiz, mode: v.mode, language: lang })
     const url = location.origin + '/?ref=match&quiz=' + v.quiz
     const text =
       (practice
@@ -681,9 +684,18 @@ function Game({
         <button
           className="primary"
           disabled={busy}
-          onClick={() =>
-            send({ type: 'join', team: ids[0], lang, mode: bot || practice ? 'bot' : 'live', quiz: v.quiz })
-          }
+          onClick={() => {
+            const mode = bot || practice ? 'bot' : 'live'
+            gameAnalytics?.play({
+              quiz: v.quiz,
+              language: lang,
+              mode,
+              entry_point: 'replay',
+              needs_team: false,
+              is_open_match: false,
+            })
+            send({ type: 'join', team: ids[0], lang, mode, quiz: v.quiz })
+          }}
         >
           <RotateCcw />
           {bot || practice ? l('Play solo again', 'फिर अकेले खेलें') : l('Play again', 'फिर खेलें')}
@@ -907,6 +919,9 @@ function App() {
   const [notice, notify] = useState('')
   const landed = useRef(false)
   useEffect(() => {
+    trackEvent('site_visited', { quiz, language: lang })
+  }, [])
+  useEffect(() => {
     if (v && home && !landed.current) {
       landed.current = true
       track('landing_view', lang, locked || '')
@@ -976,6 +991,14 @@ function App() {
     show('teams')
   }
   function joinOpen(target: Quiz) {
+    gameAnalytics?.play({
+      quiz: target,
+      language: lang,
+      mode: 'live',
+      entry_point: searching ? 'queue' : 'home',
+      needs_team: false,
+      is_open_match: true,
+    })
     send({
       type: 'joinOpen',
       team: chosen,
@@ -985,6 +1008,14 @@ function App() {
     })
   }
   function join(mode: 'live' | 'bot') {
+    gameAnalytics?.play({
+      quiz: searchingQuiz,
+      language: lang,
+      mode,
+      entry_point: searching ? 'queue' : 'home',
+      needs_team: !chosen,
+      is_open_match: false,
+    })
     if (!chosen) {
       filter('')
       show(mode === 'bot' ? 'solo' : 'teams')
@@ -1015,6 +1046,8 @@ function App() {
     if (res.ok) {
       localStorage.removeItem('lang')
       localStorage.removeItem('quiz')
+      gameAnalytics?.clear()
+      await resetAnalytics()
       location.reload()
     } else notify(l('Finish your match first.', 'पहले मैच पूरा करें।'))
   }
@@ -1044,7 +1077,16 @@ function App() {
                 <button
                   key={String(key)}
                   className={page === key ? 'active' : ''}
-                  onClick={() => (key === 'rules' ? show('rules') : setPage(String(key)))}
+                  onClick={() => {
+                    if (key === 'rules') {
+                      trackEvent('rules_viewed', { entry_point: 'header', language: lang })
+                      show('rules')
+                    } else {
+                      if (key === 'board' && page !== 'board')
+                        trackEvent('rankings_viewed', { entry_point: 'header', language: lang })
+                      setPage(String(key))
+                    }
+                  }}
                 >
                   {icon}
                   {label}
@@ -1139,7 +1181,11 @@ function App() {
                     <QuizPicker
                       choices={quizzes}
                       quiz={quiz}
-                      select={selectQuiz}
+                      select={(q) => {
+                        selectQuiz(q)
+                        if (q !== quiz)
+                          trackEvent('quiz_selected', { quiz: q, previous_quiz: quiz, language: lang })
+                      }}
                       openings={openings}
                       lang={lang}
                       disabled={pending}
@@ -1215,6 +1261,7 @@ function App() {
                 unconfigured={unconfigured}
                 lang={lang}
                 more={() => {
+                  trackEvent('rankings_viewed', { entry_point: 'home_preview', language: lang })
                   setPage('board')
                   window.scrollTo(0, 0)
                 }}
@@ -1260,7 +1307,14 @@ function App() {
       {home && (
         <footer className="wrap">
           <span>{l('India Championship · 18+', 'भारत चैंपियनशिप · 18+')}</span>
-          <button onClick={() => show('rules')}>{l('Rules & privacy', 'नियम और गोपनीयता')}</button>
+          <button
+            onClick={() => {
+              trackEvent('rules_viewed', { entry_point: 'footer', language: lang })
+              show('rules')
+            }}
+          >
+            {l('Rules & privacy', 'नियम और गोपनीयता')}
+          </button>
           <button onClick={report}>{l('Feedback', 'सुझाव')}</button>
         </footer>
       )}
@@ -1300,6 +1354,7 @@ function App() {
                     }
                     choose(k)
                     track('team_selected', lang, k)
+                    trackEvent('team_selected', { team: k, is_switch: false })
                     show('')
                     if (modal === 'solo') send({ type: 'join', team: k, lang, mode: 'bot', quiz })
                   }}
@@ -1414,8 +1469,8 @@ function App() {
             <p>
               <LockKeyhole />
               {l(
-                'A 30-day guest cookie remembers this browser. We store your team, language, match history, reports and basic usage events. This site loads Google Tag Manager to manage analytics. We may suggest a team from an approximate IP region. No GPS or account needed. Deleting your profile clears this cookie, usage events and reports. Match records remain under random IDs.',
-                '30 दिन की कुकी, टीम, भाषा, मैच, रिपोर्ट और उपयोग संबंधी आँकड़े रखे जाते हैं। विश्लेषण के लिए Google Tag Manager लोड होता है। आईपी से टीम का सुझाव मिल सकता है। जीपीएस या खाते की ज़रूरत नहीं। प्रोफ़ाइल हटाने पर कुकी और रिपोर्ट हटेंगी। मैच रिकॉर्ड अनाम आईडी से रहेंगे।',
+                'A 30-day cookie remembers this browser. We store your team, language, matches, reports and usage events. We use Google Tag Manager and Mixpanel. Mixpanel uses a random browser ID to measure visits, referring sites, campaigns and gameplay. It estimates country, state and city from your IP. We may suggest a team from your region. No GPS or account needed. Deleting your profile clears the guest cookie, reports and our usage events and resets the browser ID. Past Mixpanel events and match records remain.',
+                '30 दिन की कुकी इस ब्राउज़र को पहचानती है। हम टीम, भाषा, मैच, रिपोर्ट और उपयोग के आँकड़े रखते हैं। हम Google Tag Manager और Mixpanel का इस्तेमाल करते हैं। Mixpanel एक रैंडम ब्राउज़र आईडी से विज़िट, रेफ़र करने वाली साइट, अभियान और खेल के आँकड़े मापता है। आईपी से देश, राज्य और शहर का अनुमान लगता है। हम आपके क्षेत्र से टीम सुझा सकते हैं। जीपीएस या खाते की ज़रूरत नहीं है। प्रोफ़ाइल हटाने पर अतिथि कुकी, रिपोर्ट और हमारे उपयोग के आँकड़े हट जाते हैं और ब्राउज़र आईडी बदलती है। पुराने Mixpanel आँकड़े और मैच रिकॉर्ड रहते हैं।',
               )}
             </p>
             <button className="text" onClick={reset}>

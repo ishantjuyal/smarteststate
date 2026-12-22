@@ -1,0 +1,157 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { acquisition, type Play, type Track } from '../web/src/analytics.js'
+import { createGameAnalytics } from '../web/src/gameAnalytics.js'
+import type { MatchView, View } from '../shared/game.js'
+
+test('Acquisition distinguishes websites, shared links, campaigns and unknown sources', () => {
+  const url = new URL('https://quiz.test/?ref=match&quiz=gk&utm_medium=social&gclid=private')
+  assert.deepEqual(acquisition(url, 'https://news.example.org/a?query=private'), {
+    source: 'match_share',
+    referring_domain: 'news.example.org',
+    is_match_link: true,
+    utm_medium: 'social',
+  })
+  url.search = '?utm_source=club&utm_campaign=player%40example.org'
+  assert.deepEqual(acquisition(url, ''), {
+    source: 'club',
+    referring_domain: 'direct_or_unknown',
+    is_match_link: false,
+    utm_source: 'club',
+  })
+  url.search = ''
+  assert.equal(acquisition(url, 'https://blog.test/path').source, 'blog.test')
+  for (const referrer of ['', 'bad url', 'https://quiz.test/', 'file:///somewhere'])
+    assert.equal(acquisition(url, referrer).source, 'direct_or_unknown')
+})
+
+const live: Play = {
+  quiz: 'maths',
+  language: 'hi',
+  mode: 'live',
+  entry_point: 'home',
+  needs_team: false,
+  is_open_match: false,
+}
+const home: View = { phase: 'home', season: 'week', team: 'OD' }
+const queue: View = { ...home, phase: 'queue', quiz: 'maths', since: 1000 }
+const game: MatchView = {
+  id: 'internal-match-id',
+  quiz: 'maths',
+  mode: 'live',
+  phase: 'round',
+  category: 'maths',
+  round: 0,
+  starts: 2000,
+  due: 27000,
+  elapsed: 0,
+  duration: 25000,
+  lang: 'hi',
+  season: 'week',
+  teams: ['OD', 'KL'],
+  scores: [],
+  choice: null,
+  question: { stem: 'private', options: [] },
+}
+function harness() {
+  const events: { name: string; props: Record<string, unknown> }[] = []
+  const track: Track = (name, props) => events.push({ name, props })
+  const values = new Map<string, string>()
+  const load = () =>
+    createGameAnalytics(track, {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: (key) => values.delete(key),
+    })
+  return { tracker: load(), load, events, names: () => events.map((e) => e.name) }
+}
+
+test('Instant pairing, repeated sync, refresh and Back home count one complete attempt', () => {
+  const { tracker, load, events, names } = harness()
+  tracker.play({ ...live, is_open_match: true })
+  tracker.receive({ view: { ...game, phase: 'paired' }, now: 1100 })
+  tracker.receive({ view: game, now: 2000 })
+  const next = load()
+  next.receive({ view: game, now: 2100 })
+  const result = { ...game, phase: 'done', verdict: 'win', elapsed: 52000 } as const
+  next.receive({ view: result, now: 54000 })
+  load().receive({ view: result, now: 55000 })
+  next.sent({ type: 'cancel' }, result)
+  next.receive({ view: home, now: 56000 })
+  assert.deepEqual(names(), ['play_clicked', 'search_started', 'match_started', 'match_completed'])
+  assert.equal(events[1].props.is_queued, false)
+  assert.equal(events[3].props.duration_ms, 52000)
+  assert.equal(new Set(events.map((e) => e.props.attempt_id)).size, 1)
+  assert.doesNotMatch(JSON.stringify(events), /internal-match-id|private|question|choice/)
+})
+
+test('Failed joins, a stale opening, a confirmed cancellation and a confirmed team change', () => {
+  const { tracker, load, events, names } = harness()
+  tracker.play({ ...live, is_open_match: true })
+  tracker.receive({ error: 'filled', view: home, now: 900 })
+  tracker.play(live)
+  tracker.receive({ view: queue, now: 1000 })
+  const restored = load()
+  restored.receive({ view: queue, now: 2000 })
+  restored.play({ ...live, quiz: 'gk', entry_point: 'queue', is_open_match: true })
+  restored.receive({ error: 'filled', view: queue, now: 5100 })
+  restored.sent({ type: 'cancel' }, queue)
+  assert.deepEqual(names(), ['play_clicked', 'play_clicked', 'search_started', 'play_clicked'])
+  restored.receive({ view: home, now: 5700 })
+  restored.sent({ type: 'switchTeam', from: 'OD', team: 'KL', season: 'week' }, home)
+  restored.receive({ view: { ...home, team: 'KL' }, now: 6200 })
+  assert.deepEqual(names().slice(4), ['search_cancelled', 'team_selected'])
+  assert.equal(events[4].props.wait_ms, 4700)
+  assert.equal(events[4].props.attempt_id, events[2].props.attempt_id)
+})
+
+test('Queue choices preserve the original search and report the actual match when pairing races a tap', () => {
+  for (const outcome of ['bot', 'alternate', 'original'] as const) {
+    const { tracker, events, names } = harness()
+    tracker.play(live)
+    tracker.receive({ view: queue, now: 1100 })
+    const alternate = outcome === 'alternate'
+    tracker.play({
+      ...live,
+      entry_point: 'queue',
+      mode: alternate ? 'live' : 'bot',
+      quiz: alternate ? 'sprint' : 'maths',
+      is_open_match: alternate,
+    })
+    const actual: MatchView = {
+      ...game,
+      quiz: alternate ? 'sprint' : 'maths',
+      mode: outcome === 'bot' ? 'bot' : 'live',
+    }
+    tracker.receive({ view: actual, now: 6000 })
+    if (!alternate) tracker.sent({ type: 'leave', id: game.id }, actual)
+    tracker.receive({ view: { ...actual, phase: 'aborted' }, now: 6200 })
+    assert.deepEqual(names(), [
+      'play_clicked',
+      'search_started',
+      'play_clicked',
+      'match_started',
+      'match_aborted',
+    ])
+    assert.equal(events[3].props.entry_point, outcome === 'original' ? 'home' : 'queue')
+    assert.equal(events[3].props.mode, actual.mode)
+    assert.equal(events[3].props.quiz, actual.quiz)
+    assert.equal(events[3].props.starting_quiz, 'maths')
+    assert.equal(events[3].props.wait_ms, 5000)
+    assert.equal(events[4].props.leave_requested, !alternate)
+    assert.equal(events[4].props.had_started, true)
+    assert.equal(new Set(events.map((e) => e.props.attempt_id)).size, 1)
+  }
+})
+
+test('A late cancellation and pairing timeout do not look like a voluntary exit or a played match', () => {
+  const { tracker, events, names } = harness()
+  tracker.play(live)
+  tracker.receive({ view: queue, now: 1100 })
+  tracker.sent({ type: 'cancel' }, queue)
+  tracker.receive({ view: { ...game, phase: 'paired' }, now: 2000 })
+  tracker.receive({ view: { ...game, phase: 'aborted' }, now: 14000 })
+  assert.deepEqual(names(), ['play_clicked', 'search_started', 'match_aborted'])
+  assert.equal(events[2].props.had_started, false)
+  assert.equal(events[2].props.leave_requested, false)
+})

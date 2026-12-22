@@ -1,0 +1,186 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium, type Page } from 'playwright'
+import { build } from 'vite'
+
+const origin = 'https://quiz.test'
+const token = 'offline-test-only'
+type Event = { event: string; properties: Record<string, unknown> }
+
+// Exercise the production bundle and real SDK with a disposable token.
+// Every request, including GTM and Mixpanel, terminates in this test.
+async function serve(page: Page, deployment: string) {
+  const bundle = await build({
+    root: 'web',
+    logLevel: 'error',
+    define: {
+      'import.meta.env.VITE_VERCEL_ENV': JSON.stringify(deployment),
+      'import.meta.env.VITE_MIXPANEL_TOKEN': JSON.stringify(token),
+    },
+    build: { write: false },
+  })
+  const result = Array.isArray(bundle) ? bundle[0] : bundle
+  assert.ok('output' in result)
+  const { output } = result
+  const events: Event[] = []
+  const requests: string[] = []
+  const errors: string[] = []
+  const home = { phase: 'home', team: null, season: 'week' }
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.setDefaultTimeout(12000)
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const path = url.pathname
+    if (url.hostname === 'www.googletagmanager.com')
+      return route.fulfill({ contentType: 'text/javascript', body: '' })
+    if (url.origin !== origin) {
+      requests.push(url.href)
+      const data = new URLSearchParams(request.postData() ?? '').get('data')
+      if (data) events.push(...[JSON.parse(data)].flat())
+      return route.fulfill({
+        body: '1',
+        headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' },
+      })
+    }
+    if (path === '/api/session') return route.fulfill({ json: { now: 1000, view: home } })
+    if (path === '/api/ticket') return route.abort()
+    if (path === '/api/action') {
+      const action = request.postDataJSON()
+      const match = {
+        id: 'private-match',
+        quiz: 'gk',
+        mode: 'bot',
+        lang: 'en',
+        round: 0,
+        choice: null,
+        teams: ['KL', 'DL'],
+        scores: [
+          { correct: 1, ms: 3000 },
+          { correct: 0, ms: 0 },
+        ],
+        starts: 1000,
+        due: 21000,
+        duration: 20000,
+        category: 'gk',
+        elapsed: 3000,
+        phase: action.type === 'answer' ? 'done' : 'round',
+        verdict: 'win',
+        reason: 'bot',
+        question: { stem: 'private-question', options: ['private-answer'] },
+      }
+      const view =
+        action.type === 'cancel'
+          ? home
+          : action.mode === 'live'
+            ? { ...home, phase: 'queue', since: 1000, quiz: 'gk', team: 'KL' }
+            : match
+      return route.fulfill({ json: { now: 1100, view } })
+    }
+    if (path.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
+    const file = output.find((item) => item.fileName === (path === '/' ? 'index.html' : path.slice(1)))
+    if (!file) return route.abort()
+    const contentType =
+      path === '/'
+        ? 'text/html'
+        : path.endsWith('.js')
+          ? 'text/javascript'
+          : path.endsWith('.css')
+            ? 'text/css'
+            : 'application/octet-stream'
+    return route.fulfill({ contentType, body: file.type === 'chunk' ? file.code : Buffer.from(file.source) })
+  })
+  await page.goto(
+    origin +
+      '/?utm_source=school&utm_medium=link&utm_campaign=week_1&ref=match&gclid=private-ad&email=private-email',
+    {
+      referer: 'https://news.example.org/private-article?q=private-query',
+    },
+  )
+  await page.getByText('Select your state or UT').waitFor()
+  return { events, requests, errors }
+}
+
+test('Mixpanel reports only explicit events, strips URLs, resets identity and stays off previews', async () => {
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage()
+    const { events, requests, errors } = await serve(page, 'production')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button('Rankings').click()
+    await button('Play').click()
+    await button('India Trivia').click()
+    await page.locator('.selectteam').click()
+    await button('Kerala').click()
+    await button('Play live').click()
+    await button('Cancel search').click()
+    await page.locator('.solo-action').click()
+    await page.locator('.answers button').first().click()
+    page.on('dialog', (dialog) => dialog.accept())
+    await button('Share result').click()
+    await button('Back home').click()
+    const sent = (event: string) =>
+      page.waitForResponse(
+        (response) =>
+          response.url().startsWith('https://api-js.mixpanel.com/track') &&
+          !!response.request().postData()?.includes(event),
+      )
+    await Promise.all([sent('rules_viewed'), button('Rules & privacy').click()])
+    assert.deepEqual(
+      events.map((e) => e.event),
+      [
+        'site_visited',
+        'rankings_viewed',
+        'quiz_selected',
+        'team_selected',
+        'play_clicked',
+        'search_started',
+        'search_cancelled',
+        'play_clicked',
+        'match_started',
+        'match_completed',
+        'share_clicked',
+        'rules_viewed',
+      ],
+    )
+    const first = events[0].properties
+    assert.equal(first.source, 'school')
+    assert.equal(first.referring_domain, 'news.example.org')
+    assert.equal(first.initial_source, 'school')
+    assert.equal(first.initial_referring_domain, 'news.example.org')
+    assert.equal(first.utm_campaign, 'week_1')
+    assert.equal(first.is_match_link, true)
+    assert.ok(first.distinct_id)
+    assert.ok(events.every(({ properties: p }) => p.token === token && p.distinct_id === first.distinct_id))
+    assert.doesNotMatch(JSON.stringify(events), /private-|\$current_url|\$referrer|\$user_id|gclid|https?:/)
+    assert.ok(
+      requests.every(
+        (url) =>
+          url.startsWith('https://api-js.mixpanel.com/track') && new URL(url).searchParams.get('ip') === '1',
+      ),
+    )
+    await Promise.all([sent('site_visited'), button('Delete guest profile').click()])
+    assert.equal(events.at(-1)?.event, 'site_visited')
+    assert.ok(events.at(-1)?.properties.distinct_id)
+    assert.notEqual(events.at(-1)?.properties.distinct_id, first.distinct_id)
+    assert.deepEqual(errors, [])
+
+    for (const deployment of ['preview', 'production']) {
+      const other = await browser.newPage()
+      if (deployment === 'production')
+        await other.addInitScript(() =>
+          Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }),
+        )
+      const offline = await serve(other, deployment)
+      await other.getByRole('button', { name: 'Rankings' }).click()
+      assert.deepEqual(
+        await other.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('mp_'))),
+        [],
+      )
+      assert.deepEqual(offline.requests, [])
+      assert.deepEqual(offline.errors, [])
+    }
+  } finally {
+    await browser.close()
+  }
+})

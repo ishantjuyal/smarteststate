@@ -33,6 +33,8 @@ Postgres row locks and `SKIP LOCKED` coordinate pairing and deadlines. Each game
 
 ### Site activity
 
+The [Mixpanel reporting guide](docs/mixpanel.md) covers visitor sources, location, quiz preference, live searches, cancellations, solo selection, match completion and drop-off. The browser SDK uses the Vercel Production variable `VITE_MIXPANEL_TOKEN`. Railway needs no Mixpanel configuration. Run local games and previews without this variable.
+
 The header shows the number of guest browsers online and the all-time number of completed games. A visible tab checks in through `POST /api/online` every 15 seconds. Each browser profile counts once across tabs, reconnects and game servers for 35 seconds after its last check-in. Browsing never keeps a match or queue alive. Game servers share short-lived pseudonymous keys over their existing Postgres listener. The endpoint returns aggregate counts only.
 
 The game total follows **Games finished** in the private activity report. Each completed match counts once, including unranked and solo games. Each replica refreshes its cached count at startup and within 15 seconds of completion notifications or a listener reconnect. The browser picks up updates on its next check-in.

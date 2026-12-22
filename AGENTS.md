@@ -1,0 +1,43 @@
+# Mixpanel tracking
+
+## Before changing tracking
+
+Read the event list below and [the reporting guide](docs/mixpanel.md). Tell the project owner which events you plan to add before implementing them. Reuse existing events for the same action. Check whether the site still uses the direct SDK and whether its audience or consent policy has changed.
+
+## Platform and initialization
+
+Smartest State uses React, TypeScript and Vite. The browser loads the core build of `mixpanel-browser` 2.88.0 in [analytics.ts](web/src/analytics.ts). Use that single client through `trackEvent`. No CDP is configured. Keep the existing private game metrics and Google Tag Manager separate. Do not also forward the same events through GTM.
+
+The US project's public `VITE_MIXPANEL_TOKEN` is set in Vercel Production. Keep local runs, previews and tests off the real project. The owner confirmed that the current audience and policy permit analytics without an opt-in prompt. Respect Do Not Track and Global Privacy Control. If consent becomes necessary, gate initialization and storage on consent.
+
+## Identity and privacy
+
+The game has guests, without authenticated accounts. Use Mixpanel's anonymous browser identity. Never identify guests or create People profiles. [main.tsx](web/src/main.tsx) clears the active attempt and calls `resetAnalytics()` after successful profile deletion. A reset rotates the browser ID and leaves historical events intact.
+
+Send only the typed fields in `analytics.ts`. Keep guest and server match IDs, cookies, tickets, raw IPs, full URLs, answer data and report contents out of Mixpanel properties. Keep automatic click collection and session recording disabled.
+
+## Tracking plan
+
+UI events originate in [main.tsx](web/src/main.tsx). [gameAnalytics.ts](web/src/gameAnalytics.ts) handles attempts and confirmed outcomes using [useGame.ts](web/src/useGame.ts) for both WebSocket and HTTP responses.
+
+| Event | Trigger | Key properties |
+| --- | --- | --- |
+| `site_visited` | App mounts once per document | `quiz`, `language`, acquisition fields |
+| `quiz_selected` | Play quiz changes in the picker | `quiz`, `previous_quiz`, `language` |
+| `team_selected` | Manual selection or server-confirmed weekly change | `team`, `is_switch` |
+| `rankings_viewed` | Full board opens | `entry_point` (header or home_preview), `language` |
+| `rules_viewed` | Rules open | `entry_point` (header or footer), `language` |
+| `play_clicked` | Play, Join, Solo or replay tapped | `attempt_id`, `entry_point`, `quiz`, `mode`, `needs_team`, `is_open_match` |
+| `search_started` | Server accepts a new live attempt | `attempt_id`, `starting_quiz`, `is_queued` |
+| `search_cancelled` | Cancel search returns the player home | `attempt_id`, `wait_ms` |
+| `match_started` | First playable round or reveal seen | `attempt_id`, `starting_quiz`, `quiz`, `mode`, `entry_point`, `wait_ms` if live search |
+| `match_completed` | Server returns the result | Match fields, `duration_ms`, `verdict` when available |
+| `match_aborted` | Server reports early termination | Match fields, `had_started`, `leave_requested`, `round` |
+| `share_clicked` | Share result tapped | `quiz`, `mode`, `language` |
+
+## Adding or modifying an event
+
+1. Use stable `snake_case` event and property names, with past-tense verbs for actions. Use numeric or boolean types for measures and flags. Omit inapplicable fields.
+2. Add the event to the typed map and call the shared helper in the relevant handler. For example, `trackEvent('rules_viewed', { entry_point: 'footer', language: lang })`.
+3. Count outcomes after confirmation. Avoid repeating events on polls, timers, rerenders, reloads or reconnections. Update this list and the tests.
+4. Run `npm test`, `npm run build` and `npm run test:ui` with the local database available. Intercept all analytics requests in tests. Verify real traffic in Mixpanel Events after an authorized production deployment.

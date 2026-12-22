@@ -59,6 +59,8 @@ Open the existing [Vercel project](https://vercel.com/dashboard). Select Vite, k
 
 Keep both variables server-side. Never use a `VITE_` prefix for a secret. Vercel needs neither the database password nor a Supabase service key. The browser's public Supabase client is used for the optional permission check. The app uses its own guest sessions, so no Supabase Auth providers, Storage buckets, Realtime subscriptions or Edge Functions are needed.
 
+For [Mixpanel](../docs/mixpanel.md), the public browser token is configured separately as `VITE_MIXPANEL_TOKEN` in Production only. Keep Vercel's framework environment variables enabled. The next production build reads the token and checks `VITE_VERCEL_ENV`. Never put a Mixpanel service credential in the frontend. No Railway changes are needed for analytics.
+
 ## 4. Check the live site
 
 From the project folder run `npm run check:deployment`. It checks the live production hostname, including public rankings, the guest cookie, a short-lived ticket and a WebSocket sync. It never joins a match. For a different deployment, pass the site origin after `--`.

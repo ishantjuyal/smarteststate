@@ -8,6 +8,7 @@ The first milestone is a visitor who finds a rival, finishes a quiz or Sprint an
 - [ ] Publish the reviewed frontend on Vercel and game service on Railway together. Keep the previous deployments ready for rollback. Apply the private Sprint migration first.
 - [ ] Test the public site on mobile data and Wi-Fi. Try two different teams, a same-team wait, a dropped connection, an international visitor choosing a team, a solo start from home, a switch from live search to solo, and a replay. Check speed bonuses, a wrong-answer pause in Sprint, and one confirmed team change across quizzes. Verify that earlier results stay with the original team.
 - [ ] Check the container in [Google Tag Assistant](https://tagassistant.google.com/). Verify which tags are enabled, the destination, privacy notice and consent choices before inviting traffic. Confirm one page view per load in the intended analytics property if page views are enabled.
+- [ ] Check [Mixpanel](mixpanel.md) against a production visit. Confirm the referring site and estimated location when available, a single start per attempt, and a single result per player. Keep GTM from duplicating the browser SDK's events.
 - [ ] Check error logs, spending alerts, hosting limits, database connections, backups and rollback steps. Measure actual end-to-end delays from India.
 
 ## First playtest
@@ -22,7 +23,7 @@ Invite roughly 40 people each from three teams to the same 30-minute slot. Aim f
 | Next-day return | Track a baseline for the first week | Try a daily challenge and compare the next group |
 | Question quality | Review every disputed answer during the pilot | Fix or retire ambiguous prompts before widening access |
 
-These are proposed targets. Measure live matches separately from unranked solo games (stored as `bot`). Keep historical `practice` and `recorded` results separate. Current [pilot metrics](../deploy/metrics.sql) cover usage, completions and rankings. Add explicit timing and return-visit measurements before drawing conclusions from the results. Keep guest IDs, answer text and report contents out of third-party analytics.
+These are proposed targets. Measure live matches separately from unranked solo games (stored as `bot`). Keep historical `practice` and `recorded` results separate. Current [pilot metrics](../deploy/metrics.sql) cover usage, completions and rankings. Use `wait_ms` on live starts for queue times and returning anonymous browsers for repeat visits. Include searches without a match in the denominator for the eight-second target. Keep guest IDs, answer text and report contents out of third-party analytics.
 
 ## Once people come back
 

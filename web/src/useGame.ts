@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { teams, type Action, type Message, type View } from '../../shared/game'
+import { gameAnalytics } from './gameAnalytics'
 
 export function track(kind: string, lang: string, team = '', mode = '') {
   const params = new URLSearchParams({ kind, lang, team, mode })
@@ -50,6 +51,7 @@ export function useGame() {
       timer = window.setTimeout(session, delay * (0.75 + Math.random() * 0.5))
     }
     function receive({ now, view: v, error }: Message) {
+      gameAnalytics?.receive({ view: v, now, error })
       if (error) {
         setError(error)
         if (error === 'locked') {
@@ -248,6 +250,7 @@ export function useGame() {
         (a.type === 'answer' && sprintAnswer !== undefined)
       )
         return
+      gameAnalytics?.sent(a, current)
       if (a.type === 'join') {
         if (a.mode === 'live') track('queue_started', a.lang, a.team, a.mode)
         if (current?.phase === 'done') track('replay_started', a.lang, a.team, a.mode)
