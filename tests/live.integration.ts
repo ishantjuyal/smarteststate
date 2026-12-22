@@ -239,7 +239,7 @@ test('Separate live pools, fallback picks, recordings and five-question accuracy
   }
 })
 
-test('Bot requires consent after 15s, never displaces a live match, and contributes no ranked results', async () => {
+test('Solo starts immediately, leaves the team open, stays unranked and never displaces a live match', async () => {
   const {
     db,
     ports: [one, two],
@@ -252,38 +252,25 @@ test('Bot requires consent after 15s, never displaces a live match, and contribu
     clients.push(a, b)
     const join = { type: 'join', quiz: 'gk', team: 'MH', lang: 'en', mode: 'live' } as const
     const bot = { ...join, mode: 'bot' } as const
-    a.send(join)
-    await a.wait('queue')
-    a.send(bot)
-    assert.equal(await a.wait('error'), 'early')
-    await db.query('update championship.guests set queued_at=queued_at-16000 where queued_at is not null')
-    a.send({ type: 'sync' })
-    await a.wait('queue')
-    a.send({ ...bot, quiz: 'maths' })
-    assert.equal(await a.wait('error'), 'early')
     a.send(bot)
     const game = await a.match('paired')
     assert.equal(game.mode, 'bot')
     assert.equal(game.quiz, 'gk')
     assert.equal(game.teams[0], 'MH')
     assert.notEqual(game.teams[0], game.teams[1])
-    assert.equal(
-      (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
-      0,
+    assert.deepEqual(
+      (await db.query('select team,season,switched_week,queued_at from championship.guests')).rows,
+      [{ team: null, season: null, switched_week: null, queued_at: null }],
     )
     a.send({ type: 'ready', id: game.id })
     for (let round = 0; round < 5; round++) {
       const v = await a.match('round')
       assert.equal(v.category, 'gk')
       assert(!('botPick' in v))
-      // Fast-forward the bot's private delay in the disposable test only.
-      await db.query(
-        "update championship.matches set state=jsonb_set(state,'{botPick,ms}','100') where id=$1",
-        [v.id],
-      )
       await delay(Math.max(0, v.starts - Date.now() + 150))
       a.send({ type: 'answer', round, id: v.id, choice: 0 })
       const reveal = await a.match('reveal')
+      assert.ok(reveal.due - v.starts < 3500)
       assert.equal(reveal.solution?.choices.length, 2)
       assert.notEqual(reveal.solution?.choices[1], null)
     }
@@ -291,12 +278,11 @@ test('Bot requires consent after 15s, never displaces a live match, and contribu
     const rows = await db.query('select quiz,ranked,opponent from championship.results')
     assert.deepEqual(rows.rows, [{ quiz: 'gk', ranked: false, opponent: null }])
     assert.equal((await db.query('select id from championship.guests')).rowCount, 1)
-    a.send(join)
+    a.send({ ...join, team: 'MP' })
     await a.wait('queue')
-    await db.query('update championship.guests set queued_at=queued_at-16000 where queued_at is not null')
     b.send({ ...join, team: 'TN' })
     const live = await a.match('paired')
-    a.send(bot)
+    a.send({ ...bot, team: 'MP' })
     assert.equal((await a.match('paired')).id, live.id)
     assert.equal(live.mode, 'live')
     assert.equal(

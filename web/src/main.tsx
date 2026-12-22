@@ -11,7 +11,6 @@ import {
   HelpCircle,
   Search,
   X,
-  Target,
   LoaderCircle,
   Shield,
   Hourglass,
@@ -38,14 +37,12 @@ import {
   points,
   sprintMs,
   wrongPauseMs,
-  botWaitMs,
   quizzes,
   isQuiz,
   type Quiz,
   qualification,
   teams,
   type Lang,
-  type Mode,
   type Board,
   type Standing,
   type MatchView,
@@ -403,7 +400,8 @@ function Game({
   const { lang, question, solution, teams: ids, scores } = v
   const l = labels(lang)
   const [copied, setCopied] = useState(false)
-  const solo = v.mode === 'practice'
+  // In-progress games from older clients can still have no rival or a recording.
+  const practice = v.mode === 'practice'
   const bot = v.mode === 'bot'
   const rival = bot
     ? l('Bot', 'बॉट')
@@ -422,7 +420,7 @@ function Game({
     ranked: l('Counts towards your state’s rank', 'आपकी टीम के लिए गिना गया'),
     practice: l('Solo practice · Unranked', 'एकल अभ्यास · बिना रैंक'),
     recorded: l('Recorded challenge · Unranked', 'रिकॉर्ड किया गया मुकाबला · बिना रैंक'),
-    bot: l('Bot match · Unranked', 'बॉट मैच · बिना रैंक'),
+    bot: l('Solo vs bot · Unranked', 'बॉट के ख़िलाफ़ एकल मैच · बिना रैंक'),
     pair: l(
       'Unranked · You’ve reached the daily limit with this opponent.',
       'बिना रैंक · इस खिलाड़ी के साथ आज की सीमा पूरी हो गई है।',
@@ -460,7 +458,7 @@ function Game({
     track('share_clicked', lang, ids[0], v.mode)
     const url = location.origin + '/?ref=match&quiz=' + v.quiz
     const text =
-      (solo
+      (practice
         ? name(ids[0], lang) + ' ' + scores[0].correct + (sprint ? l(' correct', ' सही') : '/5')
         : name(ids[0], lang) +
           ' ' +
@@ -529,7 +527,7 @@ function Game({
         <h2>
           {v.phase === 'aborted'
             ? l('Match ended early', 'मैच बीच में समाप्त हुआ')
-            : solo
+            : practice
               ? l('Practice complete', 'अभ्यास पूरा')
               : v.verdict === 'win'
                 ? l('You won!', 'आप जीत गए!')
@@ -582,11 +580,11 @@ function Game({
           className="primary"
           disabled={busy}
           onClick={() =>
-            send({ type: 'join', team: ids[0], lang, mode: solo ? 'practice' : 'live', quiz: v.quiz })
+            send({ type: 'join', team: ids[0], lang, mode: bot || practice ? 'bot' : 'live', quiz: v.quiz })
           }
         >
           <RotateCcw />
-          {bot ? l('Find a live opponent', 'लाइव खिलाड़ी खोजें') : l('Play again', 'फिर खेलें')}
+          {bot || practice ? l('Play solo again', 'फिर अकेले खेलें') : l('Play again', 'फिर खेलें')}
         </button>
         <button className="text" onClick={() => send({ type: 'cancel' })}>
           {l('Back home', 'होम')}
@@ -603,7 +601,7 @@ function Game({
         <span className="eyebrow">
           {bot
             ? reason.bot
-            : solo
+            : practice
               ? l('Practice', 'अभ्यास')
               : v.mode === 'recorded'
                 ? l('Recorded challenge', 'रिकॉर्ड मुकाबला')
@@ -734,7 +732,7 @@ function Game({
                   </>
                 ) : v.choice !== null ? (
                   bot ? (
-                    l('Answer locked. Waiting for the bot…', 'जवाब दर्ज हुआ। बॉट की प्रतीक्षा है…')
+                    l('Answer locked', 'जवाब दर्ज हुआ')
                   ) : (
                     l(
                       'Answer locked. Waiting for your opponent…',
@@ -806,11 +804,6 @@ function App() {
       'इस सप्ताह की तय टीम फिर से चुन ली गई है। अब खेल सकते हैं।',
     ),
     slow: l('Please wait a few seconds.', 'कुछ सेकंड रुकें।'),
-    early: l('Keep searching for a few more seconds.', 'कुछ सेकंड और खोजें।'),
-    noRecording: l(
-      'No recording for this quiz yet. Keep waiting or try solo practice.',
-      'इस श्रेणी की कोई रिकॉर्डिंग नहीं है। इंतज़ार करें या एकल अभ्यास करें।',
-    ),
   }
   const report = () => {
     setRound(v && 'round' in v ? v.round : undefined)
@@ -836,15 +829,23 @@ function App() {
     filter('')
     show('teams')
   }
-  function join(mode: Mode) {
-    if (!chosen && mode === 'live') return pick()
+  function join(mode: 'live' | 'bot') {
     if (!chosen) {
       filter('')
-      show('practice')
+      show(mode === 'bot' ? 'solo' : 'teams')
       return
     }
-    send({ type: 'join', team: chosen, lang, mode, quiz })
+    send({ type: 'join', team: chosen, lang, mode, quiz: v?.phase === 'queue' ? (v.quiz ?? quiz) : quiz })
   }
+  const soloButton = (
+    <button className="secondary solo-action" disabled={!v || pending || offline} onClick={() => join('bot')}>
+      <Bot aria-hidden="true" />
+      <span>
+        {l('Play solo', 'अकेले खेलें')}
+        <small>{l('Against a bot · Unranked', 'बॉट के ख़िलाफ़ · बिना रैंक')}</small>
+      </span>
+    </button>
+  )
   async function reset() {
     if (
       !confirm(
@@ -1016,20 +1017,11 @@ function App() {
                     ) : (
                       <Play fill="currentColor" size={20} />
                     )}
-                    {unconfigured
-                      ? l('Play now', 'अभी खेलें')
-                      : pending || !v
-                        ? l('Connecting…', 'जुड़ रहे हैं…')
-                        : l('Play now', 'अभी खेलें')}
+                    {!unconfigured && (pending || !v)
+                      ? l('Connecting…', 'जुड़ रहे हैं…')
+                      : l('Play live', 'लाइव खेलें')}
                   </button>
-                  <button
-                    className="text practice"
-                    disabled={!v || pending || offline}
-                    onClick={() => join('practice')}
-                  >
-                    <Target />
-                    {l('Solo practice', 'एकल अभ्यास')}
-                  </button>
+                  {soloButton}
                   {unconfigured && (
                     <div className="fine" role="status">
                       {l(
@@ -1080,55 +1072,17 @@ function App() {
             <LoaderCircle className="spin" size={45} />
             <h2>{l('Finding an opponent', 'प्रतिद्वंद्वी की तलाश')}</h2>
             <p>
-              {quizName(v.quiz ?? quiz, lang)} · {name(chosen, lang)} vs …
+              {quizName(v.quiz ?? quiz, lang)} · {name(chosen, lang)}
             </p>
             <Clock time={time}>
-              {(t) => {
-                const s = Math.max(0, Math.floor((t - v.since!) / 1000))
-                return (
-                  <>
-                    <p>
-                      <Hourglass size={17} /> {s}s
-                    </p>
-                    <div className="bot-offer" aria-live="polite">
-                      {s * 1000 >= botWaitMs ? (
-                        <>
-                          <button
-                            className="primary"
-                            disabled={pending || offline}
-                            onClick={() => join('bot')}
-                          >
-                            <Bot />
-                            {l('Play a bot · Unranked', 'बॉट से खेलें · बिना रैंक')}
-                          </button>
-                          <p>
-                            {l(
-                              'We’ll keep looking for a live player until you choose. Bot matches never affect rankings.',
-                              'आपके चुनने तक लाइव खिलाड़ी की खोज जारी रहेगी। बॉट मैच से रैंकिंग नहीं बदलती।',
-                            )}
-                          </p>
-                        </>
-                      ) : (
-                        <p>
-                          {l(
-                            'You can play a bot after 15 seconds if no one joins.',
-                            'अगर कोई नहीं जुड़ता तो 15 सेकंड बाद बॉट से खेल सकते हैं।',
-                          )}
-                        </p>
-                      )}
-                    </div>
-                    {s >= 8 && (
-                      <button className="text" disabled={pending || offline} onClick={() => join('recorded')}>
-                        {l('Try a recorded match · Unranked', 'रिकॉर्ड किया गया मैच · बिना रैंक')}
-                      </button>
-                    )}
-                  </>
-                )
-              }}
+              {(t) => (
+                <p>
+                  <Hourglass size={17} /> {Math.max(0, Math.floor((t - v.since!) / 1000))}s
+                </p>
+              )}
             </Clock>
-            <button className="secondary" disabled={pending || offline} onClick={() => join('practice')}>
-              {l('Switch to solo practice', 'एकल अभ्यास करें')}
-            </button>
+            {soloButton}
+            <p className="fine">{l('Playing solo ends your search.', 'अकेले खेलने पर खोज बंद हो जाएगी।')}</p>
             <button className="text" disabled={pending || offline} onClick={() => send({ type: 'cancel' })}>
               {l('Cancel search', 'रद्द करें')}
             </button>
@@ -1151,7 +1105,7 @@ function App() {
             : notice || messages[error] || l('Try again in a moment.', 'फिर कोशिश करें।')}
         </div>
       )}
-      {['teams', 'practice'].includes(modal) && (
+      {['teams', 'solo'].includes(modal) && (
         <Dialog
           title={l('Which state or UT do you represent?', 'आप किस राज्य या केंद्रशासित प्रदेश से खेलेंगे?')}
           onClose={() => show('')}
@@ -1181,7 +1135,7 @@ function App() {
                     choose(k)
                     track('team_selected', lang, k)
                     show('')
-                    if (modal === 'practice') send({ type: 'join', team: k, lang, mode: 'practice', quiz })
+                    if (modal === 'solo') send({ type: 'join', team: k, lang, mode: 'bot', quiz })
                   }}
                 >
                   <TeamBadge code={k} />
@@ -1256,8 +1210,8 @@ function App() {
             <p>
               <Bot />
               {l(
-                'After 15 seconds, you can keep waiting or play a bot with a random state. Bot, recorded and solo games are unranked.',
-                '15 सेकंड बाद आप इंतज़ार जारी रख सकते हैं या किसी और राज्य के बॉट से खेल सकते हैं। बॉट, रिकॉर्ड किए गए और एकल मैच रैंकिंग में नहीं गिने जाते।',
+                'Play solo to practise against a bot. Solo games never affect rankings. Switching to solo ends your live search.',
+                'अकेले खेलने पर आपका मुकाबला बॉट से होता है। इससे रैंकिंग नहीं बदलती। अकेले खेलने पर लाइव खिलाड़ी की खोज बंद हो जाती है।',
               )}
             </p>
             <p>

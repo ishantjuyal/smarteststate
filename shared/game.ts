@@ -38,7 +38,6 @@ export const teams: Record<string, [string, string]> = {
 }
 export type Lang = 'en' | 'hi'
 export type Mode = 'live' | 'practice' | 'recorded' | 'bot'
-export const botWaitMs = 15_000
 export type Category = 'maths' | 'gk' | 'logic'
 export const quizzes = ['maths', 'sprint', 'gk', 'mixed'] as const
 export type Quiz = (typeof quizzes)[number]

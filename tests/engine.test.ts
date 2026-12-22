@@ -209,7 +209,7 @@ test('Both picks at five seconds immediately reveal the answer, including on the
   }
   assert.equal(g.phase, 'done')
 })
-test('Bot commits before a human response and reveals only once both sides finish or time expires', () => {
+test('Solo hides the bot pick until the player answers or times out, without waiting for the bot', () => {
   const cards = deck([], [], 'maths')
   const game = createGame(
     [
@@ -225,22 +225,23 @@ test('Bot commits before a human response and reveals only once both sides finis
   for (const i of [0, 1, 2, 3, 4]) {
     const { option, ms } = game.botPick!
     assert(option >= 0 && option <= 3 && ms >= 2000 && ms <= 8000)
-    const planned = game.starts + ms,
-      expiry = game.due
-    assert.equal(nextDeadline(game), planned)
+    const expiry = game.due
+    assert.equal(nextDeadline(game), expiry)
     assert(!('botPick' in view(game, cards, 0)))
-    if (i === 0) assert(answer(game, cards, 0, i, 1, game.starts + 500))
-    advance(game, cards, planned - 1)
-    assert.equal(view(game, cards, 0).phase, 'round')
-    advance(game, cards, planned)
-    if (i > 0) {
-      assert.equal(nextDeadline(game), expiry)
-      assert.equal(view(game, cards, 0).solution, undefined)
-      if (i === 1) advance(game, cards, expiry)
-      else assert(answer(game, cards, 0, i, 2, planned + 100))
+    assert.equal(view(game, cards, 0).solution, undefined)
+    if (i === 1) {
+      advance(game, cards, expiry - 1)
+      assert.equal(view(game, cards, 0).phase, 'round')
+      advance(game, cards, expiry)
+      assert.equal(view(game, cards, 0).solution?.choices[0], null)
+    } else {
+      const at = game.starts + (i === 0 ? 500 : ms + 100)
+      assert(answer(game, cards, 0, i, 1, at))
+      assert.equal(game.due, at + 2000)
     }
     assert.equal(view(game, cards, 0).phase, 'reveal')
     assert.equal(view(game, cards, 0).solution?.choices[1], option)
+    assert.equal(game.picks[i][1]?.ms, ms)
     advance(game, cards, game.due)
   }
   assert.equal(game.phase, 'done')

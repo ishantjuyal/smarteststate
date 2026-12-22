@@ -21,7 +21,9 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
   async function open(region: string, width: number) {
     const context = await browser!.newContext({
       viewport: { width, height: 850 },
-      extraHTTPHeaders: { 'x-vercel-ip-country': 'IN', 'x-vercel-ip-country-region': region },
+      extraHTTPHeaders: region
+        ? { 'x-vercel-ip-country': 'IN', 'x-vercel-ip-country-region': region }
+        : { 'x-vercel-ip-country': 'US' },
     })
     const p = await context.newPage()
     // Exercise the real loader without sending test traffic to analytics.
@@ -35,7 +37,8 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     p.on('pageerror', (e) => issues.push(e.message))
     p.setDefaultTimeout(8000)
     await p.goto(base)
-    await p.locator('.selectteam small').waitFor()
+    if (region) await p.locator('.selectteam small').waitFor()
+    else await p.getByText('Select your state or UT').waitFor()
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     return p
   }
@@ -225,21 +228,48 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await c.locator('.selectteam').waitFor()
     assert.equal(await c.locator('.quizzes [aria-pressed="true"]').innerText(), 'India Trivia')
     await c.getByRole('button', { name: 'Maths', exact: true }).click()
-    await c.locator('.practice').click()
+    const soloButton = (p: Page) => p.getByRole('button', { name: /Play solo Against a bot · Unranked/ })
+    await soloButton(c).click()
+    await c.getByText('Solo vs bot · Unranked').waitFor()
     await c.locator('.answers button:enabled').first().waitFor()
     assert.match(await c.locator('.panel').innerText(), /Mental maths/)
     const e = await open('GA', 390)
-    await e.locator('.primary').click()
+    assert.doesNotMatch(await e.locator('.actions').innerText(), /recorded|solo practice/i)
+    await e.getByRole('button', { name: 'Play live', exact: true }).click()
     await e.getByText('Finding an opponent').waitFor()
-    const offer = e.getByRole('button', { name: 'Play a bot · Unranked' })
-    assert.equal(await offer.count(), 0)
-    await offer.waitFor({ timeout: 19000 })
-    await snap(e, 'bot-offer')
-    await offer.click()
-    await e.getByText('Bot match · Unranked').waitFor()
-    await e.locator('.answers button:enabled').first().click()
-    await e.locator('.answers .right').waitFor({ timeout: 10000 })
-    assert.match(await e.locator('.feedback').innerText(), /Bot/)
+    assert.equal(await e.locator('.panel button').count(), 2)
+    await soloButton(e).waitFor()
+    // Check both previous offer thresholds without keeping the test idle.
+    await db.query('update championship.guests set queued_at=queued_at-16000 where queued_at is not null')
+    await e.reload()
+    await e.getByText('Finding an opponent').waitFor()
+    await soloButton(e).waitFor()
+    await e.getByText('Cancel search').waitFor()
+    assert.equal(await e.locator('.panel button').count(), 2)
+    assert.doesNotMatch(await e.locator('.panel').innerText(), /recorded|solo practice|play a bot/i)
+    await snap(e, 'solo-waiting')
+    await soloButton(e).click()
+    await e.getByText('Solo vs bot · Unranked').waitFor()
+    assert.equal(
+      (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
+      0,
+    )
+    for (let round = 0; round < 5; round++) {
+      await e.locator('.answers button:enabled').first().click()
+      await e.locator('.answers .right').waitFor({ timeout: 1800 })
+      assert.match(await e.locator('.feedback').innerText(), /Bot/)
+    }
+    await e.getByRole('button', { name: 'Play solo again' }).click()
+    await e.getByText('Solo vs bot · Unranked').waitFor()
+    await e.locator('.answers button:enabled').first().waitFor()
+    // With no location hint, picking a team must enter solo directly.
+    const abroad = await open('', 320)
+    await soloButton(abroad).click()
+    await abroad.locator('.search input').fill('Karnataka')
+    await abroad.locator('.teamlist button').click()
+    await abroad.getByText('Solo vs bot · Unranked').waitFor()
+    assert.match(await abroad.locator('.matchup').innerText(), /Karnataka/)
+    assert.ok(await abroad.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     // Two tabs share a guest. The older tab must recover if the newer one
     // reserved a different team while its state picker was open.
     const f = await open('KA', 390)
@@ -284,7 +314,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await f.getByRole('button', { name: 'Sprint', exact: true }).click()
     await f.getByText(/Maths Sprint · 60 seconds/).waitFor()
     await snap(f, 'sprint-home')
-    await f.locator('.practice').click()
+    await soloButton(f).click()
     await f.locator('.sprint .answers button:enabled').first().waitFor()
     const firstStem = await f.locator('h3').innerText()
     const cards = (await db.query("select deck from championship.matches where state->>'quiz'='sprint'"))

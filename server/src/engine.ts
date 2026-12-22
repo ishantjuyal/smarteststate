@@ -143,22 +143,20 @@ function advanceSprint(g: Game, cards: Card[], time: number) {
     delete g.botPick
   }
 }
-// A bot's turn wakes the same worker as any other deadline. Never shorten
-// the human player's answer window or expose the scheduled time to clients.
+// Only Sprint needs to wake up for the bot's independent progress.
 export function nextDeadline(g: Game) {
   if (g.phase === 'round' && g.sprint) {
     const pick = automatedPick(g)
     const next = pick ? g.sprint[1].starts + pick.ms : Infinity
     return Math.min(g.due, next, ...g.sprint.map((c) => (c.paused ? c.starts : Infinity)))
   }
-  if (g.phase === 'round' && g.botPick && !g.picks[g.round][1]) return g.starts + g.botPick.ms
   return g.due
-}
-function lockBot(g: Game, time: number) {
-  if (g.botPick && time >= g.starts + g.botPick.ms) g.picks[g.round][1] = g.botPick
 }
 function reveal(g: Game, cards: Card[], time: number) {
   const picks = g.picks[g.round]
+  // Solo rounds run at the player's pace. The bot's preselected time is
+  // used for scoring only, so answering quickly never incurs a wait.
+  if (g.botPick) picks[1] = g.botPick
   if (g.replay) picks[1] = g.replay[g.round]
   picks.forEach((pick, i) => {
     if (pick && pick.option === cards[g.round].answer) award(g.scores[i], pick)
@@ -195,16 +193,13 @@ export function answer(g: Game, cards: Card[], side: number, round: number, opti
     return true
   }
   g.picks[round][side] = pick
-  lockBot(g, time)
-  if (g.replay || g.picks[round].every(Boolean)) reveal(g, cards, time)
+  if (g.botPick || g.replay || g.picks[round].every(Boolean)) reveal(g, cards, time)
   return true
 }
 export function advance(g: Game, cards: Card[], time: number) {
   if (g.phase === 'round' && g.sprint) return advanceSprint(g, cards, time)
-  if (g.phase === 'round' && g.botPick) {
-    lockBot(g, time)
-    if (g.picks[g.round].every(Boolean)) return reveal(g, cards, time)
-  }
+  // A pre-update game may already have a human answer waiting for the bot.
+  if (g.phase === 'round' && g.botPick && g.picks[g.round][0]) return reveal(g, cards, time)
   if (time < g.due) return
   if (g.phase === 'paired') g.phase = 'aborted'
   else if (g.phase === 'round') reveal(g, cards, time)

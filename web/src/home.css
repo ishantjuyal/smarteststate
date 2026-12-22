@@ -368,10 +368,23 @@ em {
   width: 17px;
   height: 17px;
 }
-.practice {
-  margin: 3px auto -9px;
-  color: #dde7ff;
-  font-size: 16px;
+.solo-action {
+  max-width: 414px;
+  padding-block: 10px;
+  gap: 11px;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.solo-action svg {
+  color: var(--green);
+}
+.solo-action small {
+  display: block;
+  margin-top: 2px;
+  color: #c5d2f1;
+  font-size: 13px;
+  font-weight: 700;
 }
 .standings,
 .panel,

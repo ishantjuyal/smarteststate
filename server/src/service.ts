@@ -17,7 +17,7 @@ import {
   type Player,
 } from './engine.js'
 import { record } from './rankings.js'
-import { botWaitMs, isQuiz, quizzes, teams, type Action, type Quiz, type View } from '../../shared/game.js'
+import { isQuiz, quizzes, teams, type Action, type Quiz, type View } from '../../shared/game.js'
 
 type Guest = Player & {
   quiz: Quiz
@@ -231,7 +231,6 @@ async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'joi
       ? Number(p.queued_at)
       : time
   if (a.mode === 'recorded' && time - since < 8000) throw new GameError('early')
-  if (a.mode === 'bot' && time - since < botWaitMs) throw new GameError('early')
   const {
     rows: [updated],
   } = await db.query<Guest>(

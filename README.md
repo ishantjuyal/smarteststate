@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open [the game](http://127.0.0.1:5173). Try **Solo practice** or open a separate private window, pick two different teams and choose **Play now** in both. Two tabs in the same profile share a guest identity. A first live search reserves that team until Monday at midnight IST. Practice alone leaves the choice open.
+Open [the game](http://127.0.0.1:5173). Choose **Play solo** for an immediate unranked match against a bot. To try live play, open a separate private window, pick two different teams and choose **Play live** in both. Two tabs in the same profile share a guest identity. Starting solo from home leaves your team choice open. The first live search reserves a team, with one change available that week.
 
 With no `DATABASE_URL`, the dev script initializes a private cluster under `.local/pg`, starts it, migrates it and starts both servers. It does not change another Postgres installation. Ctrl+C stops the web and API servers. Run `npm run db:stop` to also stop the cluster. Use `npm run db:start` to start it again. A developer can override the Postgres binary directory with `PG_BIN` including its trailing slash.
 
@@ -60,9 +60,9 @@ Maths Sprint gives both players the same generated sequence and one shared 60-se
 
 In all quizzes a correct answer earns 100 points plus 10 within five seconds or 5 within ten seconds. A wrong answer earns zero. The player with more correct answers wins, then the higher speed bonus, then the lower total time on correct answers. Times within half a second are a draw when both other measures tie. State standings still use match results.
 
-Fresh live, bot and solo games use up to 500 recently played prompts per guest to reduce repeats at the start of a match. When a trivia difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Recorded opponents replay an earlier ranked game in the same quiz, so those games can repeat.
+Fresh live, bot and solo games use up to 500 recently played prompts per guest to reduce repeats at the start of a match. When a trivia difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Older clients can finish recorded games, which replay an earlier ranked opponent’s picks and timing on the same questions.
 
-After 15 seconds in a live queue, players can keep waiting or opt into a bot match. The bot represents a random different team and commits its pick and timing at the start of each round. It has a 70%, 50% or 30% chance of answering correctly on easy, medium or hard questions respectively. The server stores only the human guest’s unranked result. Bot, solo and recorded games never affect standings, ratings or ranked caps. Only live matches can become recordings.
+**Play solo** starts the same bot mode from home or while waiting for a live opponent. Choosing it ends an active search unless a live match has already formed. The bot represents another random team. It chooses its answer and simulated response time before seeing the human player’s pick, with 70%, 50% or 30% accuracy on easy, medium or hard questions. In a five-question quiz the answer appears immediately when the player locks in or runs out of time. In Sprint the bot follows its own clock. Only the human’s unranked result is stored. Solo games, older practice games and recorded games have no effect on standings, ratings or ranked limits.
 
 Google Tag Manager loads once from the shared HTML entry point. The browser tests intercept its request to avoid reporting artificial traffic. Verify the deployed configuration and enabled tags using [Google’s container guide](https://support.google.com/tagmanager/answer/14847097).
 
