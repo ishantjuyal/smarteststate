@@ -28,9 +28,11 @@ type Guest = Player & {
   rating: number
   recent: string[]
   cooldown: string
+  switched_week: string | null
 }
-type Match = { state: Game; deck: Card[] }
-const guestFields = 'id,team,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
+type Match = { state: Game; deck: Card[]; extended?: boolean }
+const guestFields =
+  'id,team,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown,switched_week::text'
 const matchmakingFields = guestFields + ',recent'
 const terminal = (g: Game) => g.phase === 'aborted' || g.phase === 'done'
 export class GameError extends Error {}
@@ -46,6 +48,18 @@ export function parseAction(input: string): Action {
     case 'pulse':
     case 'cancel':
       return a
+    case 'switchTeam':
+      if (
+        typeof a.from === 'string' &&
+        Object.hasOwn(teams, a.from) &&
+        typeof a.team === 'string' &&
+        Object.hasOwn(teams, a.team) &&
+        a.from !== a.team &&
+        typeof a.season === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(a.season)
+      )
+        return a
+      break
     case 'join':
       if (
         typeof a.team === 'string' &&
@@ -58,9 +72,9 @@ export function parseAction(input: string): Action {
       break
     case 'answer':
       if (
-        !Number.isInteger(a.round) ||
+        !Number.isSafeInteger(a.round) ||
         a.round < 0 ||
-        a.round > 4 ||
+        a.round > 32767 ||
         !Number.isInteger(a.choice) ||
         a.choice < 0 ||
         a.choice > 3
@@ -79,6 +93,7 @@ function lobby(p: Guest): View {
   return {
     phase: p.queued_at && p.season === season && +p.seen_at > now() - 25000 ? 'queue' : 'home',
     team: p.season === season ? p.team : null,
+    canSwitch: p.season === season && p.switched_week !== season,
     quiz: p.quiz,
     season,
     since: Number(p.queued_at),
@@ -105,6 +120,23 @@ export async function snapshot(id: string): Promise<View> {
 }
 async function notify(db: PoolClient, id: string, v: View) {
   await db.query("select pg_notify('championship_updates',$1)", [JSON.stringify({ id, view: v })])
+}
+// This must be an explicit, confirmed action. Never spend a switch on an
+// old tab's stale join, a new IP suggestion, a retry, or an in-progress match.
+async function switchTeam(db: PoolClient, id: string, a: Extract<Action, { type: 'switchTeam' }>) {
+  const { season } = calendar(now())
+  if (a.season !== season) throw new GameError('locked')
+  const {
+    rows: [updated],
+  } = await db.query<Guest>(
+    `update championship.guests set team=$2,switched_week=season
+     where id=$1 and season=$3::date and team=$4 and switched_week is distinct from season
+       and queued_at is null and match_id is null
+     returning ${guestFields}`,
+    [id, a.team, season, a.from],
+  )
+  if (!updated) throw new GameError('locked')
+  await notify(db, id, lobby(updated))
 }
 async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot') {
   const season = calendar(now()).season
@@ -245,9 +277,10 @@ async function save(db: PoolClient, matches: Match[]) {
     db,
     matches.filter((m) => m.state.phase === 'done'),
   )
-  const updates = matches.map(({ state: g, deck: cards }) => ({
+  const updates = matches.map(({ state: g, deck: cards, extended }) => ({
     id: g.id,
     state: g,
+    deck: extended ? cards : undefined,
     due: terminal(g) ? null : nextDeadline(g),
     events:
       g.phase === 'paired'
@@ -255,16 +288,19 @@ async function save(db: PoolClient, matches: Match[]) {
         : g.players.flatMap((p, i) => {
             // The first lock changes only its owner's view. An unchanged view
             // can incorrectly clear the other player's pending answer.
-            if (!p.id || (g.phase === 'round' && g.picks[g.round].some(Boolean) && !g.picks[g.round][i]))
+            if (
+              !p.id ||
+              (!g.sprint && g.phase === 'round' && g.picks[g.round].some(Boolean) && !g.picks[g.round][i])
+            )
               return []
             return [{ id: p.id, view: view(g, cards, i) }]
           }),
   }))
   await db.query(
     `with updates as (
-      select * from jsonb_to_recordset($1) as x(id uuid,state jsonb,due bigint,events jsonb)
+      select * from jsonb_to_recordset($1) as x(id uuid,state jsonb,deck jsonb,due bigint,events jsonb)
     ), saved as (
-      update championship.matches m set state=u.state,next_at=u.due,
+      update championship.matches m set state=u.state,deck=coalesce(u.deck,m.deck),next_at=u.due,
         finished_at=case when u.due is null then now() end
         from updates u where m.id=u.id returning u.events
     )
@@ -301,6 +337,7 @@ export async function command(id: string, a: Action, received: number) {
   }
   if (a.type === 'sync') return
   await tx(async (db) => {
+    if (a.type === 'switchTeam') return switchTeam(db, id, a)
     if (a.type === 'join' || a.type === 'cancel') return queue(db, id, a)
     if (!('id' in a)) return
     const {
@@ -312,17 +349,20 @@ export async function command(id: string, a: Action, received: number) {
     )
     if (!match) throw new GameError('stale')
     const { state: g, deck: cards } = match
+    const length = cards.length
     const side = g.players.findIndex((p) => p.id === id)
     if (side === -1 || terminal(g)) throw new GameError('stale')
     if (a.type === 'ready') {
       if (!ready(g, cards, side, now())) return
     } else if (a.type === 'leave') {
+      if (g.sprint && g.phase === 'round' && received >= g.due) return
       if (g.phase === 'reveal' && g.round === 4) return
       g.phase = 'aborted'
       if (g.mode === 'live') await abandon(db, [id])
     } else if (a.type === 'answer') {
       if (!answer(g, cards, side, a.round, a.choice, received)) throw new GameError('stale')
     }
+    match.extended = length !== cards.length
     await save(db, [match])
   })
 }
@@ -348,8 +388,11 @@ export async function tick() {
       [now()],
     )
     const leavers: string[] = []
-    for (const { state: g, deck } of rows) {
+    for (const match of rows) {
+      const { state: g, deck } = match
+      const length = deck.length
       advance(g, deck, now())
+      match.extended = length !== deck.length
       if (g.mode === 'live' && g.phase === 'aborted')
         leavers.push(...g.players.filter((_, i) => !g.ready[i]).map((p) => p.id))
     }
@@ -363,7 +406,7 @@ export async function tick() {
       const missing = new Set(offline.map((p) => p.id))
       for (const { state: g } of completed) {
         g.players.forEach((p, i) => {
-          if (missing.has(p.id) && !g.picks.at(-1)![i]) {
+          if (missing.has(p.id) && (g.sprint || !g.picks.at(-1)?.[i])) {
             g.phase = 'aborted'
             leavers.push(p.id)
           }

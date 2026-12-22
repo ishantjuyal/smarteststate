@@ -1,6 +1,6 @@
 # Smartest State
 
-A five-question India championship for the browser. Pick one of 36 teams and choose Maths (the default), India GK or Mixed. Each quiz has its own matchmaking queue and weekly standings. Previous games remain in Mixed. The weekly team lock and daily limits apply across quizzes.
+Play for one of 36 Indian states and union territories. Choose Maths (the default), Maths Sprint, India Trivia or Mixed. Each quiz has its own matchmaking queue and weekly standings. Earlier GK results stay in India Trivia under the existing `gk` key. After your first live search, you can confirm one team change per week across all quizzes. The allowance resets Monday at 00:00 IST. Previous results stay with the team you represented in that match.
 
 ## Run locally
 
@@ -52,11 +52,15 @@ Integration, browser and load tests create disposable databases only on this pro
 
 Follow the [launch checklist](docs/launch.md) for playtesting, measurement and rollout.
 
-Questions, choices and explanations are in English for both menu languages. There are 460 India GK prompts and 17,194 maths and logic prompts, including 17,158 variations from 25 problem templates. The count excludes shuffled choices and translations. The [India facts](server/src/india.ts) and [starter questions](server/content/questions.json) include source links. Review wording and difficulty with real players before launch.
+Questions, choices and explanations are in English for both menu languages. There are 530 India Trivia prompts and 17,194 maths and logic prompts, including 17,158 variations from 25 problem templates. [Maths Sprint](server/src/sprint.ts) has a separate generator with 74,624 prompt variants. Counts exclude shuffled choices and translations. The [India facts](server/src/india.ts) and [starter questions](server/content/questions.json) include source links. Review wording and difficulty with real players before launch.
 
-Maths offers five problems that increase in difficulty. India GK alternates three easier questions with two challenges. Mixed has two maths questions, one logic question and two GK questions with at least one other question between them. The harder GK question comes first. Some regional questions include a capital city clue. Players have up to 20 seconds for each GK question, 25 for maths and 30 for logic. The answer appears when everyone locks in, followed by a two-second explanation. Orange marks your own submitted choice while you wait.
+Maths offers five problems that increase in difficulty. India Trivia alternates three easier questions with two challenges. Mixed has two maths questions, one logic question and two India trivia questions with at least one other question between them. The harder trivia question comes first. Some regional questions include a capital city clue. Players have up to 20 seconds for each trivia question, 25 for maths and 30 for logic. The answer appears when everyone locks in, followed by a two-second explanation. Orange marks your own submitted choice while you wait.
 
-Fresh live, bot and solo games use each guest’s last 100 completed games to avoid repeats. When a GK difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Recorded opponents replay an earlier ranked game in the same quiz, so those games can repeat.
+Maths Sprint gives both players the same generated sequence and one shared 60-second clock. Players advance independently. A wrong answer pauses that player for three seconds. The server extends the sequence in blocks of 12. Sprint accuracy counts submitted answers only.
+
+In all quizzes a correct answer earns 100 points plus 10 within five seconds or 5 within ten seconds. A wrong answer earns zero. The player with more correct answers wins, then the higher speed bonus, then the lower total time on correct answers. Times within half a second are a draw when both other measures tie. State standings still use match results.
+
+Fresh live, bot and solo games use up to 500 recently played prompts per guest to reduce repeats at the start of a match. When a trivia difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Recorded opponents replay an earlier ranked game in the same quiz, so those games can repeat.
 
 After 15 seconds in a live queue, players can keep waiting or opt into a bot match. The bot represents a random different team and commits its pick and timing at the start of each round. It has a 70%, 50% or 30% chance of answering correctly on easy, medium or hard questions respectively. The server stores only the human guest’s unranked result. Bot, solo and recorded games never affect standings, ratings or ranked caps. Only live matches can become recordings.
 

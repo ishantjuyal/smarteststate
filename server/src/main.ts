@@ -114,7 +114,7 @@ const server = createServer(async (req, res) => {
         const action = parseAction(body)
         if (action.type === 'join' && limited('join' + id, 6)) throw new GameError('slow')
         await command(id, action, now())
-        if (action.type === 'sync') await command(id, { type: 'pulse' }, received)
+        if (action.type === 'sync' || action.type === 'answer') await command(id, { type: 'pulse' }, received)
         return send(200, { view: await snapshot(id), now: now() })
       } catch (e) {
         if (e instanceof GameError) return send(200, { error: e.message, now: now() })
@@ -167,7 +167,7 @@ const server = createServer(async (req, res) => {
         values($1,(select match_id from championship.guests where id=$1),$2,$3)`,
         [
           id,
-          Number.isInteger(body.round) && body.round >= 0 && body.round <= 4 ? body.round : null,
+          Number.isInteger(body.round) && body.round >= 0 && body.round <= 32767 ? body.round : null,
           body.comment.trim(),
         ],
       )

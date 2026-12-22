@@ -2,7 +2,7 @@
 
 ## How the test works
 
-The [load runner](../scripts/load.ts) creates an isolated database, starts two local game processes, obtains guest cookies over HTTP and opens one persistent socket per simulated guest. All sockets are open before matchmaking starts. Connections alternate between servers. Teams rotate across all 36 codes and languages alternate between English and Hindi. Every player answers all five rounds. The runner checks server acknowledgments and counts actual rows in the completed ledger before removing the test database.
+The [load runner](../scripts/load.ts) creates an isolated database, starts two local game processes, obtains guest cookies over HTTP and opens one persistent socket per simulated guest. All sockets are open before matchmaking starts. Connections alternate between servers. Teams rotate across all 36 codes and languages alternate between English and Hindi. Clients rotate through four quizzes. Each plays five rounds or submits answers independently for a 60-second Sprint. The runner checks server acknowledgments and counts actual rows in the completed ledger before removing the test database.
 
 Each API process has an eight-connection query pool and a dedicated notification listener. The runner, Postgres 17.10 and both Node 23.11 processes ran on the same Apple Silicon Mac. The single-address session limit was raised in this test fixture because all clients use loopback. Per-session action limits remained in place. The clients sent heartbeats in synchronized bursts every six seconds.
 
@@ -13,7 +13,11 @@ Each API process has an eight-connection query pool and a dedicated notification
 
 A socket stays connected after a game until teardown. The 10,000-client case measures connected capacity with staggered game starts. It does not simulate 10,000 simultaneous answer clicks. There is no WAN, TLS, CDN, managed database, real browser rendering or production telemetry traffic in this benchmark.
 
-## Results
+## Four-quiz test with Maths Sprint
+
+With 1,000 local sockets spread across Maths, India Trivia, Mixed and Sprint, all 1,000 players completed 500 ranked matches. The server acknowledged all 7,660 picks. In this run, answer acknowledgment took 6 ms at p95 and 15 ms at p99. Pairing took 110 ms at p95. These numbers measure the local setup. Repeat on staging to estimate mobile latency and capacity with hosted services.
+
+## Earlier results for five-question matches
 
 ### Three-quiz test
 

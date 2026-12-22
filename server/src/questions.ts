@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import bank from '../content/questions.json' with { type: 'json' }
 import type { Category, Question, Quiz } from '../../shared/game.js'
 import { facts, type Fact } from './india.js'
+import { sprintPatterns } from './sprint.js'
 import { families, type Family, type Level } from './problems.js'
 
 export type Card = {
@@ -14,7 +15,7 @@ export type Card = {
   source?: string
 }
 
-// Both players' histories count. Each completed match contributes exactly five IDs.
+// Avoid recently seen prompts from both players. Keep a bounded history per guest.
 export const recentLimit = 100 * 5
 const originals = bank as Card[]
 const knowledge = [
@@ -49,6 +50,27 @@ function mix(card: Card): Card {
   return { ...card, answer: options.indexOf(card.en.options[card.answer]), en: { ...card.en, options } }
 }
 
+const topicLabels: Record<string, string> = {
+  starter: 'India Trivia',
+  capital: 'Capitals',
+  city: 'Geography',
+  metro: 'Geography',
+  dance: 'Dance',
+  reserve: 'Wildlife',
+  food: 'Food',
+  craft: 'Crafts',
+  launch: 'Space',
+  heritage: 'Heritage',
+  unesco: 'History',
+  president: 'History',
+  event: 'Sports',
+  edition: 'Sports',
+  airport: 'Airports',
+  river: 'Rivers',
+  stadium: 'Cricket',
+  border: 'Borders',
+}
+
 export function factCard(f: Fact): Card {
   return mix({
     id: f.id,
@@ -59,6 +81,7 @@ export function factCard(f: Fact): Card {
     answer: 0,
     en: {
       stem: f.stem,
+      topic: topicLabels[f.topic],
       explanation: f.explanation,
       options: [f.correct, ...shuffled(f.alternatives).slice(0, 3)],
     },
@@ -83,6 +106,11 @@ export function problemCard(f: Family, index: number): Card {
 }
 
 export function deck(recent: string[], rival: string[] = [], quiz: Quiz = 'mixed'): Card[] {
+  if (quiz === 'sprint') {
+    const cards: Card[] = []
+    extendSprint(cards, [...recent.slice(0, recentLimit), ...rival.slice(0, recentLimit)])
+    return cards
+  }
   // Keep the more recent occurrence across both histories. A GK-only player can
   // exhaust a tier within 100 games, so recycle the least recent facts first.
   const age = new Map<string, number>()
@@ -152,4 +180,33 @@ export function deck(recent: string[], rival: string[] = [], quiz: Quiz = 'mixed
   rounds.splice(first, 0, factCard(knowledgePick(challenge)))
   rounds.splice(randomInt(first + 2, 5), 0, factCard(knowledgePick('E')))
   return rounds
+}
+
+// One shared sequence, extended in small blocks only as players reach it.
+// Persisting the cards keeps the order and shuffled choices stable across
+// reconnects, recordings and deployments. No fixed question count ends play.
+export function extendSprint(cards: Card[], recent: string[] = []) {
+  const seen = new Set([...recent, ...cards.map((c) => c.id)])
+  const cycle: Level[] = ['E', 'M', 'M', 'H', 'E', 'M', 'H', 'M']
+  for (let n = 0; n < 12; n++) {
+    const index = cards.length
+    const tier = index < 2 ? 'E' : cycle[(index - 1) % cycle.length]
+    const choices = sprintPatterns.filter((f) => f.level === tier && f.key !== cards.at(-1)?.id.split('.')[0])
+    // Give every player a short multiplication first and algebra by question four.
+    const pattern =
+      index === 0
+        ? sprintPatterns[0]
+        : index === 3 && cards[2].id.split('.')[0] !== 'sprint-integer'
+          ? sprintPatterns[4]
+          : choices[randomInt(choices.length)]
+    let i = randomInt(pattern.size)
+    const start = i
+    while (seen.has(pattern.key + '.' + i)) {
+      i = (i + 1) % pattern.size
+      if (i === start) throw new Error('Sprint question family exhausted')
+    }
+    const card = problemCard(pattern, i)
+    seen.add(card.id)
+    cards.push(card)
+  }
 }

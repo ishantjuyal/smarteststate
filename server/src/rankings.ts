@@ -67,8 +67,10 @@ export async function record(db: PoolClient, games: Match[]) {
       .filter((p) => p.id)
       .map((p, i) => {
         const counts = { maths: 0, gk: 0, logic: 0 }
-        cards.forEach((q, n) => {
-          if (g.picks[n][i]?.option === q.answer) counts[q.category]++
+        const attempts = g.sprint?.[i].round ?? cards.length
+        const played = cards.slice(0, attempts)
+        played.forEach((q, n) => {
+          if (g.picks[n]?.[i]?.option === q.answer) counts[q.category]++
         })
         const outcome =
           g.mode === 'practice' ? 0 : { win: 2, draw: 1, loss: 0 }[verdict(g.scores[i], g.scores[1 - i])]
@@ -83,20 +85,23 @@ export async function record(db: PoolClient, games: Match[]) {
           ranked: g.reason === 'ranked',
           outcome,
           ...counts,
-          recent: cards.map((c) => c.id),
+          attempts,
+          speed_bonus: g.scores[i].bonus ?? 0,
+          recent: played.map((c) => c.id),
         }
       })
   })
   await db.query(
     `with scores as (
       select * from jsonb_to_recordset($1) as r(match_id uuid,player uuid,opponent uuid,team text,quiz text,
-        season date,day date,ranked boolean,outcome smallint,maths smallint,gk smallint,logic smallint,recent text[])
+        season date,day date,ranked boolean,outcome smallint,maths smallint,gk smallint,logic smallint,
+        attempts smallint,speed_bonus smallint,recent text[])
     ), ledger as (
-      insert into championship.results(match_id,player,opponent,team,quiz,season,day,ranked,outcome,maths,gk,logic)
-        select match_id,player,opponent,team,quiz,season,day,ranked,outcome,maths,gk,logic from scores
+      insert into championship.results(match_id,player,opponent,team,quiz,season,day,ranked,outcome,maths,gk,logic,attempts,speed_bonus)
+        select match_id,player,opponent,team,quiz,season,day,ranked,outcome,maths,gk,logic,attempts,speed_bonus from scores
     )
     update championship.guests p set recent=(s.recent || p.recent)[1:${recentLimit}],
-      rating=case when s.ranked then 0.8*p.rating+0.2*(s.maths+s.gk+s.logic)/5 else p.rating end
+      rating=case when s.ranked then 0.8*p.rating+0.2*(s.maths+s.gk+s.logic)/greatest(s.attempts,1) else p.rating end
     from scores s where p.id=s.player`,
     [JSON.stringify(entries)],
   )
@@ -105,7 +110,8 @@ async function standings(season: string, quiz: Quiz): Promise<Board> {
   const { rows } = await pool.query(
     `select team, count(*)::int played,count(distinct player)::int players,
     count(*) filter(where outcome=2)::int wins, count(*) filter(where outcome=1)::int draws,
-    avg(maths)*case when quiz='maths' then 20 else 50 end maths,
+    case when quiz='sprint' then 100.0*sum(maths)/nullif(sum(attempts),0)
+      else avg(maths)*case when quiz='maths' then 20 else 50 end end maths,
     avg(gk)*case when quiz='gk' then 20 else 50 end gk, avg(logic)*100 logic
     from championship.results where season=$1 and quiz=$2 and ranked group by team,quiz`,
     [season, quiz],

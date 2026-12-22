@@ -215,6 +215,8 @@ textarea {
 }
 .matchup > div {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
   gap: 5px;
 }
@@ -233,6 +235,72 @@ textarea {
 }
 .matchup b {
   font-size: 29px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.points-unit,
+.tally {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 750;
+}
+.bonus,
+.switch-confirm strong {
+  color: var(--green);
+}
+.switch-confirm {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+  line-height: 1.5;
+}
+.switch-confirm .primary {
+  transition: transform 0.15s;
+  height: auto;
+  text-wrap: balance;
+  font-size: 18px;
+  padding: 10px;
+}
+.sprint h3 {
+  display: grid;
+  place-items: center;
+  min-height: 105px;
+  font-size: clamp(26px, 5vw, 39px);
+  text-align: center;
+  text-wrap: balance;
+  margin: 0 0 12px;
+}
+.sprint .answers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sprint .answers button {
+  font-size: clamp(20px, 5vw, 25px);
+  font-weight: 800;
+  min-height: 74px;
+  padding: 10px;
+  gap: 7px;
+}
+.sprint .feedback {
+  text-align: center;
+  color: var(--muted);
+}
+.sprint .feedback strong {
+  font-size: 18px;
+}
+.urgent,
+.miss {
+  color: #ff9a9a;
+}
+@media (max-width: 435px) {
+  .sprint .answers button {
+    justify-content: center;
+  }
+  .sprint .answers button b {
+    display: none;
+  }
+  .sprint .answers svg {
+    margin-left: 0;
+  }
 }
 .stat {
   margin-top: -25px;

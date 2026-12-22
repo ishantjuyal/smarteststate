@@ -34,6 +34,10 @@ import {
 import {
   dailyRankedLimits,
   durations,
+  basePoints,
+  points,
+  sprintMs,
+  wrongPauseMs,
   botWaitMs,
   quizzes,
   isQuiz,
@@ -58,7 +62,12 @@ const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
 const percent = (n?: number) => (n == null ? '—' : n.toFixed(1) + '%')
 function quizName(quiz: Quiz, lang: Lang) {
   const l = labels(lang)
-  return { maths: l('Maths', 'गणित'), gk: l('India GK', 'भारत ज्ञान'), mixed: l('Mixed', 'मिश्रित') }[quiz]
+  return {
+    maths: l('Maths', 'गणित'),
+    sprint: l('Sprint', 'स्प्रिंट'),
+    gk: l('India Trivia', 'भारत ट्रिविया'),
+    mixed: l('Mixed', 'मिश्रित'),
+  }[quiz]
 }
 function QuizPicker({
   quiz,
@@ -74,7 +83,7 @@ function QuizPicker({
   return (
     <div className="quizzes" role="group" aria-label={labels(lang)('Quiz category', 'क्विज़ श्रेणी')}>
       {quizzes.map((q) => {
-        const Icon = { maths: Calculator, gk: BookOpen, mixed: Shuffle }[q]
+        const Icon = { maths: Calculator, sprint: Zap, gk: BookOpen, mixed: Shuffle }[q]
         return (
           <button
             type="button"
@@ -208,10 +217,11 @@ function Standings({
     winPercentage: l('Win %', 'जीत %'),
     score: l('Adjusted', 'स्कोर'),
     maths: l('Maths', 'गणित'),
-    gk: l('India GK', 'भारत'),
+    gk: l('Trivia', 'ट्रिविया'),
     logic: l('Logic', 'तर्क'),
   }
-  const categories = quiz === 'mixed' ? (['maths', 'gk', 'logic'] as const) : [quiz]
+  const categories: (keyof Standing['accuracy'])[] =
+    quiz === 'mixed' ? ['maths', 'gk', 'logic'] : [quiz === 'sprint' ? 'maths' : quiz]
   const accuracyLabel = (key: keyof Standing['accuracy']) =>
     quiz === 'mixed' ? columns[key] : l('Accuracy', 'सटीकता')
   return (
@@ -400,7 +410,14 @@ function Game({
     : v.mode === 'recorded'
       ? l('Recorded', 'रिकॉर्डिंग')
       : l('Opponent', 'प्रतिद्वंद्वी')
-  const cat = { maths: l('Mental maths', 'गणित'), gk: l('India GK', 'भारत ज्ञान'), logic: l('Logic', 'तर्क') }
+  const sprint = !!v.sprint
+  const hasPoints = scores[0].bonus !== undefined
+  const pts = l('pts', 'अंक')
+  const cat = {
+    maths: l('Mental maths', 'गणित'),
+    gk: l('India Trivia', 'भारत ट्रिविया'),
+    logic: l('Logic', 'तर्क'),
+  }
   const reason: Record<Reason, string> = {
     ranked: l('Counts towards your state’s rank', 'आपकी टीम के लिए गिना गया'),
     practice: l('Solo practice · Unranked', 'एकल अभ्यास · बिना रैंक'),
@@ -422,7 +439,14 @@ function Game({
       send({ type: 'leave', id: v.id })
   }
   function choose(choice: number) {
-    if (!busy && v.phase === 'round' && v.choice === null && time() >= v.starts && time() < v.due)
+    if (
+      !busy &&
+      !v.sprint?.paused &&
+      v.phase === 'round' &&
+      v.choice === null &&
+      time() >= v.starts &&
+      time() < v.due
+    )
       send({ type: 'answer', id: v.id, round: v.round, choice })
   }
   useEffect(() => {
@@ -437,7 +461,7 @@ function Game({
     const url = location.origin + '/?ref=match&quiz=' + v.quiz
     const text =
       (solo
-        ? name(ids[0], lang) + ' ' + scores[0].correct + '/5'
+        ? name(ids[0], lang) + ' ' + scores[0].correct + (sprint ? l(' correct', ' सही') : '/5')
         : name(ids[0], lang) +
           ' ' +
           scores[0].correct +
@@ -447,7 +471,8 @@ function Game({
           name(ids[1], lang) +
           (bot ? l(' (bot)', ' (बॉट)') : '')) +
       ' · ' +
-      quizName(v.quiz, lang) +
+      (sprint ? l('Maths Sprint', 'गणित स्प्रिंट') : quizName(v.quiz, lang)) +
+      (hasPoints ? ' · ' + points(scores[0]) + ' ' + pts : '') +
       ' · ' +
       Math.round(v.elapsed / 1000) +
       's · ' +
@@ -472,9 +497,18 @@ function Game({
           <small>{i === 0 ? l('You', 'आप') : rival}</small>
           <strong>{name(t, lang)}</strong>
           <b>
-            {scores[i].correct}
-            {solo ? '/5' : ''}
+            {hasPoints ? (
+              <>
+                {points(scores[i])} <span className="points-unit">{pts}</span>
+              </>
+            ) : (
+              scores[i].correct
+            )}
           </b>
+          <span className="tally">
+            {scores[i].correct}
+            {sprint ? '' : '/5'} {l('correct', 'सही')}
+          </span>
         </div>
       ))}
     </div>
@@ -511,7 +545,20 @@ function Game({
             <div className="stat">
               {scores.map((s, i) => (
                 <p key={i}>
-                  {s.correct * 20}% {l('accuracy', 'सही')}
+                  {hasPoints && (
+                    <>
+                      <strong className="bonus">
+                        +{s.bonus} {l('speed bonus', 'तेज़ी के अंक')}
+                      </strong>
+                      <br />
+                    </>
+                  )}
+                  {s.attempts !== undefined && (
+                    <>
+                      {s.correct}/{s.attempts} ·{' '}
+                    </>
+                  )}
+                  {Math.round((100 * s.correct) / Math.max(1, s.attempts ?? 5))}% {l('accuracy', 'सही')}
                   <br />
                   {seconds(s.ms)} {l('on correct answers', 'सही जवाबों में')}
                 </p>
@@ -551,7 +598,7 @@ function Game({
       </div>
     )
   return (
-    <div className="panel">
+    <div className={'panel' + (sprint ? ' sprint' : '')}>
       <div className="row">
         <span className="eyebrow">
           {bot
@@ -574,18 +621,26 @@ function Game({
             <>
               <div className="row">
                 <strong>
-                  {v.round + 1} / 5　{cat[v.category]}
+                  {sprint ? (
+                    l('Maths Sprint', 'गणित स्प्रिंट') + ' · ' + (v.round + 1)
+                  ) : (
+                    <>
+                      {v.round + 1} / 5　{question?.topic || cat[v.category]}
+                    </>
+                  )}
                 </strong>
-                <div className="dots">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <i className={i <= v.round ? 'lit' : ''} key={i} />
-                  ))}
-                </div>
-                <b>
+                {!sprint && (
+                  <div className="dots">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <i className={i <= v.round ? 'lit' : ''} key={i} />
+                    ))}
+                  </div>
+                )}
+                <b className={sprint && left <= 10000 ? 'urgent' : ''}>
                   <Timer size={16} /> {Math.ceil(left / 1000)}s
                 </b>
               </div>
-              <progress aria-label="Time" max={solution ? 2000 : v.duration} value={left} />
+              <progress aria-label="Time" max={solution && !sprint ? 2000 : v.duration} value={left} />
               <h3 lang="en" aria-live="polite">
                 {question?.stem}
               </h3>
@@ -620,8 +675,47 @@ function Game({
                 ))}
               </div>
               <div className="feedback" role="status">
-                {solution ? (
+                {v.sprint ? (
+                  left === 0 ? (
+                    l('Time’s up', 'समय समाप्त')
+                  ) : v.sprint.paused ? (
+                    <>
+                      <strong className="miss">
+                        {l('Incorrect', 'गलत')} · {l('Next in', 'अगला सवाल')}{' '}
+                        {Math.max(1, Math.ceil((v.starts - now) / 1000))}s
+                      </strong>
+                      <p lang="en">{solution?.explanation}</p>
+                    </>
+                  ) : (
+                    <>
+                      {v.sprint.lastPoints !== undefined && (
+                        <strong className="bonus" key={v.round}>
+                          +{v.sprint.lastPoints} {pts}{' '}
+                          {v.sprint.lastPoints > basePoints &&
+                            l('(speed bonus +', '(तेज़ी +') + (v.sprint.lastPoints - basePoints) + ')'}
+                        </strong>
+                      )}
+                      <p>
+                        {l(
+                          'Solve as many as you can. A miss pauses you for 3s.',
+                          'जितने हो सकें हल करें। गलत जवाब पर 3 सेकंड रुकना होगा।',
+                        )}
+                      </p>
+                    </>
+                  )
+                ) : solution ? (
                   <>
+                    {solution.earned !== undefined && solution.earned > 0 && (
+                      <strong className="bonus">
+                        +{solution.earned} {pts}
+                        {solution.earned > basePoints &&
+                          ' · +' +
+                            (solution.earned - basePoints) +
+                            ' ' +
+                            l('speed bonus included', 'तेज़ी के अंक शामिल')}
+                        <br />
+                      </strong>
+                    )}
                     <strong>
                       {solution.choices
                         .map(
@@ -668,6 +762,7 @@ function App() {
   const { view: v, send, error, pending, offline, unconfigured, time, suggestion } = useGame()
   const [lang, language] = useState<Lang>(localStorage.getItem('lang') === 'hi' ? 'hi' : 'en')
   const [team, choose] = useState('')
+  const [switchTo, setSwitchTo] = useState('')
   const [quiz, selectQuiz] = useState<Quiz>(() => {
     const linked = new URLSearchParams(location.search).get('quiz')
     const saved = localStorage.getItem('quiz')
@@ -695,6 +790,7 @@ function App() {
   const l = labels(lang)
   const home = !v || v.phase === 'home'
   const locked = v && 'team' in v ? v.team : null
+  const canSwitch = !!(v?.phase === 'home' && v.canSwitch)
   const chosen = locked || team || suggestion
   const detected = !locked && !team && !!suggestion
   const messages: Record<string, string> = {
@@ -706,7 +802,7 @@ function App() {
     retry: l('Could not save. Please try again.', 'कृपया फिर कोशिश करें।'),
     cooldown: l('Too many early exits. Try again in a minute.', 'एक मिनट बाद फिर कोशिश करें।'),
     locked: l(
-      'Your weekly team was already set. We’ve restored it so you can play.',
+      'Your weekly team changed. We’ve refreshed your selection.',
       'इस सप्ताह की तय टीम फिर से चुन ली गई है। अब खेल सकते हैं।',
     ),
     slow: l('Please wait a few seconds.', 'कुछ सेकंड रुकें।'),
@@ -840,28 +936,58 @@ function App() {
                     <em>{l('smartest state?', 'होशियार राज्य कौन सा है?')}</em>
                   </h1>
                   <p className="tag">
-                    {l(
-                      'Five questions. Two players. One state to represent.',
-                      'पाँच सवाल अंग्रेज़ी में। दो खिलाड़ी। अपनी टीम के लिए खेलें।',
-                    )}
+                    {quiz === 'sprint'
+                      ? l(
+                          'One minute. Two players. How many can you solve?',
+                          'एक मिनट। दो खिलाड़ी। आप कितने सवाल हल करेंगे?',
+                        )
+                      : quiz === 'gk'
+                        ? l(
+                            'From IPL grounds to rivers, how well do you know India?',
+                            'आईपीएल के मैदानों से नदियों तक, आप भारत को कितना जानते हैं?',
+                          )
+                        : l(
+                            'Five questions. Two players. One state to represent.',
+                            'पाँच सवाल अंग्रेज़ी में। दो खिलाड़ी। अपनी टीम के लिए खेलें।',
+                          )}
                   </p>
                 </div>
                 <div className="actions">
                   <div className="quiz-choice">
                     <QuizPicker quiz={quiz} select={selectQuiz} lang={lang} disabled={pending} />
                     <p aria-live="polite">
-                      {quiz === 'mixed'
-                        ? l('2 maths · 2 India GK · 1 logic', '2 गणित · 2 भारत ज्ञान · 1 तर्क')
-                        : l(
-                            `5 ${quizName(quiz, lang)} questions · ${durations[quiz] / 1000}s each`,
-                            `${quizName(quiz, lang)} के 5 सवाल · प्रत्येक के लिए ${durations[quiz] / 1000} सेकंड`,
-                          )}
+                      {quiz === 'sprint'
+                        ? l(
+                            'Maths Sprint · 60 seconds · Race the clock',
+                            'गणित स्प्रिंट · 60 सेकंड · समय से दौड़',
+                          )
+                        : quiz === 'mixed'
+                          ? l('2 maths · 2 India trivia · 1 logic', '2 गणित · 2 भारत ट्रिविया · 1 तर्क')
+                          : quiz === 'gk'
+                            ? l(
+                                '5 questions about India · 20s each',
+                                'भारत पर 5 सवाल · प्रत्येक के लिए 20 सेकंड',
+                              )
+                            : l(
+                                `5 ${quizName(quiz, lang)} questions · ${durations[quiz] / 1000}s each`,
+                                `${quizName(quiz, lang)} के 5 सवाल · प्रत्येक के लिए ${durations[quiz] / 1000} सेकंड`,
+                              )}
                     </p>
                   </div>
-                  <button className="selectteam" disabled={!!locked || pending} onClick={pick}>
-                    {chosen && !locked ? <TeamBadge code={chosen} /> : locked ? <LockKeyhole /> : <MapPin />}
+                  <button
+                    className="selectteam"
+                    disabled={(!!locked && !canSwitch) || pending}
+                    onClick={pick}
+                  >
+                    {chosen && (!locked || canSwitch) ? (
+                      <TeamBadge code={chosen} />
+                    ) : locked ? (
+                      <LockKeyhole />
+                    ) : (
+                      <MapPin />
+                    )}
                     <span className="team-choice">
-                      {chosen && !locked && (
+                      {chosen && (!locked || canSwitch) && (
                         <span>
                           {l('Playing for ', 'आपकी टीम ')}
                           {detected && <small>{l('Auto-detected', 'अनुमानित')}</small>}
@@ -873,7 +999,7 @@ function App() {
                           : l('Select your state or UT', 'राज्य या केंद्रशासित प्रदेश चुनें')}
                       </strong>
                     </span>
-                    {!locked && (
+                    {(!locked || canSwitch) && (
                       <span className="change">
                         {chosen && l('Change', 'बदलें')}
                         <ChevronDown />
@@ -914,17 +1040,22 @@ function App() {
                   )}
                   {chosen && (
                     <div className="fine">
-                      {locked
-                        ? l('Team locked until Monday, 00:00 IST.', 'सोमवार 00:00 IST तक टीम तय है।')
-                        : detected
+                      {canSwitch
+                        ? l('One state change left this week.', 'इस सप्ताह एक बार राज्य बदल सकते हैं।')
+                        : locked
                           ? l(
-                              'Location estimated by IP. Live play locks your team for the week.',
-                              'आईपी से अनुमान। लाइव खोज से पहले टीम बदल सकते हैं।',
+                              'State change used. You can change again Monday at midnight IST.',
+                              'राज्य फिर सोमवार 00:00 IST पर बदल सकते हैं।',
                             )
-                          : l(
-                              'Playing live locks your team for this week.',
-                              'लाइव खेलने पर टीम इस सप्ताह के लिए तय होगी।',
-                            )}
+                          : detected
+                            ? l(
+                                'Suggested by location. You can choose your home state.',
+                                'स्थान से सुझाव। आप अपना गृह राज्य चुन सकते हैं।',
+                              )
+                            : l(
+                                'After your first live search, you can change states once this week.',
+                                'पहली लाइव खोज के बाद इस सप्ताह एक बार राज्य बदल सकते हैं।',
+                              )}
                     </div>
                   )}
                 </div>
@@ -1041,6 +1172,12 @@ function App() {
                 <button
                   key={k}
                   onClick={() => {
+                    if (locked) {
+                      if (k === locked) return show('')
+                      setSwitchTo(k)
+                      show('switch')
+                      return
+                    }
                     choose(k)
                     track('team_selected', lang, k)
                     show('')
@@ -1056,28 +1193,64 @@ function App() {
           </div>
         </Dialog>
       )}
+      {modal === 'switch' && locked && canSwitch && v && (
+        <Dialog title={l('Change your state?', 'अपना राज्य बदलें?')} onClose={() => show('')}>
+          <div className="switch-confirm">
+            <strong>
+              {name(locked, lang)} → {name(switchTo, lang)}
+            </strong>
+            <p>
+              {l(
+                'This uses your one change for the week across all quizzes. Past results stay with your old state. You can change again on Monday at midnight IST.',
+                'इस सप्ताह सभी क्विज़ के लिए एक बार ही राज्य बदल सकते हैं। पिछले नतीजे पुराने राज्य के पास रहेंगे। अगला बदलाव सोमवार 00:00 IST से कर सकेंगे।',
+              )}
+            </p>
+            <button
+              className="primary"
+              disabled={pending || offline}
+              onClick={() => {
+                show('')
+                send({ type: 'switchTeam', from: locked, team: switchTo, season: v.season })
+              }}
+            >
+              {l('Switch to ', 'बदलें · ')}
+              {name(switchTo, lang)}
+            </button>
+            <button className="text" onClick={() => show('')}>
+              {l('Cancel', 'रद्द करें')}
+            </button>
+          </div>
+        </Dialog>
+      )}
       {modal === 'rules' && (
         <Dialog title={l('How to play', 'कैसे खेलें')} onClose={() => show('')}>
           <div className="rules">
             <p>
               <Users />
               {l(
-                'Choose a state or UT and tap Play now. Your first live search locks your team until Monday at 00:00 IST. For ages 18+.',
-                'टीम चुनें और अभी खेलें दबाएँ। पहली लाइव खोज से सोमवार 00:00 IST तक टीम तय रहेगी। आयु 18+।',
+                'Choose any state or UT. After your first live search, you can change it once a week across all quizzes. Past results stay with your old team. The week starts Monday at 00:00 IST. Ages 18+.',
+                'अपना राज्य या केंद्रशासित प्रदेश चुनें। पहली लाइव खोज के बाद सभी क्विज़ में सप्ताह में एक बार टीम बदल सकते हैं। पिछले नतीजे पुरानी टीम के पास रहेंगे। सप्ताह सोमवार 00:00 IST से शुरू होता है। आयु 18+।',
               )}
             </p>
             <p>
               <Calculator />
               {l(
-                'Pick Maths, India GK or Mixed. Each has its own rankings. Both players get the same five questions in English. Tap once or press 1–4 to lock your answer.',
-                'गणित, भारत ज्ञान या मिश्रित चुनें। हर श्रेणी की अलग रैंकिंग है। दोनों को वही 5 सवाल अंग्रेज़ी में मिलेंगे। जवाब के लिए एक बार टैप करें या 1–4 दबाएँ।',
+                'Maths, India Trivia and Mixed each have five questions. Maths gives you 25s per question, India Trivia 20s. Mixed has 2 maths, 2 trivia and 1 logic question (30s). Answers appear as soon as both players lock in.',
+                'गणित, भारत ट्रिविया और मिश्रित में पाँच सवाल होते हैं। गणित के लिए 25 सेकंड और ट्रिविया के लिए 20 सेकंड मिलते हैं। मिश्रित में 2 गणित, 2 ट्रिविया और 1 तर्क (30 सेकंड) है। दोनों के जवाब देते ही नतीजा दिखता है।',
+              )}
+            </p>
+            <p>
+              <Zap />
+              {l(
+                `Maths Sprint gives both players ${sprintMs / 1000}s to solve the same sequence at their own pace. A wrong answer pauses you for ${wrongPauseMs / 1000}s. Each quiz has separate rankings.`,
+                'गणित स्प्रिंट में दोनों खिलाड़ियों को एक ही क्रम में सवाल हल करने के लिए 60 सेकंड मिलते हैं। गलत जवाब पर 3 सेकंड रुकना होगा। हर श्रेणी की अलग रैंकिंग है।',
               )}
             </p>
             <p>
               <Brain />
               {l(
-                `Maths gives you ${durations.maths / 1000}s per question and India GK ${durations.gk / 1000}s. Mixed has 2 maths, 2 India GK and 1 logic question (${durations.logic / 1000}s). Answers appear as soon as both players lock in. Each correct answer earns 1 point.`,
-                `गणित के लिए ${durations.maths / 1000} सेकंड और भारत ज्ञान के लिए ${durations.gk / 1000} सेकंड मिलते हैं। मिश्रित में 2 गणित, 2 भारत ज्ञान और 1 तर्क (${durations.logic / 1000} सेकंड) है। दोनों के जवाब देते ही नतीजा दिखता है। सही जवाब पर 1 अंक।`,
+                'Questions are in English. Tap or press 1–4. Each correct answer earns 100 points, plus 10 within 5 seconds or 5 within 10 seconds. Wrong answers earn zero.',
+                'सवाल अंग्रेज़ी में हैं। टैप करें या 1–4 दबाएँ। हर सही जवाब के 100 अंक, 5 सेकंड के अंदर 10 या 10 सेकंड के अंदर 5 अतिरिक्त अंक। गलत जवाब के शून्य अंक।',
               )}
             </p>
             <p>
@@ -1090,8 +1263,8 @@ function App() {
             <p>
               <Timer />
               {l(
-                'Most correct wins. Ties go to the faster total time on correct answers. A gap of 0.5 seconds or less, or two zero scores, is a draw.',
-                'ज़्यादा सही जवाब जीतते हैं। बराबरी पर सही जवाबों का कम कुल समय जीतता है। आधे सेकंड या कम का अंतर, या दोनों शून्य, तो ड्रॉ।',
+                'Most correct wins. Speed bonuses break ties, then total time on correct answers. If those times are within half a second, it’s a draw.',
+                'ज़्यादा सही जवाब जीतते हैं। बराबरी पर तेज़ी के अंक और फिर सही जवाबों का कम समय जीतता है। आधे सेकंड या कम का अंतर हो तो ड्रॉ।',
               )}
             </p>
             <p>

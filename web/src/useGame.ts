@@ -26,9 +26,11 @@ export function useGame() {
     let lastSignal = 0,
       lastPulse = 0,
       readyId = ''
+    let sprintAnswer: number | undefined
     const running = () => !!current && !['home', 'done', 'aborted'].includes(current.phase)
 
     function disconnect() {
+      sprintAnswer = undefined
       clearTimeout(watchdog)
       watchdog = 0
       const old = socket
@@ -79,7 +81,7 @@ export function useGame() {
       } else if (fallback) {
         // Only poll while the other player or a deadline can change the screen.
         // An unanswered question needs only an occasional presence update.
-        const remaining = 'due' in v ? v.due - now : Infinity
+        const remaining = 'due' in v ? (v.sprint?.paused ? Math.min(v.due, v.starts) : v.due) - now : Infinity
         const interval =
           v.phase === 'round' && v.choice === null
             ? 6000
@@ -128,6 +130,8 @@ export function useGame() {
       void http(action)
     }
     function transmit(ws: WebSocket, action: Action) {
+      if (action.type === 'answer' && current && 'sprint' in current && current.sprint)
+        sprintAnswer = action.round
       ws.send(JSON.stringify(action))
       // The message may already have committed. Read it back, never repeat an
       // unacknowledged join or answer. The first ready player waits for a rival.
@@ -171,6 +175,19 @@ export function useGame() {
           lastSignal = performance.now()
           const message: Message = JSON.parse(e.data)
           if (!message.view && !message.error) return // heartbeat
+          // A rival answering in Sprint also pushes the scoreboard. Keep the
+          // pending pick locked until the server acknowledges our own turn.
+          const update = message.view
+          if (
+            !message.error &&
+            sprintAnswer !== undefined &&
+            update?.phase === 'round' &&
+            update.sprint &&
+            update.round === sprintAnswer &&
+            update.choice === null
+          )
+            return
+          sprintAnswer = undefined
           clearTimeout(watchdog)
           watchdog = 0
           receive(message)
@@ -225,7 +242,12 @@ export function useGame() {
       }
     }
     sendRef.current = (a) => {
-      if (opening || socket?.readyState === WebSocket.CONNECTING) return
+      if (
+        opening ||
+        socket?.readyState === WebSocket.CONNECTING ||
+        (a.type === 'answer' && sprintAnswer !== undefined)
+      )
+        return
       if (a.type === 'join') {
         if (a.mode === 'live') track('queue_started', a.lang, a.team, a.mode)
         if (current?.phase === 'done') track('replay_started', a.lang, a.team, a.mode)

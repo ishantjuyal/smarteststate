@@ -273,8 +273,8 @@ test('Both clients must be ready, stale picks are rejected, timeout reveals once
   const end = game.due
   advance(game, cards, end)
   assert.deepEqual(game.scores, [
-    { correct: 1, ms: 100 },
-    { correct: 0, ms: 0 },
+    { correct: 1, ms: 100, bonus: 10 },
+    { correct: 0, ms: 0, bonus: 0 },
   ])
   assert.deepEqual(view(game, cards, 1).solution?.choices, [null, key])
   advance(game, cards, end + 1999)

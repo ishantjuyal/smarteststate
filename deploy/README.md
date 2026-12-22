@@ -24,7 +24,7 @@ Each weekly board counts only ranked matches in its quiz. Teams get a provisiona
 
 The report is private to the database administrator and reads existing records on demand. Leave the schema off the public Data API.
 
-The report totals include bot games and the human player’s result. Live and Ranked exclude them. See [metrics.sql](metrics.sql) for a breakdown by mode. Apply the category migration before deploying the server. Existing games and results remain in Mixed.
+The report totals include bot games and the human player’s result. Live and Ranked exclude them. See [metrics.sql](metrics.sql) for a breakdown by mode. Apply the category and [Sprint migrations](../supabase/migrations/20261222073454_championship_maths_sprint.sql) before deploying the server. The first puts games from before categories in Mixed. The second adds a private weekly switch marker and per-result attempts and speed bonuses. Older five-question results default to five attempts and zero bonus. India Trivia keeps the `gk` key. Changing teams never transfers earlier scores.
 
 ## 1. Make the code available
 

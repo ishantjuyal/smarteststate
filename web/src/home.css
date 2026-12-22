@@ -213,7 +213,7 @@ em {
 }
 .quizzes {
   display: grid;
-  grid-template-columns: 1fr 1.15fr 1fr;
+  grid-template-columns: 1fr 1fr 1.36fr 1fr;
   padding: 4px;
   gap: 3px;
   border-radius: 16px;
@@ -222,9 +222,10 @@ em {
   width: min(414px, 100%);
 }
 .quizzes button {
+  transition: transform 0.15s;
   min-height: 44px;
   border-radius: 11px;
-  font-size: clamp(14px, 3.8vw, 16px);
+  font-size: clamp(12px, 3.5vw, 15px);
   gap: 6px;
   font-weight: 850;
   color: #c5d2f1;
@@ -253,7 +254,7 @@ em {
   letter-spacing: 0;
   color: var(--green);
 }
-@media (max-width: 385px) {
+@media (max-width: 470px) {
   .quizzes button svg {
     display: none;
   }

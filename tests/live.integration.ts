@@ -308,3 +308,106 @@ test('Bot requires consent after 15s, never displaces a live match, and contribu
     await stop()
   }
 })
+
+test('Sprint shares a deck across servers, counts attempts and preserves the former state’s results', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  const a = await client(one),
+    b = await client(two)
+  const base = 'http://127.0.0.1:' + one
+  const action = async (body: Action) => {
+    const r = await fetch(base + '/api/action', {
+      method: 'POST',
+      headers: { origin: 'http://127.0.0.1:5173', cookie: a.cookie },
+      body: JSON.stringify(body),
+    })
+    assert.equal(r.status, 200)
+    return (await r.json()) as Message
+  }
+  try {
+    const join = { type: 'join', quiz: 'sprint', team: 'KA', mode: 'live', lang: 'en' } as const
+    a.send(join)
+    const waiting = await a.wait('queue')
+    assert(typeof waiting !== 'string')
+    const change = { type: 'switchTeam', team: 'MP', from: 'KA', season: waiting.season } as const
+    assert.equal((await action(change)).error, 'locked')
+    b.send({ ...join, team: 'DL' })
+    const { id } = await a.match('paired')
+    await b.match('paired')
+    a.send({ type: 'ready', id })
+    b.send({ type: 'ready', id })
+    const left = await a.match('round'),
+      right = await b.match('round')
+    assert.equal(left.duration, 60000)
+    assert.equal(left.due, right.due)
+    assert.deepEqual(left.question, right.question)
+    assert.equal((await action(change)).error, 'locked')
+    const cards = (await db.query('select deck from championship.matches where id=$1', [id])).rows[0].deck
+    await delay(Math.max(0, left.starts - Date.now() + 35))
+    b.send({ type: 'answer', round: 0, id, choice: (cards[0].answer + 1) % 4 })
+    assert((await b.match('round')).sprint?.paused)
+    let current = left
+    for (let i = 0; i < 12; i++) {
+      await delay(Math.max(0, current.starts - Date.now() + 25))
+      const res = await action({ type: 'answer', id, round: i, choice: cards[i].answer })
+      assert(!res.error)
+      current = res.view as MatchView
+      assert.equal(current.round, i + 1)
+      assert.equal(current.scores[0].correct, i + 1)
+      assert.equal(current.due, left.due)
+    }
+    assert.equal((await action({ type: 'answer', id, round: 11, choice: 0 })).error, 'stale')
+    const again = await fetch(base + '/api/session', { headers: { cookie: a.cookie } })
+    assert.deepEqual((await again.json()).view.question, current.question)
+    const saved = (await db.query('select deck from championship.matches where id=$1', [id])).rows[0].deck
+    assert.equal(saved[12].en.stem, current.question!.stem)
+    // Move only the disposable test deadline; the engine unit tests use a full virtual minute.
+    await db.query(
+      "update championship.matches set state=jsonb_set(state,'{due}',to_jsonb($1::bigint)),next_at=$1 where id=$2",
+      [Date.now(), id],
+    )
+    const result = await a.match('done')
+    assert.equal(result.reason, 'ranked')
+    assert.equal(result.verdict, 'win')
+    assert.equal((await b.match('done')).verdict, 'loss')
+    const rows = (
+      await db.query(
+        'select team,attempts,maths,speed_bonus from championship.results where match_id=$1 order by team',
+        [id],
+      )
+    ).rows
+    assert.deepEqual(rows, [
+      { team: 'DL', attempts: 1, maths: 0, speed_bonus: 0 },
+      { team: 'KA', attempts: 12, maths: 12, speed_bonus: 120 },
+    ])
+    await action({ type: 'cancel' })
+    const [x, y] = await Promise.all([action(change), action(change)])
+    assert.equal([x, y].filter((m) => m.error === 'locked').length, 1)
+    const home = (x.view || y.view)!
+    assert(home.phase === 'home' && home.team === 'MP' && home.canSwitch === false)
+    assert.equal((await action({ ...change, from: 'MP', team: 'UP' })).error, 'locked')
+    assert.equal((await action({ ...join, quiz: 'gk' })).error, 'locked')
+    const board = (await (await fetch(base + '/api/rankings?quiz=sprint')).json()) as Board
+    assert.deepEqual(
+      board.rows.map((r) => [r.team, r.wins, r.accuracy.maths]),
+      [
+        ['KA', 1, 100],
+        ['DL', 0, 0],
+      ],
+    )
+    assert.equal((await (await fetch(base + '/api/rankings?quiz=maths')).json()).rows.length, 0)
+    // A new week allows a fresh starting state and one additional confirmed switch.
+    await db.query("update championship.guests set switched_week=season-7,season=season-7 where team='MP'")
+    assert.equal((await action({ ...join, team: 'AP', quiz: 'mixed' })).view?.phase, 'queue')
+    await action({ type: 'cancel' })
+    const next = (await action({ ...change, from: 'AP', team: 'UP' })).view
+    assert(next?.phase === 'home' && next.team === 'UP' && !next.canSwitch)
+  } finally {
+    a.close()
+    b.close()
+    await stop()
+  }
+})

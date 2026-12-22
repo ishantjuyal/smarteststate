@@ -16,6 +16,162 @@ export const facts: Fact[] = []
 const states = Object.keys(teams).filter((k) => !['AN', 'CH', 'DN', 'DL', 'JK', 'LA', 'LD', 'PY'].includes(k))
 const state = (key: string) => teams[key][0]
 
+const airports: Record<string, string> = {
+  BLR: 'Bengaluru',
+  BOM: 'Mumbai',
+  DEL: 'Delhi',
+  HYD: 'Hyderabad',
+  MAA: 'Chennai',
+  CCU: 'Kolkata',
+  BHO: 'Bhopal',
+  PAT: 'Patna',
+  JAI: 'Jaipur',
+  LKO: 'Lucknow',
+  GAU: 'Guwahati',
+  COK: 'Kochi',
+  IDR: 'Indore',
+  AMD: 'Ahmedabad',
+  NAG: 'Nagpur',
+  PNQ: 'Pune',
+  RPR: 'Raipur',
+  BBI: 'Bhubaneswar',
+  IXC: 'Chandigarh',
+  DED: 'Dehradun',
+  JDH: 'Jodhpur',
+  IMF: 'Imphal',
+  JSA: 'Jaisalmer',
+  CNN: 'Kannur',
+  DIB: 'Dibrugarh',
+  DMU: 'Dimapur',
+  TRV: 'Thiruvananthapuram',
+  TIR: 'Tirupati',
+  VNS: 'Varanasi',
+  UDR: 'Udaipur',
+  STV: 'Surat',
+  SXR: 'Srinagar',
+  CJB: 'Coimbatore',
+  ATQ: 'Amritsar',
+  IXR: 'Ranchi',
+  IXA: 'Agartala',
+}
+for (const [code, city] of Object.entries(airports)) {
+  add(
+    'airport',
+    code,
+    [
+      'BLR',
+      'DEL',
+      'HYD',
+      'PAT',
+      'JAI',
+      'BHO',
+      'LKO',
+      'NAG',
+      'JDH',
+      'TIR',
+      'SXR',
+      'COK',
+      'AMD',
+      'IDR',
+    ].includes(code)
+      ? 'E'
+      : 'M',
+    `Your boarding pass says ${code}. Which city are you flying to?`,
+    city,
+    Object.values(airports),
+    `${code} is an airport code for ${city}.`,
+    'https://www.airindia.com/in/en/travel-information/airport-information.html',
+  )
+}
+
+const rivers: Record<string, string> = {
+  Varanasi: 'Ganga',
+  Agra: 'Yamuna',
+  Ahmedabad: 'Sabarmati',
+  Surat: 'Tapi',
+  Kota: 'Chambal',
+  Hyderabad: 'Musi',
+  Kolkata: 'Hooghly',
+  Guwahati: 'Brahmaputra',
+  Vijayawada: 'Krishna',
+  Nashik: 'Godavari',
+  Tiruchirappalli: 'Kaveri',
+  Jabalpur: 'Narmada',
+  Ujjain: 'Shipra',
+  Srinagar: 'Jhelum',
+  Lucknow: 'Gomti',
+  Mathura: 'Yamuna',
+  Haridwar: 'Ganga',
+}
+for (const [city, river] of Object.entries(rivers)) {
+  add(
+    'river',
+    city,
+    ['Agra', 'Varanasi', 'Guwahati', 'Haridwar', 'Kolkata'].includes(city) ? 'E' : 'M',
+    `Which of these rivers flows through ${city}?`,
+    river,
+    [...new Set(Object.values(rivers))],
+    `${city} sits on the banks of the ${river}.`,
+    'https://www.bookofexams.in/notes/indian-cities-on-river-banks-list/',
+  )
+}
+
+const stadiums: Record<string, string> = {
+  'Eden Gardens': 'Kolkata Knight Riders',
+  'Wankhede Stadium': 'Mumbai Indians',
+  'M. Chinnaswamy Stadium': 'Royal Challengers Bengaluru',
+  'Arun Jaitley Stadium': 'Delhi Capitals',
+  'M. A. Chidambaram Stadium': 'Chennai Super Kings',
+  'Sawai Mansingh Stadium': 'Rajasthan Royals',
+  'Ekana Cricket Stadium': 'Lucknow Super Giants',
+  'Narendra Modi Stadium': 'Gujarat Titans',
+  'Rajiv Gandhi International Cricket Stadium in Hyderabad': 'Sunrisers Hyderabad',
+}
+for (const [venue, team] of Object.entries(stadiums)) {
+  add(
+    'stadium',
+    venue,
+    'E',
+    `Which IPL team calls ${venue} home?`,
+    team,
+    Object.values(stadiums),
+    `${venue} is a home ground of the ${team}.`,
+    'https://www.iplt20.com/venues',
+  )
+}
+const borders: Record<string, string[]> = {
+  Bangladesh: ['WB', 'AS', 'ML', 'TR', 'MZ'],
+  Nepal: ['UK', 'UP', 'BR', 'WB', 'SK'],
+  Bhutan: ['AS', 'WB', 'AR', 'SK'],
+  Myanmar: ['AR', 'NL', 'MN', 'MZ'],
+}
+for (const [country, codes] of Object.entries(borders)) {
+  const source =
+    country === 'Bangladesh'
+      ? 'https://www.mha.gov.in/MHA1/Par2017/pdfs/par2025-pdfs/LS11022025/1175.pdf'
+      : 'https://mha.gov.in/files/annual_reports_documents/AREnglish_24032026.pdf#page=38'
+  add(
+    'border',
+    country,
+    'E',
+    `Which of these states shares a land border with ${country}?`,
+    state(codes[0]),
+    states.filter((s) => !codes.includes(s)).map(state),
+    `${codes.map(state).join(', ')} share a border with ${country}.`,
+    source,
+  )
+  add(
+    'border',
+    country + '-count',
+    'M',
+    `How many Indian states share a land border with ${country}?`,
+    String(codes.length),
+    ['2', '3', '4', '5', '6', '7'],
+    `${codes.map(state).join(', ')} share a border with ${country}.`,
+    source,
+  )
+}
+
 function add(
   topic: string,
   key: string,

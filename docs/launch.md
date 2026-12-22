@@ -1,12 +1,12 @@
 # Smartest State launch checklist
 
-The first milestone is a visitor who finds a rival, completes five questions and chooses to play again. Start with scheduled sessions so people from different teams arrive together.
+The first milestone is a visitor who finds a rival, finishes a quiz or Sprint and chooses to play again. Start with scheduled sessions so people from different teams arrive together.
 
 ## Before sharing a link
 
 - [ ] Review a sample of each question format with players from several regions. Flag confusing wording, facts with multiple defensible answers, obscure dates and problems that take too long on a phone. Check the reporting flow.
-- [ ] Publish the reviewed frontend on Vercel and game service on Railway together. Keep the previous deployments ready for rollback. This release uses the existing Supabase tables.
-- [ ] Test the public site on mobile data and Wi-Fi. Try two different teams, a same-team wait, a dropped connection, an international visitor choosing a team, solo practice and a return visit. Confirm the score and the weekly team lock.
+- [ ] Publish the reviewed frontend on Vercel and game service on Railway together. Keep the previous deployments ready for rollback. Apply the private Sprint migration first.
+- [ ] Test the public site on mobile data and Wi-Fi. Try two different teams, a same-team wait, a dropped connection, an international visitor choosing a team, solo practice and a return visit. Check speed bonuses, a wrong-answer pause in Sprint, and one confirmed team change across quizzes. Verify that earlier results stay with the original team.
 - [ ] Check the container in [Google Tag Assistant](https://tagassistant.google.com/). Verify which tags are enabled, the destination, privacy notice and consent choices before inviting traffic. Confirm one page view per load in the intended analytics property if page views are enabled.
 - [ ] Check error logs, spending alerts, hosting limits, database connections, backups and rollback steps. Measure actual end-to-end delays from India.
 

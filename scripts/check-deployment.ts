@@ -112,7 +112,7 @@ export async function checkDeployment(site: string) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const suggestion = await checkDeployment(process.argv[2] || 'https://smartest-state-navy.vercel.app')
-    console.log('Health, all three leaderboards, guest session, HTTPS fallback and live socket sync passed.')
+    console.log('Health, all four leaderboards, guest session, HTTPS fallback and live socket sync passed.')
     console.log(
       suggestion
         ? 'Region hint received for ' + suggestion

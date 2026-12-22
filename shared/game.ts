@@ -40,16 +40,25 @@ export type Lang = 'en' | 'hi'
 export type Mode = 'live' | 'practice' | 'recorded' | 'bot'
 export const botWaitMs = 15_000
 export type Category = 'maths' | 'gk' | 'logic'
-export const quizzes = ['maths', 'gk', 'mixed'] as const
+export const quizzes = ['maths', 'sprint', 'gk', 'mixed'] as const
 export type Quiz = (typeof quizzes)[number]
 export const isQuiz = (v: unknown): v is Quiz => quizzes.some((q) => q === v)
 export const durations: Record<Category, number> = { maths: 25_000, gk: 20_000, logic: 30_000 }
-export type Score = { correct: number; ms: number }
-export type Question = { stem: string; options: string[] }
+export const sprintMs = 60_000
+export const wrongPauseMs = 3000
+export const basePoints = 100
+export function speedBonus(ms: number) {
+  return ms <= 5000 ? 10 : ms <= 10_000 ? 5 : 0
+}
+// Older, already saved matches have no bonus or attempts field.
+export type Score = { correct: number; ms: number; bonus?: number; attempts?: number }
+export const points = (score: Score) => score.correct * basePoints + (score.bonus ?? 0)
+export type Question = { stem: string; options: string[]; topic?: string }
 export type Reason = 'ranked' | 'practice' | 'recorded' | 'bot' | 'daily' | 'pair' | 'incomplete' | 'void'
 export type Lobby = {
   phase: 'home' | 'queue'
   team: string | null
+  canSwitch?: boolean
   season: string
   since?: number
   quiz?: Quiz
@@ -69,8 +78,9 @@ export type MatchView = {
   choice: number | null
   category: Category
   duration: number
+  sprint?: { paused: boolean; lastPoints?: number }
   question?: Question
-  solution?: { option: number; explanation: string; choices: (number | null)[] }
+  solution?: { option: number; explanation: string; choices: (number | null)[]; earned?: number }
   reason?: Reason
   verdict?: 'win' | 'draw' | 'loss'
   elapsed: number
@@ -102,6 +112,7 @@ export type Board = {
 }
 export type Action =
   | { type: 'join'; mode: Mode; lang: Lang; team: string; quiz?: Quiz }
+  | { type: 'switchTeam'; from: string; team: string; season: string }
   | { type: 'cancel' }
   | { type: 'sync' }
   | { type: 'pulse' }

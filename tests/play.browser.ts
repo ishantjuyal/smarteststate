@@ -40,7 +40,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     return p
   }
   async function snap(p: Page, name: string) {
-    await p.screenshot({ path: '.local/' + name + '.png', fullPage: true })
+    await p.screenshot({ path: '.local/' + name + '.png', fullPage: true, animations: 'disabled' })
   }
   try {
     web = await createServer({
@@ -74,7 +74,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     for (const p of [a, b]) {
       assert.equal(await p.locator('.quizzes [aria-pressed="true"]').innerText(), 'Maths')
       await p.getByRole('button', { name: 'Mixed', exact: true }).click()
-      await p.getByText('2 maths · 2 India GK · 1 logic').waitFor()
+      await p.getByText('2 maths · 2 India trivia · 1 logic').waitFor()
     }
     assert.match(await a.locator('.selectteam').innerText(), /Maharashtra/)
     await a.locator('.selectteam').click()
@@ -133,8 +133,8 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await snap(a, 'result')
     await a.getByText('Back home').click()
     await a.locator('.selectteam').waitFor()
-    assert.equal(await a.locator('.selectteam').innerText(), 'Kerala')
-    assert.ok(await a.locator('.selectteam').isDisabled())
+    assert.match(await a.locator('.selectteam').innerText(), /Kerala/)
+    assert.ok(await a.locator('.selectteam').isEnabled())
     await a.locator('.leaders .mine').getByText('Provisional').waitFor()
     assert.match(await a.locator('.leaders .mine').innerText(), /Provisional/)
     assert.match(
@@ -158,7 +158,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
       'Win %',
       'Adjusted',
       'Maths',
-      'India GK',
+      'Trivia',
       'Logic',
     ])
     const outcome = await active.first().locator('.record').allTextContents()
@@ -173,7 +173,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await a.getByLabel('Season').selectOption('1')
     await a.locator('table tbody tr').first().waitFor()
     assert.equal(await active.count(), 0)
-    await a.getByRole('button', { name: 'India GK', exact: true }).click()
+    await a.getByRole('button', { name: 'India Trivia', exact: true }).click()
     await a.locator('thead').getByText('Accuracy').waitFor()
     assert.equal(await a.getByLabel('Season').inputValue(), '1')
     assert.equal(await active.count(), 0)
@@ -206,13 +206,15 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     const d = await open('KL', 900)
     await c.route('**/api/ticket', (route) => route.abort())
     for (const p of [c, d]) {
-      await p.getByRole('button', { name: 'India GK', exact: true }).click()
+      await p.getByRole('button', { name: 'India Trivia', exact: true }).click()
+      await p.getByText('5 questions about India · 20s each').waitFor()
+      if (p === c) await snap(p, 'india-trivia-mobile')
       await p.locator('.primary').click()
     }
     for (let round = 0; round < 5; round++) {
       await Promise.all([c, d].map((p) => p.locator('.answers button:enabled').first().waitFor()))
       assert.equal(await c.locator('h3').innerText(), await d.locator('h3').innerText())
-      assert.match(await c.locator('.panel').innerText(), /India GK/)
+      assert.equal(await c.locator('.answers button').count(), 4)
       await c.locator('.answers button').last().click()
       await c.locator('.answers .selected').waitFor()
       await d.locator('.answers button').first().click()
@@ -221,7 +223,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await c.getByText('Play again').waitFor()
     await c.getByText('Back home').click()
     await c.locator('.selectteam').waitFor()
-    assert.equal(await c.locator('.quizzes [aria-pressed="true"]').innerText(), 'India GK')
+    assert.equal(await c.locator('.quizzes [aria-pressed="true"]').innerText(), 'India Trivia')
     await c.getByRole('button', { name: 'Maths', exact: true }).click()
     await c.locator('.practice').click()
     await c.locator('.answers button:enabled').first().waitFor()
@@ -255,12 +257,55 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await f.locator('.teamlist button').click()
     await f.locator('.primary').click()
     await f.getByText('Cancel search').click()
-    await f.locator('.selectteam:disabled').waitFor()
+    await f.getByText('One state change left this week.').waitFor()
     await otherTab.locator('.primary').click()
-    await otherTab.locator('.selectteam:disabled').getByText('Odisha').waitFor({ timeout: 5000 })
+    await otherTab.locator('.selectteam:enabled').getByText('Odisha').waitFor({ timeout: 5000 })
     await otherTab.locator('.primary').click()
     await otherTab.getByText('Finding an opponent').waitFor({ timeout: 5000 })
     await otherTab.getByText('Cancel search').click()
+    await f.reload()
+    await f.getByText('One state change left this week.').waitFor()
+    for (const cancel of [true, false]) {
+      await f.locator('.selectteam').click()
+      await f.locator('.search input').fill('Madhya Pradesh')
+      await f.locator('.teamlist button').click()
+      await f.getByText('Change your state?').waitFor()
+      if (cancel) {
+        await f.getByRole('button', { name: 'Cancel', exact: true }).click()
+        assert.match(await f.locator('.selectteam').innerText(), /Odisha/)
+      } else {
+        await snap(f, 'switch-confirm')
+        await f.getByRole('button', { name: 'Switch to Madhya Pradesh' }).click()
+      }
+    }
+    await f.locator('.selectteam:disabled').getByText('Madhya Pradesh').waitFor()
+    await f.reload()
+    await f.locator('.selectteam:disabled').getByText('Madhya Pradesh').waitFor()
+    await f.getByRole('button', { name: 'Sprint', exact: true }).click()
+    await f.getByText(/Maths Sprint · 60 seconds/).waitFor()
+    await snap(f, 'sprint-home')
+    await f.locator('.practice').click()
+    await f.locator('.sprint .answers button:enabled').first().waitFor()
+    const firstStem = await f.locator('h3').innerText()
+    const cards = (await db.query("select deck from championship.matches where state->>'quiz'='sprint'"))
+      .rows[0].deck
+    await f.locator('.answers button').nth(cards[0].answer).click()
+    await f.getByText(/110 pts.*speed bonus/).waitFor()
+    await snap(f, 'sprint-mobile')
+    const secondStem = await f.locator('h3').innerText()
+    assert.notEqual(firstStem, secondStem)
+    await f.reload()
+    await f.locator('.sprint .answers button:enabled').first().waitFor()
+    assert.equal(await f.locator('h3').innerText(), secondStem)
+    await f
+      .locator('.answers button')
+      .nth((cards[1].answer + 1) % 4)
+      .click()
+    await f.locator('.sprint .miss').waitFor()
+    assert.equal(await f.locator('.answers button:enabled').count(), 0)
+    await f.locator('.answers button:enabled').first().waitFor()
+    assert.notEqual(await f.locator('h3').innerText(), secondStem)
+    assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     assert.deepEqual(issues, [])
   } finally {
     await browser?.close()

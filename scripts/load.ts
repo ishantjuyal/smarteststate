@@ -58,7 +58,12 @@ async function spawnPlayer(i: number) {
     const { view: v, error: e } = JSON.parse(data.toString()) as Message
     if (e) return error(e)
     if (!v || !('id' in v)) return
-    if (v.quiz !== quiz || (quiz !== 'mixed' && v.category !== quiz)) return error('wrong quiz')
+    if (v.quiz !== quiz || (quiz !== 'mixed' && v.category !== (quiz === 'sprint' ? 'maths' : quiz)))
+      return error('wrong quiz')
+    if (v.sprint && sent && (v.round > current || v.sprint.paused || v.phase === 'done')) {
+      latency.push(Date.now() - sent)
+      sent = 0
+    }
     if (v.phase === 'paired') {
       queue.push(Date.now() - enqueued)
       send({ type: 'ready', id: v.id })
@@ -66,15 +71,14 @@ async function spawnPlayer(i: number) {
       if (expected) lag.push(Date.now() - expected)
       current = v.round
       const humanDelay = count > 2000 ? 2000 + Math.random() * 6000 : 600 + Math.random() * 1700
-      const t = setTimeout(
-        () => {
-          timers.delete(t)
-          sent = Date.now()
-          answers++
-          send({ type: 'answer', id: v.id, choice: i % 4, round: current })
-        },
-        Math.max(0, v.starts - Date.now()) + humanDelay,
-      )
+      const wait = Math.max(0, v.starts - Date.now()) + humanDelay
+      if (v.sprint && Date.now() + wait >= v.due - 250) return
+      const t = setTimeout(() => {
+        timers.delete(t)
+        sent = Date.now()
+        answers++
+        send({ type: 'answer', id: v.id, choice: i % 4, round: current })
+      }, wait)
       timers.add(t)
     } else if (v.phase === 'aborted') error('aborted')
     else if (v.phase === 'done') {
@@ -84,7 +88,7 @@ async function spawnPlayer(i: number) {
         played++
         active.delete(socket)
       }
-    } else if (v.phase === 'reveal' || (v.phase === 'round' && v.choice !== null)) {
+    } else if (!v.sprint && (v.phase === 'reveal' || (v.phase === 'round' && v.choice !== null))) {
       if (sent) latency.push(Date.now() - sent)
       sent = 0
       if (v.phase === 'reveal') expected = v.due
@@ -132,7 +136,13 @@ try {
       2,
     ),
   )
-  if (played !== count || failed || latency.length !== 5 * count || result.rows[0].players !== count)
+  if (
+    played !== count ||
+    failed ||
+    latency.length !== answers ||
+    answers < 5 * count ||
+    result.rows[0].players !== count
+  )
     process.exitCode = 1
 } finally {
   finishing = true
