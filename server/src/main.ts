@@ -8,6 +8,7 @@ import { prod, pool, config } from './db.js'
 import { now, calendar } from './engine.js'
 import { locationHint } from '../../shared/location.js'
 import { board } from './rankings.js'
+import { OnlinePlayers } from './online.js'
 import {
   command,
   tick,
@@ -26,6 +27,9 @@ if (secret.length < 32 || (prod && !origin.startsWith('https://')))
   throw Error('Provide SESSION_SECRET (32+ characters) and HTTPS APP_ORIGIN')
 const allowed = (o?: string) => o === origin || (!prod && o === 'http://localhost:5173')
 const auth = sessionAuth(secret)
+const online = new OnlinePlayers()
+let gamesPlayed: number | undefined
+let gamesChanged = true
 const gatewayKey = process.env.GATEWAY_SECRET
 if (
   (process.env.RAILWAY_ENVIRONMENT_ID || gatewayKey) &&
@@ -97,6 +101,11 @@ const server = createServer(async (req, res) => {
       return send(200, { view, now: now(), suggestion })
     }
     if (!id || !allowed(req.headers.origin)) return send(403, { error: 'session' })
+    if (req.method === 'POST' && url.pathname === '/api/online') {
+      if (!listening) return send(503, { error: 'retry' })
+      if (limited('online' + id, 12)) return send(429, { error: 'slow' })
+      return send(200, { online: online.visit(auth.onlineKey(id), received), gamesPlayed })
+    }
     if (req.method === 'POST' && url.pathname === '/api/ticket') {
       if (limited('ticket' + id, 12)) return send(429, { error: 'slow' })
       return send(200, { ticket: auth.ticket(id, req.headers.origin!) })
@@ -277,7 +286,9 @@ async function listen() {
   listener.on('error', reconnect).on('end', reconnect)
   listener.on('notification', (n) => {
     try {
+      if (n.channel === 'championship_online') return online.receive(n.payload!, now())
       const msg = JSON.parse(n.payload!) as { id: string; view: View }
+      if (msg.view.phase === 'done') gamesChanged = true
       for (const s of connections.get(msg.id) ?? []) push(s, { view: msg.view })
     } catch {
       console.error('Invalid database notification')
@@ -285,7 +296,8 @@ async function listen() {
   })
   try {
     await listener.connect()
-    await listener.query('listen championship_updates')
+    await listener.query('listen championship_updates; listen championship_online')
+    gamesChanged = true
     listening = true
   } catch (e) {
     console.error('Database listener failed', e)
@@ -308,7 +320,32 @@ await listen()
 worker(tick, 100)
 worker(sweep, 400)
 worker(flushPresence, 500)
+worker(async () => {
+  const batches = online.batches(now())
+  if (batches.length) {
+    await listener.query(
+      "select pg_notify('championship_online', payload) from unnest($1::text[]) as u(payload)",
+      [batches],
+    )
+  }
+}, 1000)
 worker(expireQueue, 15000)
+// Match "Games finished" in the private report. A completion can notify two
+// players, so refresh from the match rows instead of counting notifications.
+// Never run an all-time query per visitor or while the count is unchanged.
+worker(async () => {
+  if (!gamesChanged) return
+  gamesChanged = false
+  try {
+    const { rows } = await pool.query(
+      "select count(*) as total from championship.matches where finished_at is not null and state->>'phase'='done'",
+    )
+    gamesPlayed = Number(rows[0].total)
+  } catch (error) {
+    gamesChanged = true
+    throw error
+  }
+}, 15000)
 const port = Number(process.env.PORT || 8080)
 server.listen(port, process.env.HOST || '127.0.0.1', () => console.log('Game server listening on', port))
 async function close() {

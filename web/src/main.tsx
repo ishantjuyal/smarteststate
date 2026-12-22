@@ -53,6 +53,7 @@ import {
   type Reason,
 } from '../../shared/game'
 import { useGame, track } from './useGame'
+import { SiteActivity } from './SiteActivity'
 import '@fontsource-variable/nunito'
 import './style.css'
 
@@ -109,11 +110,79 @@ function QuizPicker<T extends RankingScope>({
     </div>
   )
 }
-const rankRule = (lang: Lang, minimum = qualification) =>
-  labels(lang)(
-    `Your first eligible live match earns a provisional rank. Your team qualifies with ${minimum.players} different players and ${minimum.matches} ranked matches in the same week.`,
-    `पहले रैंक वाले मैच से अस्थायी रैंक मिलती है। एक सप्ताह में ${minimum.players} अलग-अलग खिलाड़ी और ${minimum.matches} रैंक वाले मैच होने पर टीम क्वालिफ़ाई करती है।`,
+function RankRule({ lang, minimum = qualification }: { lang: Lang; minimum?: Board['qualification'] }) {
+  return lang === 'hi' ? (
+    <>
+      पहले रैंक वाले मैच से टीम को <strong>अस्थायी</strong> रैंक मिलती है। एक ही सप्ताह में कम से कम{' '}
+      <strong>{minimum.players} अलग-अलग खिलाड़ी</strong> और <strong>{minimum.matches} रैंक वाले मैच</strong>{' '}
+      होने पर टीम <strong className="qualified">क्वालिफ़ाइड</strong> हो जाती है।
+    </>
+  ) : (
+    <>
+      A team starts as <strong>Provisional</strong> after its first ranked match. It becomes{' '}
+      <strong className="qualified">Qualified</strong> with at least{' '}
+      <strong>{minimum.players} different players</strong> and{' '}
+      <strong>{minimum.matches} ranked matches</strong> in the same week.
+    </>
   )
+}
+
+function RankingGuide({ lang, board, full }: { lang: Lang; board: Board; full: boolean }) {
+  const l = labels(lang)
+  const { players, matches } = board.qualification
+  const rules = (
+    <p className="rank-rule">
+      <RankRule lang={lang} minimum={board.qualification} />{' '}
+      {l(
+        'Qualified teams always rank above provisional teams, even with a lower adjusted score.',
+        'स्कोर कम होने पर भी क्वालिफ़ाइड टीमें अस्थायी रैंक वाली टीमों से ऊपर रहती हैं।',
+      )}
+    </p>
+  )
+  return (
+    <div className="rank-guide">
+      {full && rules}
+      <details>
+        <summary>
+          <HelpCircle aria-hidden="true" />
+          {l('How rankings work', 'रैंकिंग कैसे तय होती है')}
+          <ChevronDown aria-hidden="true" />
+        </summary>
+        <div>
+          {!full && rules}
+          <p>
+            {l(
+              `For example, a team with ${matches + 1} ranked matches from ${players - 2} players still needs 2 more players. It qualifies automatically once both play a ranked match. All earlier ranked matches from that week count.`,
+              `मिसाल के लिए, अगर ${players - 2} खिलाड़ियों ने ${matches + 1} रैंक वाले मैच खेले हैं, तो टीम को अभी 2 और खिलाड़ी चाहिए। दोनों के रैंक वाला मैच खेलते ही टीम अपने आप क्वालिफ़ाई कर जाती है। उस सप्ताह के पहले के सभी रैंक वाले मैच भी गिने जाते हैं।`,
+            )}
+          </p>
+          <p>
+            {l(
+              'Within each group, higher adjusted scores rank first. A draw counts as half a win. The adjustment keeps scores closer to 50% when a team has played only a few matches. Win % counts wins only.',
+              'हर समूह में ज़्यादा स्कोर वाली टीम ऊपर रहती है। ड्रॉ आधी जीत के बराबर है। कम मैच खेलने वाली टीम का स्कोर 50% के करीब रखा जाता है। जीत प्रतिशत में सिर्फ़ जीत गिनी जाती हैं।',
+            )}
+          </p>
+          <p>
+            {board.quiz === 'overall'
+              ? l(
+                  'Overall combines all four quizzes and counts each player once per team.',
+                  'समग्र रैंकिंग में चारों क्विज़ के मैच जुड़ते हैं। हर खिलाड़ी अपनी टीम के लिए एक ही बार गिना जाता है।',
+                )
+              : l(
+                  'Only ranked matches in this quiz count here.',
+                  'यहाँ सिर्फ़ इसी क्विज़ के रैंक वाले मैच गिने जाते हैं।',
+                )}{' '}
+            {l(
+              'Rankings reset every Monday at 00:00 IST.',
+              'हर सोमवार रात 12 बजे (IST) नई रैंकिंग शुरू होती है।',
+            )}
+          </p>
+        </div>
+      </details>
+    </div>
+  )
+}
+
 function Clock({ time, children }: { time: () => number; children: (t: number) => ReactNode }) {
   const [, tick] = useState(0)
   useEffect(() => {
@@ -175,8 +244,6 @@ function Standings({
   const full = !more
   const [quiz, select] = useState<RankingScope>('overall')
   const overall = quiz === 'overall'
-  const totalPoints = (row: Standing) => row.totalPoints.toLocaleString('en-IN')
-  const pointLabel = (row: Standing) => `${totalPoints(row)}\u00a0${l('pts', 'अंक')}`
   const [previous, setPrevious] = useState(false)
   const [board, setBoard] = useState<Board>()
   const [failed, fail] = useState(false)
@@ -217,15 +284,13 @@ function Standings({
   if (chosen && !preview.includes(chosen)) preview.push(chosen)
   const status = (r: Standing) => (r.qualified ? l('Qualified', 'क्वालिफ़ाइड') : l('Provisional', 'अस्थायी'))
   const participation = (r?: Standing) =>
-    `${r?.players ?? 0} ${l(r?.players === 1 ? 'player' : 'players', 'खिलाड़ी')} · ${r?.played ?? 0} ${l(r?.played === 1 ? 'match' : 'matches', 'मैच')}` +
-    (full && r && overall ? ` · ${pointLabel(r)}` : '')
+    `${r?.players ?? 0} ${l(r?.players === 1 ? 'player' : 'players', 'खिलाड़ी')} · ${r?.played ?? 0} ${l(r?.played === 1 ? 'match' : 'matches', 'मैच')}`
   const columns = {
     wins: l('Wins', 'जीत'),
     losses: l('Losses', 'हार'),
     draws: l('Draws', 'ड्रॉ'),
     winPercentage: l('Win %', 'जीत %'),
     score: l('Adjusted', 'स्कोर'),
-    points: l('Total points', 'कुल अंक'),
     maths: l('Maths', 'गणित'),
     gk: l('Trivia', 'ट्रिविया'),
     logic: l('Logic', 'तर्क'),
@@ -310,7 +375,6 @@ function Standings({
                     <div className="leader-score">
                       <b>{r ? percent(r.score) : l('Unranked', 'बिना रैंक')}</b>
                       {r && <small>{columns.score}</small>}
-                      {r && <small>{pointLabel(r)}</small>}
                     </div>
                     <small className="leader-record">
                       {columns.wins} {r?.wins ?? 0} · {columns.losses} {r?.losses ?? 0} · {columns.draws}{' '}
@@ -327,22 +391,7 @@ function Standings({
               {overall && l(' · All four quizzes', ' · सभी चार क्विज़')}
             </p>
           )}
-          {(full || !rows.some((r) => r.qualified)) && (
-            <p className="empty">{rankRule(lang, board.qualification)}</p>
-          )}
-          {full && (
-            <p className="fine">
-              {overall
-                ? l(
-                    'Each ranked match counts once. Qualified teams come first, then adjusted score decides the order. Draws count as half a win. Total points include speed bonuses.',
-                    'हर रैंक वाला मैच एक बार गिना जाता है। क्वालिफ़ाइड टीमें पहले दिखती हैं, फिर क्रम स्कोर से तय होता है। ड्रॉ को आधी जीत मानते हैं। कुल अंकों में तेज़ी के अंक शामिल हैं।',
-                  )
-                : l(
-                    'Qualified teams come first. Each group is sorted by adjusted score, which gives half credit for draws. Win % counts wins only.',
-                    'क्वालिफ़ाइड टीमें पहले दिखती हैं। हर समूह का क्रम स्कोर से तय होता है। ड्रॉ को आधी जीत मानते हैं। जीत प्रतिशत में सिर्फ़ जीत गिनते हैं।',
-                  )}
-            </p>
-          )}
+          <RankingGuide lang={lang} board={board} full={full} />
           {full && (
             <div className="scroll">
               <table aria-label={l('State rankings', 'राज्य रैंकिंग')}>
@@ -355,7 +404,6 @@ function Standings({
                     {(['wins', 'losses', 'draws', 'winPercentage', 'score'] as const).map((key) => (
                       <th key={key}>{columns[key]}</th>
                     ))}
-                    {overall && <th>{columns.points}</th>}
                     {categories.map((key) => (
                       <th key={key}>{accuracyLabel(key)}</th>
                     ))}
@@ -390,7 +438,6 @@ function Standings({
                         <td className="adjusted" data-label={columns.score}>
                           {percent(r?.score)}
                         </td>
-                        {overall && <td className="total-points">{r ? totalPoints(r) : '—'}</td>}
                         {categories.map((k) => (
                           <td key={k} className="accuracy" data-label={accuracyLabel(k)}>
                             {r ? r.accuracy[k] + '%' : '—'}
@@ -897,15 +944,18 @@ function App() {
     <>
       <header>
         <div className="wrap nav">
-          <button className="brand" disabled={!home} onClick={() => setPage('play')}>
-            <span className="crest">
-              <Shield size={39} fill="currentColor" />
-              <Zap size={19} fill="currentColor" />
-            </span>
-            <span>
-              Smartest<span className="brand-accent"> State</span>
-            </span>
-          </button>
+          <div className="identity">
+            <button className="brand" disabled={!home} onClick={() => setPage('play')}>
+              <span className="crest">
+                <Shield size={39} fill="currentColor" />
+                <Zap size={19} fill="currentColor" />
+              </span>
+              <span>
+                Smartest<span className="brand-accent"> State</span>
+              </span>
+            </button>
+            {v && !offline && !unconfigured && <SiteActivity lang={lang} />}
+          </div>
           {home && (
             <nav>
               {[
@@ -1254,7 +1304,7 @@ function App() {
             <p>
               <BookOpen />
               <span>
-                {rankRule(lang)}{' '}
+                <RankRule lang={lang} />{' '}
                 {l(
                   'Adjusted score = 100 × (wins + ½ draws + 10) ÷ (matches + 20). Win % = 100 × wins ÷ matches.',
                   'स्कोर = 100 × (जीत + आधे ड्रॉ + 10) ÷ (मैच + 20)। जीत % = 100 × जीत ÷ मैच।',

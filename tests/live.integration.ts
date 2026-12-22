@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { calendar } from '../server/src/engine.js'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fixture, login, connect } from './fixture.js'
+import { fixture, login, connect, origin } from './fixture.js'
 import type { Action, Board, MatchView, Message, View } from '../shared/game.js'
 
 async function client(port: number, cookie?: string) {
@@ -37,6 +37,48 @@ async function client(port: number, cookie?: string) {
     cookie,
   }
 }
+const ping = (port: number, cookie: string, site = origin) =>
+  fetch('http://127.0.0.1:' + port + '/api/online', { method: 'POST', headers: { cookie, origin: site } })
+
+async function waitForGameTotal(port: number, cookie: string, total: number) {
+  const end = Date.now() + 18000
+  while (Date.now() < end) {
+    const response = await ping(port, cookie)
+    assert.equal(response.status, 200)
+    if ((await response.json()).gamesPlayed === total) return
+    await delay(1000)
+  }
+  assert.fail('Expected ' + total + ' completed games')
+}
+
+test('Online count includes browsing sessions across hosts without creating guest or activity rows', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  try {
+    const a = await login(one)
+    const b = await login(two)
+    assert.equal((await ping(one, '')).status, 403)
+    assert.equal((await ping(one, a, 'https://other.test')).status, 403)
+    const first = await ping(one, a)
+    assert.match(first.headers.get('cache-control')!, /no-store/)
+    assert.deepEqual(await first.json(), { online: 1, gamesPlayed: 0 })
+    assert.deepEqual(await (await ping(one, a)).json(), { online: 1, gamesPlayed: 0 })
+    await delay(1500)
+    assert.deepEqual(await (await ping(two, b)).json(), { online: 2, gamesPlayed: 0 })
+    assert.deepEqual(await (await ping(two, a)).json(), { online: 2, gamesPlayed: 0 })
+    await delay(1500)
+    assert.deepEqual(await (await ping(one, a)).json(), { online: 2, gamesPlayed: 0 })
+    for (const table of ['guests', 'events', 'matches']) {
+      assert.equal((await db.query('select 1 from championship.' + table)).rowCount, 0)
+    }
+  } finally {
+    await stop()
+  }
+})
+
 test('Cross-server play, reconnect, duplicate pick, atomic scores and season lock', async () => {
   const {
     db,
@@ -147,6 +189,7 @@ test('Cross-server play, reconnect, duplicate pick, atomic scores and season loc
     assert.deepEqual((await c.match('reveal')).solution?.choices, [2, 3])
     c.send({ type: 'leave', id: recording.id })
     await c.match('aborted')
+    await waitForGameTotal(one, a.cookie, 1)
     const sql = readFileSync('deploy/void-match.sql', 'utf8')
       .replace(":'match_id'", '$1')
       .replace(":'reason'", '$2')
@@ -254,6 +297,10 @@ test('Solo starts immediately, leaves the team open, stays unranked and never di
     clients.push(a, b)
     const join = { type: 'join', quiz: 'gk', team: 'MH', lang: 'en', mode: 'live' } as const
     const bot = { ...join, mode: 'bot' } as const
+    // Historical live results count once even if unranked. Aborts don't count.
+    await db.query(`insert into championship.matches(id,state,deck,finished_at) values
+        (gen_random_uuid(), '{"phase":"done","mode":"live","reason":"daily"}','[]',now()-interval '3 weeks'),
+        (gen_random_uuid(), '{"phase":"aborted","mode":"live"}','[]',now())`)
     a.send(bot)
     const game = await a.match('paired')
     assert.equal(game.mode, 'bot')
@@ -291,6 +338,10 @@ test('Solo starts immediately, leaves the team open, stays unranked and never di
       (await db.query('select id from championship.matches where next_at is not null')).rowCount,
       1,
     )
+    // The other replica sees the historical game and the finished solo game,
+    // excluding the live match that has just started.
+    await waitForGameTotal(two, b.cookie, 2)
+    assert.equal((await (await ping(two, b.cookie)).json()).online, 1)
   } finally {
     clients.forEach((c) => c.close())
     await stop()

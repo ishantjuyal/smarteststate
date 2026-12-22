@@ -33,6 +33,7 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
+summary:focus-visible,
 select:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
@@ -98,10 +99,6 @@ td small:not(.mobile-counts) {
 }
 .adjusted {
   font-weight: 950;
-}
-.total-points {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .accuracy,
 tr[data-active='false']:not(.mine) td {
@@ -442,7 +439,6 @@ h3 {
     font-size: 17px;
   }
   .expanded .count,
-  .expanded .total-points,
   .expanded tr[data-active='false'] .accuracy,
   .expanded tr[data-active='false'] .adjusted::before {
     display: none;
@@ -512,6 +508,17 @@ h3 {
     gap: 3px;
     font-size: clamp(16px, 5vw, 21px);
     letter-spacing: -0.8px;
+  }
+  .identity {
+    max-width: calc(100% - 110px);
+  }
+  .site-activity {
+    padding-left: 0;
+    font-size: clamp(11px, 3.1vw, 12px);
+    column-gap: 6px;
+  }
+  .games-played {
+    padding-left: 6px;
   }
   .crest svg:first-child {
     width: 32px;
@@ -592,10 +599,6 @@ h3 {
     padding: 6px 0;
     font-size: 12px;
     gap: 3px;
-  }
-  .empty {
-    font-size: 14px;
-    margin: 13px 0;
   }
   .leaders li {
     font-size: 15px;

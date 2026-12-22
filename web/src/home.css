@@ -45,6 +45,42 @@ footer,
 .nav {
   height: 76px;
 }
+.identity {
+  display: grid;
+  grid-template-rows: auto minmax(16px, auto);
+  justify-items: start;
+}
+.site-activity {
+  padding-left: 45px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 9px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 750;
+  color: #c5d2f1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.site-activity b {
+  color: var(--ink);
+  font-weight: 850;
+}
+.games-played {
+  border-left: 1px solid #455581;
+  padding-left: 9px;
+}
+.online-count::before {
+  content: '';
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+}
 .brand {
   font-size: 25px;
   font-weight: 925;
@@ -482,11 +518,44 @@ h2 {
   border-radius: 13px;
   box-shadow: inset 0 0 0 1px #ffb63343;
 }
-.empty {
+.rank-guide {
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.5;
   color: #d0dcf4;
-  font-size: 15px;
-  margin: 12px 0 8px;
-  line-height: 1.45;
+}
+.rank-rule strong:not(.qualified) {
+  color: var(--ink);
+}
+.rank-guide summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  min-height: 40px;
+  color: var(--orange);
+  font-weight: 850;
+  cursor: pointer;
+  list-style: none;
+}
+.rank-guide summary::-webkit-details-marker {
+  display: none;
+}
+.rank-guide summary:hover {
+  color: var(--ink);
+}
+.rank-guide svg {
+  width: 16px;
+  height: 16px;
+}
+.rank-guide details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.rank-guide details > div {
+  display: grid;
+  gap: 10px;
+  padding: 2px 0 8px;
+  max-width: 76ch;
 }
 .fine,
 small,

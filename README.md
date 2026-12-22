@@ -25,6 +25,12 @@ See the [dashboard setup and connection checks](deploy/README.md) for the existi
 
 Postgres row locks and `SKIP LOCKED` coordinate pairing and deadlines. Each game server has a bounded pool plus one [LISTEN session](https://www.postgresql.org/docs/current/sql-listen.html). Committed notifications deliver separate views to each player. A reconnect can load the current round on any healthy replica. If a WebSocket stalls or fails, the browser can finish the game over HTTPS via /api/action. It reads back uncertain answers and uses the same server deadlines. Matches in progress keep their original questions when the bank changes.
 
+### Site activity
+
+The header shows the number of guest browsers online and the all-time number of completed games. A visible tab checks in through `POST /api/online` every 15 seconds. Each browser profile counts once across tabs, reconnects and game servers for 35 seconds after its last check-in. Browsing never keeps a match or queue alive. Game servers share short-lived pseudonymous keys over their existing Postgres listener. The endpoint returns aggregate counts only.
+
+The game total follows **Games finished** in the private activity report. Each completed match counts once, including unranked and solo games. Each replica refreshes its cached count at startup and within 15 seconds of completion notifications or a listener reconnect. The browser picks up updates on its next check-in.
+
 ### State detection
 
 Vercel supplies [country and region hints](https://vercel.com/docs/headers/request-headers#x-vercel-ip-country-region) to `/api/geo`. A saved weekly team takes priority over a manual choice, followed by the suggestion. A player can correct an estimate before starting their first live search. Mobile networks and VPNs can give inaccurate results. Localhost, unrecognized regions and non-Indian addresses fall back to the picker. The app never requests GPS.
@@ -58,7 +64,9 @@ Maths offers five problems that increase in difficulty. India Trivia alternates 
 
 Maths Sprint gives both players the same generated sequence and one shared 60-second clock. Players advance independently. A wrong answer pauses that player for three seconds. The server extends the sequence in blocks of 12. Sprint accuracy counts submitted answers only.
 
-In all quizzes a correct answer earns 100 points plus 10 within five seconds or 5 within ten seconds. A wrong answer earns zero. The player with more correct answers wins, then the higher speed bonus, then the lower total time on correct answers. Times within half a second are a draw when both other measures tie. The weekly Overall board pools ranked match results by state. It applies the same adjusted score once to the combined win, draw and match counts. Each profile counts once per state across categories. Total points show 100 per correct answer plus each recorded speed bonus. They do not determine rank. Historical results from before speed bonuses contribute base points only.
+In all quizzes a correct answer earns 100 points plus 10 within five seconds or 5 within ten seconds. A wrong answer earns zero. The player with more correct answers wins, then the higher speed bonus, then the lower total time on correct answers. Times within half a second are a draw when both other measures tie. Points appear during play and in match results.
+
+The weekly Overall board pools ranked match results by state. It applies the same adjusted score once to the combined win, draw and match counts. Each profile counts once per state across categories. Qualified teams rank ahead of provisional teams. Open **How rankings work** on the homepage or Rankings to see the thresholds and a worked example.
 
 Fresh live, bot and solo games use up to 500 recently played prompts per guest to reduce repeats at the start of a match. When a trivia difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Older clients can finish recorded games, which replay an earlier ranked opponent’s picks and timing on the same questions.
 

@@ -1,7 +1,7 @@
 import { isIP } from 'node:net'
 import { isRankingScope } from '../shared/game.js'
 
-type Endpoint = 'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event' | 'action'
+type Endpoint = 'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event' | 'action' | 'online'
 const privateHeaders = { 'Cache-Control': 'private, no-store' }
 
 function failure(status: number, error: string) {

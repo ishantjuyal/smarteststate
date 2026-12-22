@@ -24,6 +24,10 @@ export function sessionAuth(secret: string) {
       const [id, signature, ...rest] = raw.split('.')
       if (!rest.length && validId(id) && equalSecret(signature, sign(id))) return id
     },
+    // Replicas need a common key to count a browser once, never its cookie or guest ID.
+    onlineKey(id: string) {
+      return sign('online:' + id).slice(0, 22)
+    },
     // A distinct, origin-bound credential for the WebSocket upgrade. Never place the
     // long-lived cookie or the short-lived ticket in a URL, client storage or logs.
     ticket(id: string, origin: string, now = Date.now()) {
