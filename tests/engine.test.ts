@@ -16,7 +16,7 @@ import { validId } from '../server/src/auth.js'
 import { parseAction } from '../server/src/service.js'
 import { indianTeam, locationHint } from '../shared/location.js'
 import { rank, adjusted } from '../server/src/rankings.js'
-import { teams, type Standing } from '../shared/game.js'
+import { teams, type TeamRecord } from '../shared/game.js'
 import { facts } from '../server/src/india.js'
 import { families } from '../server/src/problems.js'
 import { factCard, problemCard, recentLimit, type Card } from '../server/src/questions.js'
@@ -165,37 +165,50 @@ test('Higher accuracy wins first. Zero or a 500ms gap is a draw', () => {
   assert.equal(verdict(score(4, 30501), score(4, 30000)), 'loss')
   assert.equal(verdict(score(0, 1000), score(0, 0)), 'draw')
 })
-test('Smoothed ratings, publication threshold and alphabetical ties', () => {
-  assert.equal(adjusted(60, 10, 100), 62.5)
-  const team = (team: string, players: number, played: number, score: number): Standing => ({
-    team,
-    players,
-    played,
-    score,
-    rank: null,
-    draws: 0,
-    wins: 0,
-    accuracy: { maths: 0, gk: 0, logic: 0 },
-  })
-  const table = rank([
-    team('KL', 30, 100, 61),
-    team('BR', 29, 150, 72),
-    team('GA', 35, 99, 72),
-    team('TN', 31, 100, 61),
-    team('KA', 30, 100, 61),
-    team('AP', 30, 100, 63),
-  ])
+const record = (team: string, players: number, played: number, wins: number, draws = 0): TeamRecord => ({
+  team,
+  players,
+  played,
+  wins,
+  draws,
+  accuracy: { maths: 0, gk: 0, logic: 0 },
+})
+test('A first counted match gives both teams a number and keeps inactive teams off the board', () => {
+  const table = rank([record('KL', 1, 1, 0), record('KA', 1, 1, 1), record('GA', 0, 0, 0)])
   assert.deepEqual(
-    table.map((r) => [r.team, r.rank]),
+    table.map((r) => [r.team, r.rank, r.qualified, r.losses, r.winPercentage, r.score.toFixed(1)]),
     [
-      ['AP', 1],
-      ['TN', 2],
-      ['KA', 3],
-      ['KL', 4],
-      ['GA', null],
-      ['BR', null],
+      ['KA', 1, false, 0, 100, '52.4'],
+      ['KL', 2, false, 1, 0, '47.6'],
     ],
   )
+  const [draw] = rank([record('KL', 1, 1, 0, 1)])
+  assert.deepEqual([draw.wins, draw.losses, draw.draws, draw.winPercentage, draw.score], [0, 0, 1, 0, 50])
+})
+test('Five players AND ten matches qualify a team. Each group sorts by adjusted score, players, then name', () => {
+  assert.equal(adjusted(60, 10, 100), 62.5)
+  const table = rank([
+    record('KL', 5, 10, 5),
+    record('BR', 4, 10, 9),
+    record('GA', 5, 9, 7),
+    record('TN', 6, 10, 5),
+    record('KA', 5, 10, 5),
+    record('AP', 5, 10, 5, 2),
+  ])
+  assert.deepEqual(
+    table.map((r) => [r.team, r.rank, r.qualified]),
+    [
+      ['AP', 1, true],
+      ['TN', 2, true],
+      ['KA', 3, true],
+      ['KL', 4, true],
+      ['BR', 5, false],
+      ['GA', 6, false],
+    ],
+  )
+  const leader = table[0]
+  assert.deepEqual([leader.wins, leader.losses, leader.draws, leader.winPercentage], [5, 3, 2, 50])
+  assert.equal(leader.score.toFixed(1), '53.3')
 })
 
 test('Either guest reaching the daily or pair limit disqualifies both sides', async () => {

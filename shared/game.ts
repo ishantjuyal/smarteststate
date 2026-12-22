@@ -64,17 +64,28 @@ export type MatchView = {
   elapsed: number
 }
 export type View = Lobby | MatchView
-export type Standing = {
+export const qualification = { players: 5, matches: 10 }
+export type TeamRecord = {
   team: string
-  rank: number | null
-  score: number
   players: number
   played: number
   wins: number
   draws: number
   accuracy: Record<Category, number>
 }
-export type Board = { season: string; previous: string; rows: Standing[] }
+export type Standing = TeamRecord & {
+  rank: number
+  qualified: boolean
+  losses: number
+  winPercentage: number
+  score: number
+}
+export type Board = {
+  season: string
+  previous: string
+  qualification: typeof qualification
+  rows: Standing[]
+}
 export type Action =
   | { type: 'join'; mode: Mode; lang: Lang; team: string }
   | { type: 'cancel' }

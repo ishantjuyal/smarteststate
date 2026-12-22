@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocket } from 'ws'
-import { teams } from '../shared/game.js'
+import { qualification, teams, type Board } from '../shared/game.js'
 
 // Read an anonymous home view without joining a queue, creating a player or changing standings.
 export async function checkDeployment(site: string) {
@@ -38,7 +38,23 @@ export async function checkDeployment(site: string) {
   if (suggestion !== null && (typeof suggestion !== 'string' || !Object.hasOwn(teams, suggestion)))
     throw Error('Unexpected /api/geo response')
   if (!(await api('health')).data.ready) throw Error('Railway is not ready')
-  if (!Array.isArray((await api('rankings')).data.rows)) throw Error('Invalid standings')
+  const board: Board = (await api('rankings')).data
+  if (
+    !Array.isArray(board.rows) ||
+    board.qualification?.players !== qualification.players ||
+    board.qualification.matches !== qualification.matches
+  )
+    throw Error('Unexpected standings or qualification rules')
+  for (const [i, r] of board.rows.entries()) {
+    if (
+      r.rank !== i + 1 ||
+      r.played < 1 ||
+      r.wins + r.losses + r.draws !== r.played ||
+      r.winPercentage !== (100 * r.wins) / r.played ||
+      r.qualified !== (r.players >= qualification.players && r.played >= qualification.matches)
+    )
+      throw Error('Invalid record for ' + r.team)
+  }
   const { headers } = await api('session')
   const cookie = headers.get('set-cookie')?.split(';')[0]
   if (!cookie?.startsWith('state_guest=')) throw Error('Missing guest cookie')

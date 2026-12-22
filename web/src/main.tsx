@@ -30,10 +30,12 @@ import {
   Users,
 } from 'lucide-react'
 import {
+  qualification,
   teams,
   type Lang,
   type Mode,
   type Board,
+  type Standing,
   type MatchView,
   type Action,
   type Reason,
@@ -45,6 +47,12 @@ import './style.css'
 const labels = (lang: Lang) => (en: string, hi: string) => (lang === 'hi' ? hi : en)
 const name = (team: string, lang: Lang) => teams[team]?.[lang === 'hi' ? 1 : 0] || team
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
+const percent = (n?: number) => (n == null ? '—' : n.toFixed(1) + '%')
+const rankRule = (lang: Lang, minimum = qualification) =>
+  labels(lang)(
+    `Your first eligible live match earns a provisional rank. Your team qualifies with ${minimum.players} different players and ${minimum.matches} ranked matches in the same week.`,
+    `पहले रैंक वाले मैच से अस्थायी रैंक मिलती है। एक सप्ताह में ${minimum.players} अलग-अलग खिलाड़ी और ${minimum.matches} रैंक वाले मैच होने पर टीम क्वालिफ़ाई करती है।`,
+  )
 function Clock({ time, children }: { time: () => number; children: (t: number) => ReactNode }) {
   const [, tick] = useState(0)
   useEffect(() => {
@@ -140,7 +148,19 @@ function Standings({
   ]
   const preview = rows.slice(0, 3).map((r) => r.team)
   if (chosen && !preview.includes(chosen)) preview.push(chosen)
-  const qualifying = rows.some((r) => r.rank)
+  const status = (r: Standing) => (r.qualified ? l('Qualified', 'क्वालिफ़ाइड') : l('Provisional', 'अस्थायी'))
+  const participation = (r?: Standing) =>
+    `${r?.players ?? 0} ${l(r?.players === 1 ? 'player' : 'players', 'खिलाड़ी')} · ${r?.played ?? 0} ${l(r?.played === 1 ? 'match' : 'matches', 'मैच')}`
+  const columns = {
+    wins: l('Wins', 'जीत'),
+    losses: l('Losses', 'हार'),
+    draws: l('Draws', 'ड्रॉ'),
+    winPercentage: l('Win %', 'जीत %'),
+    score: l('Adjusted', 'स्कोर'),
+    maths: l('Maths', 'गणित'),
+    gk: l('India GK', 'भारत'),
+    logic: l('Logic', 'तर्क'),
+  }
   return (
     <section className={'standings ' + (full ? 'expanded' : '')}>
       <div className="row boardhead">
@@ -151,7 +171,10 @@ function Standings({
         {full ? (
           <select
             value={Number(previous)}
-            onChange={(e) => setPrevious(Boolean(Number(e.target.value)))}
+            onChange={(e) => {
+              setBoard(undefined)
+              setPrevious(e.target.value === '1')
+            }}
             aria-label="Season"
           >
             <option value="0">{l('This week', 'इस सप्ताह')}</option>
@@ -163,11 +186,6 @@ function Standings({
           </button>
         )}
       </div>
-      {full && board && (
-        <p>
-          {l('Week of', 'सप्ताह शुरू')} {board.season} · IST
-        </p>
-      )}
       {unconfigured ? (
         <p>
           {l('Standings will appear when the game server is connected.', 'सर्वर जुड़ने पर रैंकिंग दिखेगी।')}
@@ -184,68 +202,93 @@ function Standings({
                 const r = rows.find((r) => r.team === t)
                 return (
                   <li key={t} className={t === chosen ? 'mine' : ''}>
-                    {r?.rank && <b>#{r.rank}</b>}
+                    <b className="place">{r?.rank ? '#' + r.rank : '—'}</b>
                     <TeamBadge code={t} />
                     <div>
                       <strong>{name(t, lang)}</strong>
                       {t === chosen && <span className="you">{l('You', 'आप')}</span>}
                       <small>
-                        {r?.players ?? 0} {l('players', 'खिलाड़ी')} · {r?.played ?? 0} {l('matches', 'मैच')}
+                        {r && <span className={r.qualified ? 'qualified' : ''}>{status(r)}</span>}
+                        <span className="leader-counts">{participation(r)}</span>
                       </small>
                     </div>
-                    <b>{r ? r.score.toFixed(1) + '%' : l('Unranked', 'बिना रैंक')}</b>
+                    <div className="leader-score">
+                      <b>{r ? percent(r.score) : l('Unranked', 'बिना रैंक')}</b>
+                      {r && <small>{columns.score}</small>}
+                    </div>
+                    <small className="leader-record">
+                      {columns.wins} {r?.wins ?? 0} · {columns.losses} {r?.losses ?? 0} · {columns.draws}{' '}
+                      {r?.draws ?? 0} · {l('Win rate', 'जीत दर')} {percent(r?.winPercentage)}
+                    </small>
                   </li>
                 )
               })}
             </ul>
           )}
-          {!qualifying && (
-            <p className="empty">
+          {full && (
+            <p className="season">
+              {l('Week of', 'सप्ताह शुरू')} {board.season} · IST
+            </p>
+          )}
+          {(full || !rows.some((r) => r.qualified)) && (
+            <p className="empty">{rankRule(lang, board.qualification)}</p>
+          )}
+          {full && (
+            <p className="fine">
               {l(
-                'Teams qualify with 30 players and 100 ranked matches this week.',
-                'इस सप्ताह 30 खिलाड़ी और 100 रैंक वाले मैच होने पर टीम को रैंक मिलेगी।',
+                'Qualified teams come first. Each group is sorted by adjusted score, which gives half credit for draws. Win % counts wins only.',
+                'क्वालिफ़ाइड टीमें पहले दिखती हैं। हर समूह का क्रम स्कोर से तय होता है। ड्रॉ को आधी जीत मानते हैं। जीत प्रतिशत में सिर्फ़ जीत गिनते हैं।',
               )}
             </p>
           )}
           {full && (
             <div className="scroll">
-              <table>
+              <table aria-label={l('State rankings', 'राज्य रैंकिंग')}>
                 <thead>
                   <tr>
-                    <th>#</th>
+                    <th aria-label={l('Rank', 'रैंक')}>#</th>
                     <th>{l('Team', 'टीम')}</th>
                     <th>{l('Players', 'खिलाड़ी')}</th>
                     <th>{l('Matches', 'मैच')}</th>
-                    <th>{l('Adjusted', 'स्कोर')}</th>
-                    {full && (
-                      <>
-                        <th>{l('Maths', 'गणित')}</th>
-                        <th>{l('India GK', 'भारत')}</th>
-                        <th>{l('Logic', 'तर्क')}</th>
-                      </>
-                    )}
+                    {Object.entries(columns).map(([key, label]) => (
+                      <th key={key}>{label}</th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {sorted.map((t) => {
                     const r = rows.find((r) => r.team === t)
                     return (
-                      <tr key={t} className={chosen === t ? 'mine' : ''}>
-                        <td>{r?.rank ?? '—'}</td>
-                        <td>
+                      <tr key={t} className={chosen === t ? 'mine' : ''} data-active={!!r}>
+                        <td className="place">{r?.rank ?? '—'}</td>
+                        <td className="team-cell">
                           <span className="teamname">
                             <TeamBadge code={t} />
-                            {name(t, lang)}
+                            <span>
+                              <strong>{name(t, lang)}</strong>
+                              {r && <small className={r.qualified ? 'qualified' : ''}>{status(r)}</small>}
+                            </span>
                           </span>
-                          {!r?.rank && <small>{l('Provisional', 'अनंतिम')}</small>}
+                          {r && <small className="mobile-counts">{participation(r)}</small>}
                         </td>
-                        <td>{r?.players ?? 0}</td>
-                        <td>{r?.played ?? 0}</td>
-                        <td>{r ? r.score.toFixed(1) + '%' : '—'}</td>
-                        {full &&
-                          (['maths', 'gk', 'logic'] as const).map((k) => (
-                            <td key={k}>{r ? r.accuracy[k] + '%' : '—'}</td>
-                          ))}
+                        <td className="count">{r?.players ?? 0}</td>
+                        <td className="count">{r?.played ?? 0}</td>
+                        {(['wins', 'losses', 'draws'] as const).map((k) => (
+                          <td key={k} className="record" data-label={columns[k]}>
+                            {r?.[k] ?? 0}
+                          </td>
+                        ))}
+                        <td className="record" data-label={columns.winPercentage}>
+                          {percent(r?.winPercentage)}
+                        </td>
+                        <td className="adjusted" data-label={columns.score}>
+                          {percent(r?.score)}
+                        </td>
+                        {(['maths', 'gk', 'logic'] as const).map((k) => (
+                          <td key={k} className="accuracy" data-label={columns[k]}>
+                            {r ? r.accuracy[k] + '%' : '—'}
+                          </td>
+                        ))}
                       </tr>
                     )
                   })}
@@ -882,16 +925,19 @@ function App() {
             <p>
               <Trophy />
               {l(
-                'Only completed random live matches count, up to 10 daily per guest and 2 per pair (IST). Both players must qualify. Repeated exits pause matchmaking.',
-                'केवल पूरे लाइव मैच गिने जाते हैं। रोज़ प्रति खिलाड़ी 10 और प्रति जोड़ी 2 तक। दोनों पात्र हों। बार-बार छोड़ने पर अस्थायी रोक।',
+                'Only completed live matches where both players submit at least one answer count. Each player can count up to 10 per day and 2 against the same opponent (IST). Repeated exits pause matchmaking.',
+                'केवल पूरे लाइव मैच गिने जाते हैं जिनमें दोनों खिलाड़ी कम से कम एक जवाब दें। रोज़ प्रति खिलाड़ी 10 और प्रति जोड़ी 2 तक। बार-बार छोड़ने पर अस्थायी रोक।',
               )}
             </p>
             <p>
               <BookOpen />
-              {l(
-                'Adjusted score = 100 × (wins + ½ draws + 10) ÷ (matches + 20). At least 30 players and 100 games in a week are needed to rank.',
-                'स्कोर = 100 × (जीत + आधे ड्रॉ + 10) ÷ (मैच + 20)। रैंक के लिए सप्ताह में 30 खिलाड़ी और 100 मैच चाहिए।',
-              )}
+              <span>
+                {rankRule(lang)}{' '}
+                {l(
+                  'Adjusted score = 100 × (wins + ½ draws + 10) ÷ (matches + 20). Win % = 100 × wins ÷ matches.',
+                  'स्कोर = 100 × (जीत + आधे ड्रॉ + 10) ÷ (मैच + 20)। जीत % = 100 × जीत ÷ मैच।',
+                )}
+              </span>
             </p>
             <p>
               <LockKeyhole />

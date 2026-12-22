@@ -1,23 +1,36 @@
 import type { PoolClient } from 'pg'
-import { teams, type Board, type Standing, type Reason } from '../../shared/game.js'
+import {
+  qualification,
+  teams,
+  type Board,
+  type TeamRecord,
+  type Standing,
+  type Reason,
+} from '../../shared/game.js'
 import { calendar, now, verdict, type Game, type Card } from './engine.js'
 import { recentLimit } from './questions.js'
 import { pool } from './db.js'
 
 export const adjusted = (wins: number, draws: number, matches: number) =>
   (100 * (wins + draws / 2 + 10)) / (matches + 20)
-export function rank(rows: Standing[]) {
-  const eligible = (r: Standing) => r.players >= 30 && r.played >= 100
-  rows.sort(
-    (a, b) =>
-      Number(eligible(b)) - Number(eligible(a)) ||
-      (eligible(a) ? b.score - a.score : 0) ||
-      b.players - a.players ||
-      teams[a.team][0].localeCompare(teams[b.team][0], 'en'),
-  )
-  let i = 0
-  for (const r of rows) r.rank = eligible(r) ? ++i : null
+export function rank(rows: TeamRecord[]): Standing[] {
   return rows
+    .filter((r) => r.played > 0)
+    .map((r) => ({
+      ...r,
+      qualified: r.players >= qualification.players && r.played >= qualification.matches,
+      losses: r.played - r.wins - r.draws,
+      winPercentage: (100 * r.wins) / r.played,
+      score: adjusted(r.wins, r.draws, r.played),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.qualified) - Number(a.qualified) ||
+        b.score - a.score ||
+        b.players - a.players ||
+        teams[a.team][0].localeCompare(teams[b.team][0], 'en'),
+    )
+    .map((r, i) => ({ ...r, rank: i + 1 }))
 }
 
 type Match = { state: Game; deck: Card[] }
@@ -96,6 +109,7 @@ async function standings(season: string): Promise<Board> {
   return {
     season,
     previous: calendar(now()).previous,
+    qualification,
     rows: rank(
       rows.map(({ team, played, players, wins, draws, maths, gk, logic }) => ({
         team,
@@ -103,8 +117,6 @@ async function standings(season: string): Promise<Board> {
         players,
         wins,
         draws,
-        score: adjusted(wins, draws, played),
-        rank: null,
         accuracy: { maths: Math.round(maths), gk: Math.round(gk), logic: Math.round(logic) },
       })),
     ),

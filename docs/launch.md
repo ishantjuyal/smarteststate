@@ -12,7 +12,7 @@ The first milestone is a visitor who finds a rival, completes five questions and
 
 ## First playtest
 
-Invite roughly 40 people each from three teams to the same 30-minute slot. Aim for four live matches per person. Teams qualify at 30 distinct players and 100 ranked matches in a week. Each person can count up to 10 games per day and two against the same rival. A balanced turnout matters more than a large invitation list.
+Invite roughly 40 people each from three teams to the same 30-minute slot. Aim for four live matches per person. Teams receive a provisional rank after their first ranked match and qualify at 5 distinct players and 10 ranked matches in a week. Each person can count up to 10 games per day and two against the same rival. A balanced turnout matters more than a large invitation list.
 
 | What to measure | Suggested starting goal | If it misses |
 |---|---|---|

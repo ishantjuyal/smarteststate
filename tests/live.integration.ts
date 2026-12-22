@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fixture, login, connect } from './fixture.js'
-import type { Action, MatchView, Message, View } from '../shared/game.js'
+import type { Action, Board, MatchView, Message, View } from '../shared/game.js'
 
 async function client(port: number, cookie?: string) {
   cookie ??= await login(port)
@@ -89,6 +89,21 @@ test('Cross-server play, reconnect, duplicate pick, atomic scores and season loc
     assert.equal(done.reason, 'ranked')
     assert.deepEqual(done.scores, (await b.match('done')).scores.reverse())
     assert.equal((await db.query('select * from championship.results where ranked')).rowCount, 2)
+    const board = (await (await fetch(new URL('/api/rankings', sessionUrl))).json()) as Board
+    assert.deepEqual(board.qualification, { players: 5, matches: 10 })
+    assert.deepEqual(
+      board.rows.map((r) => [r.rank, r.qualified]),
+      [
+        [1, false],
+        [2, false],
+      ],
+    )
+    const kerala = board.rows.find((r) => r.team === 'KL')!
+    assert.deepEqual([kerala.players, kerala.played], [1, 1])
+    assert.deepEqual(
+      [kerala.wins, kerala.losses, kerala.draws, kerala.winPercentage],
+      done.verdict === 'win' ? [1, 0, 0, 100] : done.verdict === 'loss' ? [0, 1, 0, 0] : [0, 0, 1, 0],
+    )
     const saved = (await fetch(sessionUrl, { headers: { ...headers, cookie: a.cookie } }).then((r) =>
       r.json(),
     )) as Message
