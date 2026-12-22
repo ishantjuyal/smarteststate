@@ -14,6 +14,14 @@ postgresql://state_game.guhkbielwfobuotwqrih:PASSWORD@aws-0-eu-central-1.pooler.
 
 The migration creates a dedicated login with no password. Set a separate password for `state_game` before using it. The password for the project owner is a different credential. Store the full connection as `DATABASE_URL` in Railway. A local server can use the same connection if you put it in the ignored root `.env`, which will direct real matches to the hosted database. Leave that entry blank to keep local play separate. Remote TLS certificates are verified. If your host needs an extra trusted issuer, use the project database CA in `DATABASE_CA_PEM` and keep verification on.
 
+## Check game activity
+
+Open the [Supabase Table Editor](https://supabase.com/dashboard/project/guhkbielwfobuotwqrih/editor?schema=championship). Choose **championship** from the schema list and open **game_stats** under views. Refresh to recalculate today, the last seven calendar days including today, and all time in India time.
+
+Each live game contributes up to two player results. A game that runs to the end still saves both scores if someone answers nothing. It counts under **Missing answers** and stays out of **Ranked**. **Abandoned** counts games that stopped early. **Players** counts distinct guest profiles with results. **Visitor browsers** and **Live searches** use activity events, which can disappear if someone deletes a profile. Team rankings need 30 players and 100 ranked matches per team that week.
+
+The report is private to the database administrator and reads existing records on demand. Leave the schema off the public Data API.
+
 ## 1. Make the code available
 
 Publish the updated repository to the GitHub branch used by both hosts when you are ready. The default branch here is `main`. Keep the repository root as the project root on both services. Local changes only take effect on those services after deployment. Nothing from `.env`, `web/.env.local`, `.local/` or `supabase/.temp/` should be committed.

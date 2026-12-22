@@ -17,10 +17,16 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
   const sockets: string[] = []
   let web: ViteDevServer | undefined, browser: Browser | undefined
   const issues: string[] = []
+  const tagRequests: string[] = []
   async function open(region: string, width: number) {
     const p = await browser!.newPage({
       viewport: { width, height: 850 },
       extraHTTPHeaders: { 'x-vercel-ip-country': 'IN', 'x-vercel-ip-country-region': region },
+    })
+    // Exercise the real loader without sending test traffic to analytics.
+    await p.route('https://www.googletagmanager.com/**', (route) => {
+      tagRequests.push(route.request().url())
+      return route.fulfill({ contentType: 'application/javascript', body: '' })
     })
     p.on('websocket', (ws) => {
       if (ws.url().includes('/api/play')) sockets.push(ws.url())
@@ -58,6 +64,10 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     )
     const a = await open('MH', 1320)
     const b = await open('PB', 390)
+    const tag = 'https://www.googletagmanager.com/gtm.js?id=GTM-W44ZDPQD'
+    assert.deepEqual(tagRequests, [tag, tag, tag])
+    await a.evaluate(() => document.fonts.ready)
+    await b.evaluate(() => document.fonts.ready)
     await snap(a, 'landing')
     await snap(b, 'landing-mobile')
     assert.match(await a.locator('.selectteam').innerText(), /Maharashtra/)
@@ -73,7 +83,12 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
       await a.locator('.answers button:enabled').first().waitFor()
       await b.locator('.answers button:enabled').first().waitFor()
       assert.equal(await a.locator('.answers button').count(), 4)
-      assert.match(await b.locator('h3').innerText(), /[ऀ-ॿ]/)
+      assert.doesNotMatch(await b.locator('h3').innerText(), /[ऀ-ॿ]/)
+      assert.equal(await b.locator('h3').innerText(), await a.locator('h3').innerText())
+      assert.deepEqual(
+        await b.locator('.answers button').allInnerTexts(),
+        await a.locator('.answers button').allInnerTexts(),
+      )
       if (round === 0) {
         await snap(b, 'question-hi')
         await a.keyboard.press('1')
@@ -96,6 +111,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await a.locator('nav').getByText('Rankings').click()
     await a.locator('table tbody tr').first().waitFor()
     assert.equal(await a.locator('table tbody tr').count(), 36)
+    assert.deepEqual(tagRequests, [tag, tag, tag, tag]) // one explicit page reload
     assert.ok(sockets.length >= 3)
     for (const url of sockets) assert.equal(url, 'ws://localhost:' + ports[0] + '/api/play')
     assert.equal((await a.context().cookies(gameHost + '/api/play')).length, 0)

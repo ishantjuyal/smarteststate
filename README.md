@@ -20,7 +20,7 @@ With no `DATABASE_URL`, the dev script initializes a private cluster under `.loc
 See the [dashboard setup and connection checks](deploy/README.md) for the existing Supabase project, Railway service and Vercel site.
 
 - **Vercel** builds React with Vite. The seven files under `api/` are short-lived HTTP handlers. The location function can suggest a state even during a game server outage. The other handlers send requests to Railway. Only public rankings can be cached.
-- **Railway** runs the Node server in `server/`. It holds WebSockets, picks cards from `server/content`, enforces deadlines and records both results together. The signed guest cookie stays on the site. A 30-second ticket connects the browser directly to Railway without third-party cookies.
+- **Railway** runs the Node server in `server/`. It holds WebSockets, selects questions in [the game server](server/src/questions.ts), enforces deadlines and records both results together. The signed guest cookie stays on the site. A 30-second ticket connects the browser directly to Railway without third-party cookies.
 - **Supabase** stores guests, matches, results, reports and usage events in the private `championship` schema. The Railway login has access to those tables. The public key used for browser checks has no access to the schema.
 
 Postgres row locks and `SKIP LOCKED` coordinate pairing and deadlines. Each game server has a bounded pool plus one [LISTEN session](https://www.postgresql.org/docs/current/sql-listen.html). Committed notifications deliver separate views to each player. A reconnect can load the current round on any healthy replica. Matches in progress keep their original questions when the bank changes.
@@ -50,7 +50,13 @@ Integration, browser and load tests create disposable databases only on this pro
 
 ## Pilot limits
 
-The 60 starter items and Hindi wording need human editorial review before publication. One alphabet item is English practice only. The larger bank, generated variants, direct friend duels and a moderation dashboard remain future work. Result sharing links to the public game. Recorded challenges use a real earlier ranked match where available and never affect standings. A new database initially offers solo practice without a recorded opponent.
+Follow the [launch checklist](docs/launch.md) for playtesting, measurement and rollout.
+
+Questions, choices and explanations are in English for both menu languages. There are 460 India GK prompts and 17,194 maths and logic prompts, including 17,158 variations from 25 problem templates. The count excludes shuffled choices and translations. The [India facts](server/src/india.ts) and [starter questions](server/content/questions.json) include source links. Review wording and difficulty with real players before launch.
+
+Fresh live and solo games exclude question IDs in each guest’s last 100 completed games. History builds from the IDs already saved, follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Recorded opponents replay an earlier ranked game with its original questions, so those games can repeat and never affect the rankings.
+
+Google Tag Manager loads once from the shared HTML entry point. The browser tests intercept its request to avoid reporting artificial traffic. Verify the deployed configuration and enabled tags using [Google’s container guide](https://support.google.com/tagmanager/answer/14847097).
 
 Guest sessions identify browsers. A new profile can create a new guest. Before a public launch, review fraud controls, content, privacy, age eligibility, data retention, backups and the incident process. Deleting a profile removes its cookie, guest row, reports and client event records. Historical matches and results retain random IDs. Use [metrics.sql](deploy/metrics.sql) for pilot counts. Use [void-match.sql](deploy/void-match.sql) as an operator to remove both sides of an invalid result from rankings after review.
 

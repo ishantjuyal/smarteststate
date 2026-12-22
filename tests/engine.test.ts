@@ -17,6 +17,9 @@ import { parseAction } from '../server/src/service.js'
 import { indianTeam, locationHint } from '../shared/location.js'
 import { rank, adjusted } from '../server/src/rankings.js'
 import { teams, type Standing } from '../shared/game.js'
+import { facts } from '../server/src/india.js'
+import { families } from '../server/src/problems.js'
+import { factCard, problemCard, recentLimit, type Card } from '../server/src/questions.js'
 import bank from '../server/content/questions.json' with { type: 'json' }
 
 test('All 36 teams map to an Indian IP hint, including legacy codes', () => {
@@ -68,31 +71,53 @@ test('Indian season starts at midnight Monday IST and days roll over at 18:30 UT
     previous: '2026-12-14',
   })
 })
-test('Starter bank has one key per card, four distinct options and aligned locale shuffles', () => {
-  assert.equal(bank.length, 60)
-  assert.equal(new Set(bank.map((q) => q.id)).size, 60)
-  for (const q of bank) {
-    assert.ok(q.answer >= 0 && q.answer < 4)
-    if (q.category === 'gk') assert.match(q.source!, /^https:/)
-    if (!q.practiceOnly) assert.ok(q.hi)
-    for (const locale of [q.en, q.hi]) {
-      if (!locale) continue
-      assert.equal(locale.options.length, 4)
-      assert.equal(new Set(locale.options).size, 4)
-      assert.ok(locale.explanation && locale.stem)
-    }
+test('English bank has unique prompts and IDs, four distinct choices and a valid key', () => {
+  const ids = new Set<string>()
+  const stems = new Set<string>()
+  function check(card: Card, correct: string) {
+    assert(!ids.has(card.id), card.id)
+    ids.add(card.id)
+    const { stem, options, explanation } = card.en
+    assert(!stems.has(stem), stem)
+    stems.add(stem)
+    assert(stem && explanation)
+    assert.doesNotMatch(JSON.stringify(card.en), /[ऀ-ॿ]/)
+    assert.equal(options.length, 4)
+    assert.equal(new Set(options).size, 4)
+    assert.equal(options[card.answer], correct, card.id)
+    if (card.category === 'gk') assert.match(card.source!, /^https:/)
   }
-  for (let i = 0; i < 500; i++) {
-    const qs = deck([])
-    assert.deepEqual(qs.map((q) => q.category).sort(), ['gk', 'gk', 'logic', 'maths', 'maths'])
-    assert.equal(new Set(qs.map((q) => q.id)).size, 5)
-    assert.deepEqual(qs.map((q) => bank.find((b) => b.id === q.id)!.level).sort(), ['E', 'H', 'M', 'M', 'M'])
-    for (const q of qs) {
-      assert.notEqual(q.id, 'L02')
-      const original = bank.find((b) => b.id === q.id)!
-      assert.equal(q.en.options[q.answer], original.en.options[original.answer])
-      assert.equal(q.hi.options[q.answer], original.hi!.options[original.answer])
+  for (const c of bank as Card[]) check(c, c.en.options[c.answer])
+  for (const f of facts) check(factCard(f), f.correct)
+  for (const family of families)
+    for (let i = 0; i < family.size; i++) {
+      const [, correct] = family.render(i)
+      assert(Number.isSafeInteger(correct))
+      check(problemCard(family, i), String(correct))
     }
+  assert(stems.size > 17000)
+  assert(facts.length > (4 * recentLimit) / 5 + 1)
+})
+test('Live and solo draws avoid the last 100 completed games per player', () => {
+  const history: string[][] = [[], [], [], [], []]
+  assert.equal(recentLimit, 500)
+  for (let i = 0; i < 1000; i++) {
+    const left = i % history.length,
+      right = (i * 3 + 1) % history.length
+    const one = history[left],
+      two = right === left ? [] : history[right]
+    const qs = deck(one, two)
+    assert.deepEqual(qs.map((q) => q.category).sort(), ['gk', 'gk', 'logic', 'maths', 'maths'])
+    assert.deepEqual(qs.map((q) => q.level).sort(), ['E', 'H', 'M', 'M', 'M'])
+    const ids = qs.map((q) => q.id)
+    assert.equal(new Set(ids).size, 5)
+    for (const q of qs) {
+      assert(!one.includes(q.id) && !two.includes(q.id), q.id)
+      const original = bank.find((b) => b.id === q.id)
+      if (original) assert.equal(q.en.options[q.answer], original.en.options[original.answer])
+    }
+    history[left] = [...ids, ...one].slice(0, recentLimit)
+    if (left !== right) history[right] = [...ids, ...two].slice(0, recentLimit)
   }
 })
 test('Both clients must be ready, stale picks are rejected, timeout reveals once', () => {

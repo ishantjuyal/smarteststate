@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <path id="spark" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12" fill="currentColor"/>
+    <path id="plus" d="M-6 0H6M0 -6V6" stroke="currentColor" stroke-width="4"/>
+  </defs>
+  <g stroke-width="4">
+    <!-- Globe on a stand -->
+    <g transform="translate(147 138) rotate(-17)" stroke="#7288ff">
+      <circle r="37" fill="#202d64"/>
+      <ellipse rx="16" ry="37" stroke-width="2.7"/>
+      <path d="M-37 0H37M-30 -21Q0 -11 30 -21M-30 21Q0 11 30 21" stroke-width="2.7"/>
+      <path d="M0 -48A48 48 0 0 0 0 48M0 48v12M-18 60H18"/>
+    </g>
+    <!-- A paper plane leaving a looping trail -->
+    <g transform="translate(247 377) rotate(12)">
+      <path d="M-37 23C-103 98 -184 -9 -139 -12S-161 76 -218 65" stroke="#416390" stroke-width="2.5" stroke-dasharray="5 9"/>
+      <g stroke="#42d3cd" fill="#103951">
+        <path d="M-55 0 45 -41 19 39 -10 16 -31 31 -30 10Z"/>
+        <path d="M-30 10 45 -41 -10 16M-31 31 -19 11"/>
+      </g>
+    </g>
+    <!-- Bulb -->
+    <g transform="translate(1033 133) rotate(19)" stroke="#ffb441">
+      <path d="M-14 34C-14 19 -32 14 -32 -6a32 32 0 0 1 64 0C32 14 14 19 14 34Z" fill="#4b342d"/>
+      <path d="M-5 32V-4C-5 -17 -20 -13 -15 -4Q-11 2 0 0Q11 2 15 -4C20 -13 5 -17 5 -4V32" stroke-width="3"/>
+      <path d="M-12 43h24M-10 51H10M-4 58H4M-46 -6H-58M46 -6H58M0 -52V-64M-32 -40 -41 -49M32 -40 41 -49"/>
+    </g>
+    <!-- Open book -->
+    <g transform="translate(981 382) rotate(13)" stroke="#af87ff">
+      <path d="M-49 -27Q-23 -34 0 -19Q23 -34 49 -27V31Q23 25 0 40Q-23 25 -49 31Z" fill="#281f51"/>
+      <path d="M-41 -37Q-18 -37 0 -24Q18 -37 41 -37V21Q18 21 0 33Q-18 21 -41 21ZM0 -24V33" fill="#342962"/>
+      <path d="M-31 -20Q-18 -19 -10 -13M-31 -9Q-18 -8 -10 -2M31 -20Q18 -19 10 -13M31 -9Q18 -8 10 -2" stroke-width="3"/>
+    </g>
+    <path d="M305 218q-1 -14 13 -14c14 0 18 14 6 20q-7 4 -7 11m0 10v1" transform="translate(-75 -7) rotate(14 317 225)" stroke="#997bfc" stroke-width="6"/>
+    <path d="M1125 288q-1 -12 11 -12c14 0 17 13 6 19q-6 4 -6 10m0 10v1" transform="rotate(-15 1136 292)" stroke="#76a2ff" stroke-width="6"/>
+  </g>
+  <use href="#spark" x="253" y="62" color="#ffb441"/>
+  <use href="#spark" x="97" y="269" color="#ffb441"/>
+  <use href="#spark" x="963" y="226" color="#42d3cd"/>
+  <use href="#spark" x="1111" y="447" color="#ffb441"/>
+  <use href="#spark" x="361" y="447" color="#758aff"/>
+  <use href="#plus" transform="translate(934 68) rotate(25)" color="#af87ff"/>
+  <use href="#plus" transform="translate(226 289) rotate(-20)" color="#5b86f4"/>
+  <use href="#plus" transform="translate(851 418) rotate(-20)" color="#ffb441"/>
+  <use href="#plus" transform="translate(1121 165) rotate(18)" color="#5b86f4"/>
+  <circle cx="250" cy="153" r="4" fill="#42d3cd"/><circle cx="1068" cy="342" r="4" fill="#42d3cd"/>
+  <circle cx="60" cy="86" r="5" fill="#997bfc"/><circle cx="881" cy="320" r="5" fill="#6e86ff"/>
+  <circle cx="154" cy="483" r="4" fill="#997bfc"/><circle cx="992" cy="263" r="4" fill="#ffb441"/>
+</svg>

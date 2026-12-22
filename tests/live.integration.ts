@@ -63,6 +63,7 @@ test('Cross-server play, reconnect, duplicate pick, atomic scores and season loc
         second = await b.match('round')
       assert.equal(first.round, round)
       assert.equal(second.due, first.due)
+      assert.deepEqual(second.question, first.question)
       assert.equal(first.question?.options.length, 4)
       assert.doesNotMatch(JSON.stringify(first), /"(solution|explanation|answer|players|picks|deck)":/)
       await delay(Math.max(0, first.starts - Date.now() + 60))
@@ -81,6 +82,7 @@ test('Cross-server play, reconnect, duplicate pick, atomic scores and season loc
       const left = await a.match('reveal'),
         right = await b.match('reveal')
       assert.equal(left.solution?.option, right.solution?.option)
+      assert.equal(left.solution?.explanation, right.solution?.explanation)
       assert.deepEqual(left.solution?.choices, [1, 3])
     }
     const done = await a.match('done')

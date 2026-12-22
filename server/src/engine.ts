@@ -1,6 +1,7 @@
-import { randomInt, randomUUID } from 'node:crypto'
-import bank from '../content/questions.json' with { type: 'json' }
-import type { Category, Lang, MatchView, Mode, Question, Reason, Score } from '../../shared/game.js'
+import { randomUUID } from 'node:crypto'
+import type { Card } from './questions.js'
+export { deck, type Card } from './questions.js'
+import type { Category, Lang, MatchView, Mode, Reason, Score } from '../../shared/game.js'
 
 export const durations: Record<Category, number> = { maths: 18000, gk: 12000, logic: 20000 }
 export const now = () => Math.floor(performance.timeOrigin + performance.now())
@@ -14,60 +15,6 @@ export function calendar(ms: number) {
     season: new Date(monday).toISOString().slice(0, 10),
     previous: new Date(monday - 7 * dayMs).toISOString().slice(0, 10),
   }
-}
-export function shuffled<T>(input: T[]) {
-  const out = input.slice()
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1)
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
-}
-type Translation = Question & { explanation: string }
-export type Card = {
-  id: string
-  version: number
-  category: Category
-  en: Translation
-  hi: Translation
-  answer: number
-  source?: string
-}
-export function deck(recent: string[], englishPractice = false): Card[] {
-  // Rotate which category supplies the hard item. GK currently has only one hard item.
-  const hard =
-    shuffled(['maths', 'logic', 'gk']).find((category) =>
-      bank.some((q) => q.category === category && q.level === 'H' && !recent.includes(q.id)),
-    ) ?? 'maths'
-  const easy = shuffled(['maths', 'gk', ...(hard === 'logic' ? [] : ['logic'])])[0]
-  const picked: string[] = []
-  return shuffled(
-    ['maths', 'maths', 'gk', 'gk', 'logic'].map((category, i, all) => {
-      const first = all.indexOf(category) === i
-      const level =
-        category === hard && (category === 'logic' || !first) ? 'H' : category === easy && first ? 'E' : 'M'
-      const candidates = shuffled(
-        bank.filter(
-          (q) =>
-            q.category === category &&
-            q.level === level &&
-            !picked.includes(q.id) &&
-            (!q.practiceOnly || englishPractice),
-        ),
-      )
-      const q = candidates.find((q) => !recent.includes(q.id)) ?? candidates[0]
-      picked.push(q.id)
-      const order = shuffled([0, 1, 2, 3])
-      const translate = (t: Translation) => ({ ...t, options: order.map((i) => t.options[i]) })
-      return {
-        ...q,
-        category: category as Category,
-        answer: order.indexOf(q.answer),
-        en: translate(q.en),
-        hi: translate(q.hi ?? q.en),
-      }
-    }),
-  )
 }
 export type Player = { id: string; team: string; lang: Lang }
 export type Picked = { option: number; ms: number }
@@ -170,7 +117,7 @@ export function view(g: Game, cards: Card[], side: number): MatchView {
   const order = g.players.length === 1 ? [0] : [side, 1 - side]
   const lang = g.players[side].lang
   const card = cards[round]
-  const { stem, options, explanation } = card[lang]
+  const { stem, options, explanation } = card.en
   const result: MatchView = {
     id,
     mode,

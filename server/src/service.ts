@@ -27,7 +27,8 @@ type Guest = Player & {
   cooldown: string
 }
 type Match = { state: Game; deck: Card[] }
-const guestFields = 'id,team,lang,season::text,match_id,queued_at,seen_at,rating,recent,cooldown'
+const guestFields = 'id,team,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
+const matchmakingFields = guestFields + ',recent'
 const terminal = (g: Game) => g.phase === 'aborted' || g.phase === 'done'
 export class GameError extends Error {}
 export function parseAction(input: string): Action {
@@ -107,12 +108,7 @@ async function create(db: PoolClient, guests: Guest[], recorded?: Match) {
   const season = calendar(now()).season
   const players = guests.map(({ id, team, lang }) => ({ id, team, lang }))
   const mode = recorded ? 'recorded' : guests.length === 2 ? 'live' : 'practice'
-  const cards =
-    recorded?.deck ??
-    deck(
-      guests.flatMap((p) => p.recent),
-      mode === 'practice' && players[0].lang === 'en',
-    )
+  const cards = recorded?.deck ?? deck(guests[0].recent, guests[1]?.recent)
   if (recorded) {
     const rival = recorded.state.players.find((p) => p.team !== players[0].team)!
     players.push({ id: '', lang: players[0].lang, team: rival.team })
@@ -140,7 +136,7 @@ async function pair(db: PoolClient, p: Guest) {
   const {
     rows: [other],
   } = await db.query<Guest>(
-    `select ${guestFields} from championship.guests
+    `select ${matchmakingFields} from championship.guests
     where queued_at is not null and team<>$1 and season=$2 and seen_at>$3
       and (abs(rating-$4::real)<=0.20 or queued_at<=$5 or $6)
     order by queued_at limit 1 for update skip locked`,
@@ -190,7 +186,7 @@ async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'joi
     `update championship.guests set
     team=case when $6 then $2 else team end,season=case when $6 then $3::date else season end,
     lang=$4,seen_at=$5,queued_at=case when $6 then $7::bigint else null end,match_id=null
-    where id=$1 returning ${guestFields}`,
+    where id=$1 returning ${matchmakingFields}`,
     [id, a.team, season, a.lang, time, a.mode === 'live', since],
   )
   if (a.mode === 'live') {
@@ -346,7 +342,7 @@ export async function sweep() {
     const {
       rows: [p],
     } = await db.query<Guest>(
-      `select ${guestFields} from championship.guests
+      `select ${matchmakingFields} from championship.guests
       where queued_at is not null and season=$1 and seen_at>$2
       order by queued_at limit 1 for update skip locked`,
       [season, now() - 25000],

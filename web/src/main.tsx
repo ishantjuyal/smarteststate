@@ -25,7 +25,7 @@ import {
   Brain,
   Calculator,
   Play,
-  Medal,
+  Zap,
   CheckCircle2,
   Users,
 } from 'lucide-react'
@@ -39,6 +39,7 @@ import {
   type Reason,
 } from '../../shared/game'
 import { useGame, track } from './useGame'
+import '@fontsource-variable/nunito'
 import './style.css'
 
 const labels = (lang: Lang) => (en: string, hi: string) => (lang === 'hi' ? hi : en)
@@ -81,13 +82,24 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     </dialog>
   )
 }
+function TeamBadge({ code }: { code: string }) {
+  const hue = (code.charCodeAt(0) * 71 + code.charCodeAt(1) * 37) % 360
+  return (
+    <span className="badge" aria-hidden="true" style={{ backgroundColor: `hsl(${hue} 77% 76%)` }}>
+      {code}
+    </span>
+  )
+}
+
 function Standings({
+  chosen,
   lang,
   full,
   more,
   unconfigured,
 }: {
   lang: Lang
+  chosen: string
   full: boolean
   more: () => void
   unconfigured: boolean
@@ -126,12 +138,15 @@ function Standings({
     ...rows.map((r) => r.team),
     ...Object.keys(teams).filter((t) => !rows.find((r) => r.team === t)),
   ]
+  const preview = rows.slice(0, 3).map((r) => r.team)
+  if (chosen && !preview.includes(chosen)) preview.push(chosen)
+  const qualifying = rows.some((r) => r.rank)
   return (
     <section className={'standings ' + (full ? 'expanded' : '')}>
       <div className="row boardhead">
         <h2>
           <Trophy />
-          {l('State rankings', 'राज्य रैंकिंग')}
+          {full ? l('State rankings', 'राज्य रैंकिंग') : l('Weekly rankings', 'साप्ताहिक रैंकिंग')}
         </h2>
         {full ? (
           <select
@@ -144,7 +159,7 @@ function Standings({
           </select>
         ) : (
           <button onClick={more} className="text">
-            {l('View all teams', 'सभी टीमें')} <ArrowRight />
+            {l('All 36 teams', 'सभी टीमें')} <ArrowRight />
           </button>
         )}
       </div>
@@ -163,21 +178,36 @@ function Standings({
         <p>…</p>
       ) : (
         <>
-          {!rows.some((r) => r.rank) && (
-            <div className="empty">
-              <Medal size={30} />
-              <div>
-                <strong>{l('The race is open', 'मुकाबला खुला है')}</strong>
-                <div>
-                  {l(
-                    'Teams earn a rank after 30 players and 100 ranked matches this week.',
-                    'इस सप्ताह 30 खिलाड़ी और 100 रैंक वाले मैच होने पर टीम को रैंक मिलेगी।',
-                  )}
-                </div>
-              </div>
-            </div>
+          {!full && preview.length > 0 && (
+            <ul className="leaders">
+              {preview.map((t) => {
+                const r = rows.find((r) => r.team === t)
+                return (
+                  <li key={t} className={t === chosen ? 'mine' : ''}>
+                    {r?.rank && <b>#{r.rank}</b>}
+                    <TeamBadge code={t} />
+                    <div>
+                      <strong>{name(t, lang)}</strong>
+                      {t === chosen && <span className="you">{l('You', 'आप')}</span>}
+                      <small>
+                        {r?.players ?? 0} {l('players', 'खिलाड़ी')} · {r?.played ?? 0} {l('matches', 'मैच')}
+                      </small>
+                    </div>
+                    <b>{r ? r.score.toFixed(1) + '%' : l('Unranked', 'बिना रैंक')}</b>
+                  </li>
+                )
+              })}
+            </ul>
           )}
-          {(full || rows.length > 0) && (
+          {!qualifying && (
+            <p className="empty">
+              {l(
+                'Teams qualify with 30 players and 100 ranked matches this week.',
+                'इस सप्ताह 30 खिलाड़ी और 100 रैंक वाले मैच होने पर टीम को रैंक मिलेगी।',
+              )}
+            </p>
+          )}
+          {full && (
             <div className="scroll">
               <table>
                 <thead>
@@ -197,13 +227,16 @@ function Standings({
                   </tr>
                 </thead>
                 <tbody>
-                  {(full ? sorted : sorted.slice(0, Math.min(rows.length, 3))).map((t) => {
+                  {sorted.map((t) => {
                     const r = rows.find((r) => r.team === t)
                     return (
-                      <tr key={t}>
+                      <tr key={t} className={chosen === t ? 'mine' : ''}>
                         <td>{r?.rank ?? '—'}</td>
                         <td>
-                          {name(t, lang)}
+                          <span className="teamname">
+                            <TeamBadge code={t} />
+                            {name(t, lang)}
+                          </span>
                           {!r?.rank && <small>{l('Provisional', 'अनंतिम')}</small>}
                         </td>
                         <td>{r?.players ?? 0}</td>
@@ -417,8 +450,10 @@ function Game({
                 </b>
               </div>
               <progress aria-label="Time" max={solution ? 2000 : v.duration} value={left} />
-              <h3 aria-live="polite">{question?.stem}</h3>
-              <div className="answers">
+              <h3 lang="en" aria-live="polite">
+                {question?.stem}
+              </h3>
+              <div className="answers" lang="en">
                 {question?.options.map((o, i) => (
                   <button
                     key={i}
@@ -465,7 +500,7 @@ function Game({
                         )
                         .join(' · ')}
                     </strong>
-                    <p>{solution.explanation}</p>
+                    <p lang="en">{solution.explanation}</p>
                   </>
                 ) : v.choice !== null ? (
                   l(
@@ -582,10 +617,10 @@ function App() {
           <button className="brand" disabled={!home} onClick={() => setPage('play')}>
             <span className="crest">
               <Shield size={39} fill="currentColor" />
-              <Trophy size={19} />
+              <Zap size={19} fill="currentColor" />
             </span>
             <span>
-              Smartest <span className="brand-accent">State</span>
+              Smartest<span className="brand-accent"> State</span>
             </span>
           </button>
           {home && (
@@ -624,34 +659,57 @@ function App() {
       <main className="wrap">
         {home ? (
           page === 'board' ? (
-            <Standings unconfigured={unconfigured} key="full" lang={lang} full more={() => {}} />
+            <Standings
+              chosen={chosen}
+              unconfigured={unconfigured}
+              key="full"
+              lang={lang}
+              full
+              more={() => {}}
+            />
           ) : (
             <>
               <section className="hero">
+                <div className="doodles" aria-hidden="true" />
                 <div className="intro">
                   <div className="eyebrow">
                     <span className="flag">✺</span>
                     {l('India Championship', 'भारत चैंपियनशिप')}
                   </div>
                   <h1>
-                    {l('Which Indian state', 'भारत का कौन सा राज्य')}
+                    {l('Which is India’s', 'भारत का सबसे')}
                     <br />
-                    {l('is the ', 'है सबसे ')}
-                    <em>{l('smartest?', 'होशियार?')}</em>
+                    <em>{l('smartest state?', 'होशियार राज्य कौन सा है?')}</em>
                   </h1>
                   <p className="tag">
-                    {l('5 questions. 2 strangers. 1 winner.', '5 सवाल। 2 अनजान खिलाड़ी। 1 विजेता।')}
+                    {l(
+                      'Five questions. Two players. One state to represent.',
+                      'पाँच सवाल अंग्रेज़ी में। दो खिलाड़ी। अपनी टीम के लिए खेलें।',
+                    )}
                   </p>
                 </div>
-                <img className="heroart" src="/cup.webp" width="1536" height="1024" alt="" />
                 <div className="actions">
                   <button className="selectteam" disabled={!!locked} onClick={pick}>
-                    <MapPin />
-                    {chosen
-                      ? name(chosen, lang)
-                      : l('Select your state or UT', 'राज्य या केंद्रशासित प्रदेश चुनें')}
-                    {detected && <small>{l('Auto-detected', 'अनुमानित')}</small>}
-                    {locked ? <LockKeyhole /> : <ChevronDown />}
+                    {chosen && !locked ? <TeamBadge code={chosen} /> : locked ? <LockKeyhole /> : <MapPin />}
+                    <span className="team-choice">
+                      {chosen && !locked && (
+                        <span>
+                          {l('Playing for ', 'आपकी टीम ')}
+                          {detected && <small>{l('Auto-detected', 'अनुमानित')}</small>}
+                        </span>
+                      )}
+                      <strong>
+                        {chosen
+                          ? name(chosen, lang)
+                          : l('Select your state or UT', 'राज्य या केंद्रशासित प्रदेश चुनें')}
+                      </strong>
+                    </span>
+                    {!locked && (
+                      <span className="change">
+                        {chosen && l('Change', 'बदलें')}
+                        <ChevronDown />
+                      </span>
+                    )}
                   </button>
                   <button
                     className="primary"
@@ -660,7 +718,6 @@ function App() {
                   >
                     <Play fill="currentColor" size={20} />
                     {l('Play now', 'अभी खेलें')}
-                    <ArrowRight />
                   </button>
                   <button
                     className="text practice"
@@ -684,7 +741,7 @@ function App() {
                         ? l('Team locked until Monday, 00:00 IST.', 'सोमवार 00:00 IST तक टीम तय है।')
                         : detected
                           ? l(
-                              'Based on your IP. Change it before live play locks your team for the week.',
+                              'Location estimated by IP. Live play locks your team for the week.',
                               'आईपी से अनुमान। लाइव खोज से पहले टीम बदल सकते हैं।',
                             )
                           : l(
@@ -696,6 +753,7 @@ function App() {
                 </div>
               </section>
               <Standings
+                chosen={chosen}
                 unconfigured={unconfigured}
                 key="preview"
                 lang={lang}
@@ -781,7 +839,7 @@ function App() {
                     if (modal === 'practice') send({ type: 'join', team: k, lang, mode: 'practice' })
                   }}
                 >
-                  <span>{k}</span>
+                  <TeamBadge code={k} />
                   {name(k, lang)}
                   {chosen === k && <Check />}
                 </button>
@@ -803,8 +861,8 @@ function App() {
             <p>
               <Calculator />
               {l(
-                'Face another team on five shared questions. Tap once or press 1–4 to lock your answer.',
-                'दूसरी टीम के साथ 5 सवाल खेलें। जवाब के लिए एक बार टैप करें या 1–4 दबाएँ।',
+                'You and a rival from another team get the same five questions in English. Tap once or press 1–4 to lock your answer.',
+                'दोनों टीमों को वही 5 सवाल अंग्रेज़ी में मिलेंगे। जवाब के लिए एक बार टैप करें या 1–4 दबाएँ।',
               )}
             </p>
             <p>
@@ -838,8 +896,8 @@ function App() {
             <p>
               <LockKeyhole />
               {l(
-                'A 30-day guest cookie remembers this browser. We store your team, language, match history, reports and basic usage events. We may suggest a team from an approximate IP region. No GPS or account needed. Deleting your profile clears this cookie, usage events and reports. Match records remain under random IDs.',
-                '30 दिन की कुकी, टीम, भाषा, मैच, रिपोर्ट और उपयोग संबंधी आँकड़े रखे जाते हैं। आईपी से टीम का सुझाव मिल सकता है। जीपीएस या खाते की ज़रूरत नहीं। प्रोफ़ाइल हटाने पर कुकी और रिपोर्ट हटेंगी। मैच रिकॉर्ड अनाम आईडी से रहेंगे।',
+                'A 30-day guest cookie remembers this browser. We store your team, language, match history, reports and basic usage events. This site loads Google Tag Manager to manage analytics. We may suggest a team from an approximate IP region. No GPS or account needed. Deleting your profile clears this cookie, usage events and reports. Match records remain under random IDs.',
+                '30 दिन की कुकी, टीम, भाषा, मैच, रिपोर्ट और उपयोग संबंधी आँकड़े रखे जाते हैं। विश्लेषण के लिए Google Tag Manager लोड होता है। आईपी से टीम का सुझाव मिल सकता है। जीपीएस या खाते की ज़रूरत नहीं। प्रोफ़ाइल हटाने पर कुकी और रिपोर्ट हटेंगी। मैच रिकॉर्ड अनाम आईडी से रहेंगे।',
               )}
             </p>
             <button className="text" onClick={reset}>

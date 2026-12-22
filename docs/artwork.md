@@ -1,6 +1,6 @@
 # Pilot artwork
 
-The built-in imagegen tool created the original illustration. The client uses a WebP encoding in [web/public/cup.webp](../web/public/cup.webp). The game does not depend on this illustration.
+The built-in imagegen tool created the original illustration. The original [trophy illustration](cup.webp) is archived here. The homepage now uses [quiz doodles](../web/src/quiz.svg).
 
 ## Generation prompt
 

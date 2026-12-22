@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { teams, type Board, type Standing, type Reason } from '../../shared/game.js'
 import { calendar, now, verdict, type Game, type Card } from './engine.js'
+import { recentLimit } from './questions.js'
 import { pool } from './db.js'
 
 export const adjusted = (wins: number, draws: number, matches: number) =>
@@ -78,7 +79,7 @@ export async function record(db: PoolClient, games: Match[]) {
       insert into championship.results(match_id,player,opponent,team,season,day,ranked,outcome,maths,gk,logic)
         select match_id,player,opponent,team,season,day,ranked,outcome,maths,gk,logic from scores
     )
-    update championship.guests p set recent=(s.recent || p.recent)[1:20],
+    update championship.guests p set recent=(s.recent || p.recent)[1:${recentLimit}],
       rating=case when s.ranked then 0.8*p.rating+0.2*(s.maths+s.gk+s.logic)/5 else p.rating end
     from scores s where p.id=s.player`,
     [JSON.stringify(entries)],
