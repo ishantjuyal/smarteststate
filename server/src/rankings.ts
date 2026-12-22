@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import {
+  dailyRankedLimits,
   qualification,
   teams,
   type Board,
@@ -44,8 +45,8 @@ export function eligibility(g: Game, previous: Previous[]): Reason {
     const today = previous.filter((r) => r.player === p.id && r.day === day)
     return { total: today.length, pair: today.filter((r) => r.opponent === g.players[1 - i].id).length }
   })
-  if (counts.some((r) => r.total >= 10)) return 'daily'
-  if (counts.some((r) => r.pair >= 2)) return 'pair'
+  if (counts.some((r) => r.total >= dailyRankedLimits.perPlayer)) return 'daily'
+  if (counts.some((r) => r.pair >= dailyRankedLimits.perPair)) return 'pair'
   return 'ranked'
 }
 

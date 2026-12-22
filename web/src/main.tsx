@@ -32,6 +32,7 @@ import {
   Users,
 } from 'lucide-react'
 import {
+  dailyRankedLimits,
   durations,
   botWaitMs,
   quizzes,
@@ -405,8 +406,14 @@ function Game({
     practice: l('Solo practice · Unranked', 'एकल अभ्यास · बिना रैंक'),
     recorded: l('Recorded challenge · Unranked', 'रिकॉर्ड किया गया मुकाबला · बिना रैंक'),
     bot: l('Bot match · Unranked', 'बॉट मैच · बिना रैंक'),
-    pair: l('Unranked · Pair limit reached', 'इस जोड़ी की सीमा पूरी हुई'),
-    daily: l('Unranked · Daily limit reached', 'आज की सीमा पूरी हुई'),
+    pair: l(
+      'Unranked · You’ve reached the daily limit with this opponent.',
+      'बिना रैंक · इस खिलाड़ी के साथ आज की सीमा पूरी हो गई है।',
+    ),
+    daily: l(
+      'Unranked · One of you reached the daily ranked match limit.',
+      'बिना रैंक · एक खिलाड़ी की आज की रैंक वाले मैचों की सीमा पूरी हो गई है।',
+    ),
     incomplete: l('Unranked · Incomplete game', 'अधूरा मैच'),
     void: l('Unranked · Result removed', 'परिणाम हटा दिया गया'),
   }
@@ -1090,8 +1097,8 @@ function App() {
             <p>
               <Trophy />
               {l(
-                'Only completed live matches where both players submit at least one answer count. Each player can count up to 10 per day and 2 against the same opponent (IST). Repeated exits pause matchmaking.',
-                'केवल पूरे लाइव मैच गिने जाते हैं जिनमें दोनों खिलाड़ी कम से कम एक जवाब दें। रोज़ प्रति खिलाड़ी 10 और प्रति जोड़ी 2 तक। बार-बार छोड़ने पर अस्थायी रोक।',
+                `Only completed live matches where both players answer at least once count. Across all quizzes, up to ${dailyRankedLimits.perPlayer} matches count per player per day, including up to ${dailyRankedLimits.perPair} against the same opponent. Limits reset at midnight IST. Repeated exits pause matchmaking.`,
+                `केवल पूरे लाइव मैच गिने जाते हैं जिनमें दोनों खिलाड़ी कम से कम एक जवाब दें। सभी क्विज़ मिलाकर रोज़ प्रति खिलाड़ी ${dailyRankedLimits.perPlayer} मैच तक गिने जाते हैं, जिनमें एक ही खिलाड़ी के खिलाफ अधिकतम ${dailyRankedLimits.perPair} मैच शामिल हैं। सीमाएँ भारतीय समय के अनुसार रात 12 बजे फिर से शुरू होती हैं। बार-बार मैच छोड़ने पर अस्थायी रोक लगती है।`,
               )}
             </p>
             <p>

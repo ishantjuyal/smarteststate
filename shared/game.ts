@@ -76,6 +76,7 @@ export type MatchView = {
   elapsed: number
 }
 export type View = Lobby | MatchView
+export const dailyRankedLimits = { perPlayer: 25, perPair: 5 } as const
 export const qualification = { players: 5, matches: 10 }
 export type TeamRecord = {
   team: string

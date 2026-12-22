@@ -336,7 +336,7 @@ test('Five players AND ten matches qualify a team. Each group sorts by adjusted 
   assert.equal(leader.score.toFixed(1), '53.3')
 })
 
-test('Either guest reaching the daily or pair limit disqualifies both sides', async () => {
+test('Rank up to 5 matches per pair and 25 per player each IST day', async () => {
   const { eligibility } = await import('../server/src/rankings.js')
   const game = createGame(
     [
@@ -353,11 +353,17 @@ test('Either guest reaching the daily or pair limit disqualifies both sides', as
   game.picks = [[null, pick]]
   assert.equal(eligibility(game, []), 'incomplete')
   game.picks = [[pick, pick]]
-  assert.equal(eligibility(game, [pair]), 'ranked')
-  assert.equal(eligibility(game, [pair, pair]), 'pair')
-  const previous = Array.from({ length: 10 }, (_, i) => ({ ...pair, opponent: 'other' + i }))
+  const rematches = Array.from({ length: 5 }, () => pair)
+  const previous = Array.from({ length: 25 }, (_, i) => ({ ...pair, opponent: 'other' + i }))
+  assert.equal(eligibility(game, rematches.slice(0, 4)), 'ranked')
+  assert.equal(eligibility(game, rematches), 'pair')
+  assert.equal(eligibility(game, previous.slice(0, 24)), 'ranked')
+  assert.equal(eligibility(game, previous), 'daily')
+  game.players.reverse()
+  assert.equal(eligibility(game, rematches), 'pair')
   assert.equal(eligibility(game, previous), 'daily')
   game.begin = Date.parse('2026-12-20T18:30:00Z')
+  assert.equal(eligibility(game, rematches), 'ranked')
   assert.equal(eligibility(game, previous), 'ranked')
   game.mode = 'recorded'
   assert.equal(eligibility(game, []), 'recorded')
