@@ -249,7 +249,7 @@ em {
 }
 .quizzes {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.36fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: 4px;
   gap: 3px;
   border-radius: 16px;
@@ -277,6 +277,63 @@ em {
   background: var(--green);
   color: var(--night);
 }
+.quiz-choice .quizzes button {
+  min-height: 58px;
+  line-height: 1.25;
+  font-size: clamp(13px, 3.95vw, 15px);
+  letter-spacing: -0.015em;
+}
+.quiz-choice .quizzes small {
+  display: block;
+  color: inherit;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.quiz-choice .quizzes button[aria-pressed='false'] small {
+  color: var(--muted);
+}
+.quiz-choice .quizzes button[aria-pressed='false'] .waiting-count {
+  color: var(--green);
+}
+.quiz-choice .quizzes .waiting-count {
+  font-weight: 925;
+}
+.waiting-count::before,
+.open-offer strong::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 6px 1px 0;
+}
+.open-offer {
+  background: var(--night);
+  border: 1px solid #65e3ca66;
+  padding: 16px;
+  width: min(414px, 100%);
+  border-radius: 16px;
+}
+.open-offer strong {
+  color: var(--green);
+  font-size: 17px;
+  font-weight: 900;
+  text-wrap: balance;
+}
+.open-offer p {
+  margin: 4px 0 12px;
+  color: #c5d2f1;
+  font-size: 14px;
+}
+.open-offer .primary {
+  font-size: 18px;
+  min-height: 46px;
+  padding: 9px;
+  border-radius: 11px;
+}
 .quiz-choice p {
   margin-top: 8px;
   color: #c5d2f1;
@@ -284,16 +341,24 @@ em {
 }
 .expanded .quizzes {
   margin: 20px 0 12px;
-  width: min(100%, 608px);
-  grid-template-columns: 1.1fr 1fr 1fr 1.48fr 1fr;
+  width: min(100%, 740px);
+  grid-template-columns: 1.1fr 1fr 1.9fr 1.38fr 1fr;
 }
-@media (max-width: 660px) {
+@media (max-width: 800px) {
   .expanded .quizzes button svg {
     display: none;
   }
   .expanded .quizzes button {
-    font-size: clamp(12px, 3.35vw, 15px);
+    font-size: clamp(13px, 2.4vw, 15px);
     line-height: 1.15;
+  }
+}
+@media (max-width: 580px) {
+  .expanded .quizzes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .expanded .quizzes button:first-child {
+    grid-column: 1 / -1;
   }
 }
 .board-quiz {
@@ -397,6 +462,9 @@ em {
 }
 .primary:disabled {
   opacity: 0.65;
+}
+.actions .primary {
+  font-size: clamp(18px, 5.1vw, 22px);
 }
 .secondary:hover,
 .selectteam:not(:disabled):hover,

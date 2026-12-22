@@ -17,7 +17,8 @@ import {
   type Player,
 } from './engine.js'
 import { record } from './rankings.js'
-import { isQuiz, quizzes, teams, type Action, type Quiz, type View } from '../../shared/game.js'
+import { compatible, cutoffs, queueTtlMs } from './matchmaking.js'
+import { isQuiz, offerDelayMs, quizzes, teams, type Action, type Quiz, type View } from '../../shared/game.js'
 
 type Guest = Player & {
   quiz: Quiz
@@ -34,6 +35,10 @@ type Match = { state: Game; deck: Card[]; extended?: boolean }
 const guestFields =
   'id,team,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown,switched_week::text'
 const matchmakingFields = guestFields + ',recent'
+const candidateFields = matchmakingFields
+  .split(',')
+  .map((f) => 'q.' + f)
+  .join(',')
 const terminal = (g: Game) => g.phase === 'aborted' || g.phase === 'done'
 export class GameError extends Error {}
 export function parseAction(input: string): Action {
@@ -57,6 +62,20 @@ export function parseAction(input: string): Action {
         a.from !== a.team &&
         typeof a.season === 'string' &&
         /^\d{4}-\d{2}-\d{2}$/.test(a.season)
+      )
+        return a
+      break
+    case 'joinOpen':
+      if (
+        typeof a.team === 'string' &&
+        Object.hasOwn(teams, a.team) &&
+        isQuiz(a.quiz) &&
+        ['en', 'hi'].includes(a.lang) &&
+        (a.from === undefined ||
+          (isQuiz(a.from?.quiz) &&
+            a.quiz !== a.from.quiz &&
+            Number.isSafeInteger(a.from.since) &&
+            a.from.since > 0))
       )
         return a
       break
@@ -91,7 +110,7 @@ export function parseAction(input: string): Action {
 function lobby(p: Guest): View {
   const season = calendar(now()).season
   return {
-    phase: p.queued_at && p.season === season && +p.seen_at > now() - 25000 ? 'queue' : 'home',
+    phase: p.queued_at && p.season === season && +p.seen_at > now() - queueTtlMs ? 'queue' : 'home',
     team: p.season === season ? p.team : null,
     canSwitch: p.season === season && p.switched_week !== season,
     quiz: p.quiz,
@@ -183,16 +202,19 @@ async function pair(db: PoolClient, p: Guest) {
   const {
     rows: [other],
   } = await db.query<Guest>(
-    `select ${matchmakingFields} from championship.guests
-    where queued_at is not null and team<>$1 and season=$2 and seen_at>$3 and quiz=$7
-      and (abs(rating-$4::real)<=0.20 or queued_at<=$5 or $6)
-    order by queued_at limit 1 for update skip locked`,
-    [p.team, p.season, now() - 25000, p.rating, now() - 4000, Number(p.queued_at) <= now() - 4000, p.quiz],
+    `select ${candidateFields} from championship.guests p join championship.guests q on ${compatible}
+    where p.id=$5 and p.quiz=q.quiz
+    order by q.queued_at,q.id limit 1 for update of q skip locked`,
+    [...cutoffs(p.season!, now()), p.id],
   )
   if (other) await create(db, [other, p])
   return Boolean(other)
 }
-async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'join' }> | { type: 'cancel' }) {
+async function queue(
+  db: PoolClient,
+  id: string,
+  a: Extract<Action, { type: 'join' | 'joinOpen' | 'cancel' }>,
+) {
   const time = now(),
     { season } = calendar(time)
   await db.query('insert into championship.guests(id,seen_at) values($1,$2) on conflict do nothing', [
@@ -218,19 +240,31 @@ async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'joi
       )
       return
     }
+    if (a.type === 'joinOpen') throw new GameError('filled')
   }
   if (a.type === 'cancel') {
     await db.query('update championship.guests set queued_at=null,match_id=null where id=$1', [id])
     return notify(db, id, lobby({ ...p, queued_at: null }))
   }
   if (p.season === season && p.team !== a.team) throw new GameError('locked')
-  if (a.mode === 'live' && +p.cooldown > time) throw new GameError('cooldown')
+  const mode = a.type === 'joinOpen' ? 'live' : a.mode
+  if (mode === 'live' && +p.cooldown > time) throw new GameError('cooldown')
   const quiz = a.quiz ?? 'mixed'
-  const since =
-    p.season === season && p.quiz === quiz && +p.seen_at > time - 25000 && p.queued_at
-      ? Number(p.queued_at)
-      : time
-  if (a.mode === 'recorded' && time - since < 8000) throw new GameError('early')
+  const queued = p.season === season && +p.seen_at > time - queueTtlMs && p.queued_at !== null
+  if (a.type === 'joinOpen') {
+    // A stale tab must never replace a newer search or restart a cancelled one.
+    if (
+      a.from
+        ? !queued ||
+          p.quiz !== a.from.quiz ||
+          Number(p.queued_at) !== a.from.since ||
+          time - a.from.since < offerDelayMs
+        : queued
+    )
+      throw new GameError('filled')
+  }
+  const since = queued && p.quiz === quiz ? Number(p.queued_at) : time
+  if (mode === 'recorded' && time - since < 8000) throw new GameError('early')
   const {
     rows: [updated],
   } = await db.query<Guest>(
@@ -238,13 +272,17 @@ async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'joi
     team=case when $6 then $2 else team end,season=case when $6 then $3::date else season end,
     lang=$4,seen_at=$5,queued_at=case when $6 then $7::bigint else null end,match_id=null,quiz=$8
     where id=$1 returning ${matchmakingFields}`,
-    [id, a.team, season, a.lang, time, a.mode === 'live', since, quiz],
+    [id, a.team, season, a.lang, time, mode === 'live', since, quiz],
   )
-  if (a.mode === 'live') {
-    if (!(await pair(db, updated))) await notify(db, id, lobby(updated))
+  if (mode === 'live') {
+    if (await pair(db, updated)) return
+    // Roll the entire transaction back, including the original queue time
+    // and any first-time team choice, if the advertised slot disappeared.
+    if (a.type === 'joinOpen') throw new GameError('filled')
+    await notify(db, id, lobby(updated))
   } else {
     let recorded
-    if (a.mode === 'recorded') {
+    if (mode === 'recorded') {
       const { rows } = await db.query<Match>(
         `select state,deck from championship.matches
         where finished_at is not null and state->>'reason'='ranked' and void_reason is null
@@ -256,7 +294,7 @@ async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'joi
       recorded = rows[0]
       if (!recorded) throw new GameError('noRecording')
     }
-    await create(db, [{ ...updated, team: a.team }], a.mode === 'bot' ? 'bot' : recorded)
+    await create(db, [{ ...updated, team: a.team }], mode === 'bot' ? 'bot' : recorded)
   }
 }
 async function abandon(db: PoolClient, ids: string[]) {
@@ -337,7 +375,7 @@ export async function command(id: string, a: Action, received: number) {
   if (a.type === 'sync') return
   await tx(async (db) => {
     if (a.type === 'switchTeam') return switchTeam(db, id, a)
-    if (a.type === 'join' || a.type === 'cancel') return queue(db, id, a)
+    if (a.type === 'join' || a.type === 'joinOpen' || a.type === 'cancel') return queue(db, id, a)
     if (!('id' in a)) return
     const {
       rows: [match],
@@ -426,10 +464,10 @@ export async function sweep() {
     const { rows } = await db.query<Guest>(
       `select candidate.* from unnest($3::text[]) q(name) cross join lateral (
         select ${matchmakingFields} from championship.guests
-        where queued_at is not null and season=$1 and seen_at>$2 and quiz=q.name
+        where queued_at is not null and season=$1 and seen_at>$2 and quiz=q.name and cooldown<=$4
         order by queued_at limit 1 for update skip locked
       ) candidate`,
-      [season, now() - 25000, quizzes],
+      [season, now() - queueTtlMs, quizzes, now()],
     )
     for (const p of rows) await pair(db, p)
   })
@@ -443,10 +481,10 @@ export async function expireQueue() {
     const { rows } = await db.query<Guest>(
       `update championship.guests set queued_at=null
       where id in (select id from championship.guests where queued_at is not null
-        and (seen_at<$1 or season<>$2) limit 500 for update skip locked)
+        and (seen_at<=$1 or season<>$2) limit 500 for update skip locked)
       returning ${guestFields}`,
-      [time - 25000, season],
+      [time - queueTtlMs, season],
     )
-    for (const p of rows) if (+p.seen_at >= time - 25000) await notify(db, p.id, lobby(p))
+    for (const p of rows) if (+p.seen_at > time - queueTtlMs) await notify(db, p.id, lobby(p))
   })
 }

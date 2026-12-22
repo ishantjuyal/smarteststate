@@ -9,6 +9,7 @@ import { now, calendar } from './engine.js'
 import { locationHint } from '../../shared/location.js'
 import { board } from './rankings.js'
 import { OnlinePlayers } from './online.js'
+import { openMatches } from './matchmaking.js'
 import {
   command,
   tick,
@@ -63,6 +64,11 @@ function address(r: IncomingMessage) {
       : process.env.TRUST_PROXY === '1' && r.headers['x-real-ip']
   return String(forwarded || r.socket.remoteAddress)
 }
+async function actionFailure(id: string, error: GameError) {
+  if (error.message !== 'filled') return { error: error.message }
+  const view = await snapshot(id)
+  return 'id' in view ? { view } : { error: error.message, view }
+}
 const server = createServer(async (req, res) => {
   const received = now()
   const send = (status: number, value: unknown) => {
@@ -101,6 +107,13 @@ const server = createServer(async (req, res) => {
       return send(200, { view, now: now(), suggestion })
     }
     if (!id || !allowed(req.headers.origin)) return send(403, { error: 'session' })
+    if (req.method === 'POST' && url.pathname === '/api/open') {
+      if (!listening) return send(503, { error: 'retry' })
+      if (limited('open' + id, 20)) return send(429, { error: 'slow' })
+      const team = url.searchParams.get('team') ?? ''
+      if (!Object.hasOwn(teams, team)) return send(400, { error: 'invalid' })
+      return send(200, { open: await openMatches(id, team) })
+    }
     if (req.method === 'POST' && url.pathname === '/api/online') {
       if (!listening) return send(503, { error: 'retry' })
       if (limited('online' + id, 12)) return send(429, { error: 'slow' })
@@ -121,12 +134,13 @@ const server = createServer(async (req, res) => {
       }
       try {
         const action = parseAction(body)
-        if (action.type === 'join' && limited('join' + id, 6)) throw new GameError('slow')
+        if ((action.type === 'join' || action.type === 'joinOpen') && limited('join' + id, 6))
+          throw new GameError('slow')
         await command(id, action, now())
         if (action.type === 'sync' || action.type === 'answer') await command(id, { type: 'pulse' }, received)
         return send(200, { view: await snapshot(id), now: now() })
       } catch (e) {
-        if (e instanceof GameError) return send(200, { error: e.message, now: now() })
+        if (e instanceof GameError) return send(200, { ...(await actionFailure(id, e)), now: now() })
         throw e
       }
     }
@@ -248,13 +262,18 @@ server.on('upgrade', (req, stream, head) => {
         .then(async () => {
           const action = parseAction(data.toString())
           if (action.type === 'sync') return push(socket, { view: await snapshot(id) })
-          if (action.type === 'join' && limited('join' + id, 6)) throw new GameError('slow')
+          if ((action.type === 'join' || action.type === 'joinOpen') && limited('join' + id, 6))
+            throw new GameError('slow')
           await command(id, action, received)
           if (action.type === 'pulse') push(socket, {})
         })
+        .catch(async (e) => {
+          if (e instanceof GameError) return push(socket, await actionFailure(id, e))
+          throw e
+        })
         .catch((e) => {
-          if (!(e instanceof GameError)) console.error('Game action failed', e)
-          push(socket, { error: e instanceof GameError ? e.message : 'retry' })
+          console.error('Game action failed', e)
+          push(socket, { error: 'retry' })
         })
     })
   })

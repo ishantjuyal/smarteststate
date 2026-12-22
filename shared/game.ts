@@ -42,6 +42,8 @@ export type Category = 'maths' | 'gk' | 'logic'
 export const quizzes = ['maths', 'sprint', 'gk', 'mixed'] as const
 export type Quiz = (typeof quizzes)[number]
 export const isQuiz = (v: unknown): v is Quiz => quizzes.some((q) => q === v)
+export type Opening = { quiz: Quiz; waiting: number }
+export const offerDelayMs = 4000
 // Overall is a rankings filter only. It must never create a fifth matchmaking queue.
 export const rankingScopes = ['overall', ...quizzes] as const
 export type RankingScope = (typeof rankingScopes)[number]
@@ -117,6 +119,7 @@ export type Board = {
 }
 export type Action =
   | { type: 'join'; mode: Mode; lang: Lang; team: string; quiz?: Quiz }
+  | { type: 'joinOpen'; lang: Lang; team: string; quiz: Quiz; from?: { quiz: Quiz; since: number } }
   | { type: 'switchTeam'; from: string; team: string; season: string }
   | { type: 'cancel' }
   | { type: 'sync' }

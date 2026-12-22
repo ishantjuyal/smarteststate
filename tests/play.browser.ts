@@ -86,7 +86,8 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await snap(a, 'landing')
     await snap(b, 'landing-mobile')
     for (const p of [a, b]) {
-      assert.equal(await p.locator('.quizzes [aria-pressed="true"]').innerText(), 'Maths')
+      assert.equal(await p.locator('.quizzes [aria-pressed="true"]').getAttribute('aria-label'), 'Maths')
+      assert.equal(await p.locator('.waiting-count').count(), 0)
       assert.equal(await p.locator('.quizzes button').count(), 4)
       assert.equal(await p.locator('.boardhead h2').innerText(), 'Overall rankings')
       assert.equal(await p.locator('.board-quiz').innerText(), 'This week · All four quizzes')
@@ -235,7 +236,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     assert.equal(await a.getByLabel('Season').inputValue(), '1')
     assert.equal(await active.count(), 0)
     await a.locator('nav').getByText('Play', { exact: true }).click()
-    assert.equal(await a.locator('.quizzes [aria-pressed="true"]').innerText(), 'Mixed')
+    assert.equal(await a.locator('.quizzes [aria-pressed="true"]').getAttribute('aria-label'), 'Mixed')
     assert.deepEqual(tagRequests, [tag, tag, tag, tag]) // one explicit page reload
     assert.ok(sockets.length >= 3)
     for (const url of sockets) assert.equal(url, 'ws://localhost:' + ports[0] + '/api/play')
@@ -282,7 +283,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await c.getByText('Play again').waitFor()
     await c.getByText('Back home').click()
     await c.locator('.selectteam').waitFor()
-    assert.equal(await c.locator('.quizzes [aria-pressed="true"]').innerText(), 'India Trivia')
+    assert.equal(await c.locator('.quizzes [aria-pressed="true"]').getAttribute('aria-label'), 'India Trivia')
     await c.getByRole('button', { name: 'Maths', exact: true }).click()
     const soloButton = (p: Page) => p.getByRole('button', { name: /Play solo Against a bot · Unranked/ })
     await soloButton(c).click()
@@ -371,8 +372,9 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await f.locator('.selectteam:disabled').getByText('Madhya Pradesh').waitFor()
     await f.reload()
     await f.locator('.selectteam:disabled').getByText('Madhya Pradesh').waitFor()
-    await f.getByRole('button', { name: 'Sprint', exact: true }).click()
-    await f.getByText(/Maths Sprint · 60 seconds/).waitFor()
+    const sprintLabel = 'Maths Sprint · 60s'
+    await f.getByRole('button', { name: sprintLabel, exact: true }).click()
+    await f.getByText('Solve as many as you can in 60s.').waitFor()
     await snap(f, 'sprint-home')
     await soloButton(f).click()
     await f.locator('.sprint .answers button:enabled').first().waitFor()
@@ -396,6 +398,75 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await f.locator('.answers button:enabled').first().waitFor()
     assert.notEqual(await f.locator('h3').innerText(), secondStem)
     assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+
+    // A second quiz is suggested only after four seconds. Race a cancellation
+    // against the tap, then try again over the HTTPS fallback.
+    const rival = await open('PB', 390)
+    await rival.getByRole('button', { name: sprintLabel, exact: true }).click()
+    await rival.locator('.primary').click()
+    await rival.getByText('Finding an opponent').waitFor()
+    const seeker = await open('KA', 320)
+    const sprintTile = seeker.getByRole('button', { name: sprintLabel, exact: true })
+    await sprintTile.getByText('1 waiting').waitFor()
+    await sprintTile.click()
+    await seeker.getByRole('button', { name: 'Join ' + sprintLabel, exact: true }).waitFor()
+    assert.ok(
+      await sprintTile.evaluate(
+        (button) =>
+          getComputedStyle(button).color === getComputedStyle(button.querySelector('.waiting-count')!).color,
+      ),
+    )
+    assert.ok(await seeker.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    await snap(seeker, 'open-home')
+    await seeker.context().setOffline(true)
+    await sprintTile.getByText('1 waiting').waitFor({ state: 'hidden' })
+    await seeker.context().setOffline(false)
+    await sprintTile.getByText('1 waiting').waitFor()
+    await seeker.getByRole('button', { name: 'Maths', exact: true }).click()
+    await seeker.route('**/api/ticket', (route) => route.abort())
+    await seeker.getByText('Play live', { exact: true }).click()
+    await seeker.getByText('Finding an opponent').waitFor()
+    const offer = seeker.locator('.open-offer')
+    await seeker.getByText('2s', { exact: true }).waitFor()
+    assert.equal(await offer.count(), 0)
+    await offer.getByText('Your Maths search stays active.').waitFor()
+    assert.equal(await offer.count(), 1)
+    await snap(seeker, 'open-switch')
+    await rival.getByText('Cancel search').click()
+    await rival.getByText('One state change left this week.').waitFor()
+    await offer.getByRole('button').click()
+    await seeker.getByText('That spot just filled. Still looking in Maths.').waitFor()
+    await offer.waitFor({ state: 'hidden' })
+    assert.equal(
+      (await db.query('select quiz from championship.guests where queued_at is not null')).rows[0].quiz,
+      'maths',
+    )
+    await rival.locator('.primary').click()
+    await offer.getByRole('button', { name: 'Join ' + sprintLabel }).click()
+    for (const p of [rival, seeker]) await p.locator('.sprint .answers button:enabled').first().waitFor()
+    assert.equal(await seeker.locator('h3').innerText(), await rival.locator('h3').innerText())
+    assert.equal(
+      (
+        await db.query(
+          "select count(*)::int as searches from championship.events where team='KA' and kind='queue_started'",
+        )
+      ).rows[0].searches,
+      1,
+    )
+    seeker.once('dialog', (dialog) => dialog.accept())
+    await seeker.getByRole('button', { name: 'Leave match' }).click()
+    for (const p of [rival, seeker]) await p.getByText('Back home').click()
+    await seeker.getByRole('button', { name: 'Maths', pressed: true, exact: true }).waitFor()
+    await seeker.getByText('One state change left this week.').waitFor()
+    // A direct home claim also works, including in the Hindi UI.
+    await seeker.getByRole('button', { name: 'Mixed', exact: true }).click()
+    await seeker.locator('.primary').click()
+    await rival.locator('.language select').selectOption('hi')
+    await rival.getByRole('button', { name: 'मिश्रित', exact: true }).click()
+    await rival.getByText('1 इंतज़ार में').waitFor()
+    await rival.getByRole('button', { name: 'मिश्रित खेलें', exact: true }).click()
+    for (const p of [rival, seeker]) await p.locator('.answers button:enabled').first().waitFor()
+    assert.equal(await seeker.locator('h3').innerText(), await rival.locator('h3').innerText())
     assert.deepEqual(issues, [])
   } finally {
     await browser?.close()

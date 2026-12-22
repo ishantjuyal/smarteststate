@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocket } from 'ws'
-import { qualification, rankingScopes, teams, type Board } from '../shared/game.js'
+import { isQuiz, qualification, rankingScopes, teams, type Board } from '../shared/game.js'
 
 // Read an anonymous home view without joining a queue, creating a player or changing standings.
 export async function checkDeployment(site: string) {
@@ -64,6 +64,18 @@ export async function checkDeployment(site: string) {
   const { headers } = await api('session')
   const cookie = headers.get('set-cookie')?.split(';')[0]
   if (!cookie?.startsWith('state_guest=')) throw Error('Missing guest cookie')
+  const openings = await api('open?team=KA', cookie)
+  const { open } = openings.data
+  if (
+    !openings.headers.get('cache-control')?.includes('no-store') ||
+    !Array.isArray(open) ||
+    open.some(
+      (o) =>
+        !isQuiz(o?.quiz) || !Number.isSafeInteger(o.waiting) || o.waiting <= 0 || Object.keys(o).length !== 2,
+    ) ||
+    new Set(open.map((o) => o.quiz)).size !== open.length
+  )
+    throw Error('Unexpected open matches response')
   const fallback = await fetch(base.origin + '/api/action', {
     method: 'POST',
     headers: { origin: base.origin, cookie, 'Content-Type': 'application/json' },
@@ -115,7 +127,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const suggestion = await checkDeployment(process.argv[2] || 'https://smartest-state-navy.vercel.app')
     console.log(
-      'Health, Overall, all four quiz boards, guest session, HTTPS fallback and live socket sync passed.',
+      'Health, Overall, all four quiz boards, open matches, guest session, HTTPS fallback and live socket sync passed.',
     )
     console.log(
       suggestion

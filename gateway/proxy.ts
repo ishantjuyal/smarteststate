@@ -1,7 +1,8 @@
 import { isIP } from 'node:net'
 import { isRankingScope } from '../shared/game.js'
 
-type Endpoint = 'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event' | 'action' | 'online'
+type Endpoint =
+  'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event' | 'action' | 'online' | 'open'
 const privateHeaders = { 'Cache-Control': 'private, no-store' }
 
 function failure(status: number, error: string) {
@@ -29,6 +30,7 @@ export async function forward(request: Request, endpoint: Endpoint) {
 
   const url = new URL(request.url)
   const target = new URL('/api/' + endpoint, origin)
+  if (endpoint === 'open') target.searchParams.set('team', (url.searchParams.get('team') ?? '').slice(0, 10))
   if (endpoint === 'rankings' && url.searchParams.get('season') === 'previous')
     target.searchParams.set('season', 'previous')
   const quiz = url.searchParams.get('quiz')

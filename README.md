@@ -1,6 +1,6 @@
 # Smartest State
 
-Play for one of 36 Indian states and union territories. Choose Maths (the default), Maths Sprint, India Trivia or Mixed. Each quiz has its own matchmaking queue and weekly standings. The homepage and Rankings default to Overall, which combines all four quizzes. Browsing results never changes the selected quiz for play. Earlier GK results stay in India Trivia under the existing `gk` key. After your first live search, you can confirm one team change per week across all quizzes. The allowance resets Monday at 00:00 IST. Previous results stay with the team you represented in that match.
+Play for one of 36 Indian states and union territories. Choose Maths (the default), Maths Sprint · 60s, India Trivia or Mixed. Each quiz has its own matchmaking queue and weekly standings. The homepage and Rankings default to Overall, which combines all four quizzes. Browsing results never changes the selected quiz for play. Earlier GK results stay in India Trivia under the existing `gk` key. After your first live search, you can confirm one team change per week across all quizzes. The allowance resets Monday at 00:00 IST. Previous results stay with the team you represented in that match.
 
 ## Run locally
 
@@ -14,6 +14,12 @@ npm run dev
 Open [the game](http://127.0.0.1:5173). Choose **Play solo** for an immediate unranked match against a bot. To try live play, open a separate private window, pick two different teams and choose **Play live** in both. Two tabs in the same profile share a guest identity. Starting solo from home leaves your team choice open. The first live search reserves a team, with one change available that week.
 
 With no `DATABASE_URL`, the dev script initializes a private cluster under `.local/pg`, starts it, migrates it and starts both servers. It does not change another Postgres installation. Ctrl+C stops the web and API servers. Run `npm run db:stop` to also stop the cluster. Use `npm run db:start` to start it again. A developer can override the Postgres binary directory with `PG_BIN` including its trailing slash.
+
+### Open matches
+
+Once you choose a team, each quiz shows its eligible opponents. Select a quiz to preview it, then use **Join** to take an opening or **Play live** to start a search. After four seconds, an active search can suggest the oldest compatible opening in a different quiz. A successful switch lasts for that game. A missed opening preserves the original queue timestamp. **Play again** uses the quiz just played, while **Back home** restores your preference.
+
+The private `POST /api/open?team=KA` route returns quiz names and counts in wait order. Browsers refresh while the picker or queue is visible. Reads are batched separately from game heartbeats. A claim checks the original search and locks both guest rows before assigning the match. Switching to another quiz starts with its normal skill limits. An opponent who has waited four seconds can face any skill level. Queue entries expire after 25 seconds without a game heartbeat.
 
 ## Hosting Smartest State
 

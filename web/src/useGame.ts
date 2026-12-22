@@ -110,7 +110,7 @@ export function useGame() {
         if (!r.ok) throw Error('Action unavailable')
         const message: Message = await r.json()
         if (!active || token !== request) return
-        if (message.error) {
+        if (message.error && !message.view) {
           receive(message)
           if (fallback && running()) timer = window.setTimeout(() => http({ type: 'sync' }), 1200)
           else fallback = false
@@ -252,6 +252,7 @@ export function useGame() {
         if (a.mode === 'live') track('queue_started', a.lang, a.team, a.mode)
         if (current?.phase === 'done') track('replay_started', a.lang, a.team, a.mode)
       }
+      if (a.type === 'joinOpen' && !a.from) track('queue_started', a.lang, a.team, 'live')
       setError('')
       setPending(true)
       dispatch(a)

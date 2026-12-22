@@ -39,6 +39,8 @@ import {
   sprintMs,
   wrongPauseMs,
   quizzes,
+  offerDelayMs,
+  type Opening,
   rankingScopes,
   isQuiz,
   type Quiz,
@@ -53,6 +55,7 @@ import {
   type Reason,
 } from '../../shared/game'
 import { useGame, track } from './useGame'
+import { useOpenMatches } from './useOpenMatches'
 import { SiteActivity } from './SiteActivity'
 import '@fontsource-variable/nunito'
 import './style.css'
@@ -61,15 +64,19 @@ const labels = (lang: Lang) => (en: string, hi: string) => (lang === 'hi' ? hi :
 const name = (team: string, lang: Lang) => teams[team]?.[lang === 'hi' ? 1 : 0] || team
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
 const percent = (n?: number) => (n == null ? '—' : n.toFixed(1) + '%')
-function quizName(quiz: RankingScope, lang: Lang) {
+function quizName(quiz: RankingScope, lang: Lang, showDuration = true) {
   const l = labels(lang)
   return {
     overall: l('Overall', 'समग्र'),
     maths: l('Maths', 'गणित'),
-    sprint: l('Sprint', 'स्प्रिंट'),
+    sprint: l('Maths Sprint', 'गणित स्प्रिंट') + (showDuration ? l(' · 60s', ' · 60 सेकंड') : ''),
     gk: l('India Trivia', 'भारत ट्रिविया'),
     mixed: l('Mixed', 'मिश्रित'),
   }[quiz]
+}
+function joinLabel(quiz: Quiz, lang: Lang) {
+  const label = quizName(quiz, lang)
+  return lang === 'hi' ? label + ' खेलें' : 'Join ' + label
 }
 function QuizPicker<T extends RankingScope>({
   choices,
@@ -77,16 +84,21 @@ function QuizPicker<T extends RankingScope>({
   lang,
   select,
   disabled,
+  openings,
 }: {
   choices: readonly T[]
   quiz: T
   lang: Lang
   select: (q: T) => void
   disabled?: boolean
+  openings?: Opening[]
 }) {
+  const l = labels(lang)
   return (
     <div className="quizzes" role="group" aria-label={labels(lang)('Quiz category', 'क्विज़ श्रेणी')}>
       {choices.map((q) => {
+        const waiting = openings?.find((o) => o.quiz === q)?.waiting
+        const label = quizName(q, lang)
         const Icon: LucideIcon = {
           overall: Trophy,
           maths: Calculator,
@@ -98,12 +110,25 @@ function QuizPicker<T extends RankingScope>({
           <button
             type="button"
             key={q}
+            aria-label={label}
+            aria-describedby={openings ? 'format-' + q : undefined}
             aria-pressed={q === quiz}
             disabled={disabled}
             onClick={() => select(q)}
           >
             <Icon aria-hidden="true" />
-            {quizName(q, lang)}
+            <span>
+              {label}
+              {openings && (
+                <small id={'format-' + q} className={waiting ? 'waiting-count' : undefined}>
+                  {waiting
+                    ? l(waiting + ' waiting', waiting + ' इंतज़ार में')
+                    : q === 'sprint'
+                      ? l('Race the clock', 'समय से दौड़')
+                      : l('5 questions', '5 सवाल')}
+                </small>
+              )}
+            </span>
           </button>
         )
       })}
@@ -833,6 +858,34 @@ function Game({
     </div>
   )
 }
+function OpenOffer({
+  opening,
+  current,
+  lang,
+  disabled,
+  join,
+}: {
+  opening: Opening
+  current: Quiz
+  lang: Lang
+  disabled: boolean
+  join: (target: Quiz) => void
+}) {
+  const l = labels(lang)
+  const target = quizName(opening.quiz, lang, false)
+  const source = quizName(current, lang, false)
+  return (
+    <div className="open-offer">
+      <strong role="status">
+        {l(`${opening.waiting} waiting in ${target}`, `${target} में ${opening.waiting} इंतज़ार में`)}
+      </strong>
+      <p>{l(`Your ${source} search stays active.`, `${source} में आपकी खोज जारी है।`)}</p>
+      <button className="primary" disabled={disabled} onClick={() => join(opening.quiz)}>
+        {joinLabel(opening.quiz, lang)}
+      </button>
+    </div>
+  )
+}
 function App() {
   const { view: v, send, error, pending, offline, unconfigured, time, suggestion } = useGame()
   const [lang, language] = useState<Lang>(localStorage.getItem('lang') === 'hi' ? 'hi' : 'en')
@@ -843,9 +896,7 @@ function App() {
     const saved = localStorage.getItem('quiz')
     return isQuiz(linked) ? linked : isQuiz(saved) ? saved : 'maths'
   })
-  useEffect(() => {
-    if (v && v.phase !== 'home' && v.quiz) selectQuiz(v.quiz)
-  }, [v?.quiz, v?.phase])
+  // A one-off switch during a live search must leave the preferred quiz alone.
   useEffect(() => {
     localStorage.setItem('quiz', quiz)
   }, [quiz])
@@ -868,7 +919,25 @@ function App() {
   const canSwitch = !!(v?.phase === 'home' && v.canSwitch)
   const chosen = locked || team || suggestion
   const detected = !locked && !team && !!suggestion
+  const searching = v?.phase === 'queue'
+  const searchingQuiz = (searching && v.quiz) || quiz
+  const openings = useOpenMatches(
+    !offline && !modal && (searching || (v?.phase === 'home' && page === 'play')) ? chosen : '',
+    searching ? v.since! : 0,
+    error === 'filled',
+  )
+  const available = openings.some((o) => o.quiz === quiz)
+  const alternate = openings.find((o) => o.quiz !== searchingQuiz)
   const messages: Record<string, string> = {
+    filled: searching
+      ? l(
+          `That spot just filled. Still looking in ${quizName(searchingQuiz, lang, false)}.`,
+          `वह मैच भर गया। ${quizName(searchingQuiz, lang, false)} में आपकी खोज जारी है।`,
+        )
+      : l(
+          'That spot just filled. Tap Play live to start a search.',
+          'वह मैच भर गया। खोज शुरू करने के लिए लाइव खेलें दबाएँ।',
+        ),
     connection: l(
       'Could not connect to the game. Please try again.',
       'मैच से जुड़ नहीं पाए। फिर कोशिश करें।',
@@ -906,13 +975,22 @@ function App() {
     filter('')
     show('teams')
   }
+  function joinOpen(target: Quiz) {
+    send({
+      type: 'joinOpen',
+      team: chosen,
+      lang,
+      quiz: target,
+      from: searching ? { quiz: searchingQuiz, since: v.since! } : undefined,
+    })
+  }
   function join(mode: 'live' | 'bot') {
     if (!chosen) {
       filter('')
       show(mode === 'bot' ? 'solo' : 'teams')
       return
     }
-    send({ type: 'join', team: chosen, lang, mode, quiz: v?.phase === 'queue' ? (v.quiz ?? quiz) : quiz })
+    send({ type: 'join', team: chosen, lang, mode, quiz: searchingQuiz })
   }
   const soloButton = (
     <button className="secondary solo-action" disabled={!v || pending || offline} onClick={() => join('bot')}>
@@ -1025,33 +1103,6 @@ function App() {
                   </p>
                 </div>
                 <div className="actions">
-                  <div className="quiz-choice">
-                    <QuizPicker
-                      choices={quizzes}
-                      quiz={quiz}
-                      select={selectQuiz}
-                      lang={lang}
-                      disabled={pending}
-                    />
-                    <p aria-live="polite">
-                      {quiz === 'sprint'
-                        ? l(
-                            'Maths Sprint · 60 seconds · Race the clock',
-                            'गणित स्प्रिंट · 60 सेकंड · समय से दौड़',
-                          )
-                        : quiz === 'mixed'
-                          ? l('2 maths · 2 India trivia · 1 logic', '2 गणित · 2 भारत ट्रिविया · 1 तर्क')
-                          : quiz === 'gk'
-                            ? l(
-                                '5 questions about India · 20s each',
-                                'भारत पर 5 सवाल · प्रत्येक के लिए 20 सेकंड',
-                              )
-                            : l(
-                                `5 ${quizName(quiz, lang)} questions · ${durations[quiz] / 1000}s each`,
-                                `${quizName(quiz, lang)} के 5 सवाल · प्रत्येक के लिए ${durations[quiz] / 1000} सेकंड`,
-                              )}
-                    </p>
-                  </div>
                   <button
                     className="selectteam"
                     disabled={(!!locked && !canSwitch) || pending}
@@ -1084,10 +1135,38 @@ function App() {
                       </span>
                     )}
                   </button>
+                  <div className="quiz-choice">
+                    <QuizPicker
+                      choices={quizzes}
+                      quiz={quiz}
+                      select={selectQuiz}
+                      openings={openings}
+                      lang={lang}
+                      disabled={pending}
+                    />
+                    <p aria-live="polite">
+                      {quiz === 'sprint'
+                        ? l(
+                            'Solve as many as you can in 60s.',
+                            '60 सेकंड में जितने हो सकें, उतने सवाल हल करें।',
+                          )
+                        : quiz === 'mixed'
+                          ? l('2 maths · 2 India trivia · 1 logic', '2 गणित · 2 भारत ट्रिविया · 1 तर्क')
+                          : quiz === 'gk'
+                            ? l(
+                                '5 questions about India · 20s each',
+                                'भारत पर 5 सवाल · प्रत्येक के लिए 20 सेकंड',
+                              )
+                            : l(
+                                `5 ${quizName(quiz, lang)} questions · ${durations[quiz] / 1000}s each`,
+                                `${quizName(quiz, lang)} के 5 सवाल · प्रत्येक के लिए ${durations[quiz] / 1000} सेकंड`,
+                              )}
+                    </p>
+                  </div>
                   <button
                     className="primary"
                     disabled={!v || pending || offline}
-                    onClick={() => join('live')}
+                    onClick={() => (available ? joinOpen(quiz) : join('live'))}
                   >
                     {pending || !v ? (
                       <LoaderCircle className="spin" />
@@ -1096,7 +1175,9 @@ function App() {
                     )}
                     {!unconfigured && (pending || !v)
                       ? l('Connecting…', 'जुड़ रहे हैं…')
-                      : l('Play live', 'लाइव खेलें')}
+                      : available
+                        ? joinLabel(quiz, lang)
+                        : l('Play live', 'लाइव खेलें')}
                   </button>
                   {soloButton}
                   {unconfigured && (
@@ -1145,13 +1226,25 @@ function App() {
             <LoaderCircle className="spin" size={45} />
             <h2>{l('Finding an opponent', 'प्रतिद्वंद्वी की तलाश')}</h2>
             <p>
-              {quizName(v.quiz ?? quiz, lang)} · {name(chosen, lang)}
+              {quizName(searchingQuiz, lang)} · {name(chosen, lang)}
             </p>
             <Clock time={time}>
               {(t) => (
-                <p>
-                  <Hourglass size={17} /> {Math.max(0, Math.floor((t - v.since!) / 1000))}s
-                </p>
+                <>
+                  <p>
+                    <Hourglass size={17} /> {Math.max(0, Math.floor((t - v.since!) / 1000))}s
+                  </p>
+                  {alternate && t - v.since! >= offerDelayMs && (
+                    <OpenOffer
+                      key={alternate.quiz}
+                      opening={alternate}
+                      current={searchingQuiz}
+                      lang={lang}
+                      disabled={pending || offline}
+                      join={joinOpen}
+                    />
+                  )}
+                </>
               )}
             </Clock>
             {soloButton}
@@ -1171,7 +1264,7 @@ function App() {
           <button onClick={report}>{l('Feedback', 'सुझाव')}</button>
         </footer>
       )}
-      {!unconfigured && (offline || error || notice) && (
+      {!unconfigured && (offline || (error && (error !== 'filled' || home || searching)) || notice) && (
         <div role="alert" className="toast">
           {offline
             ? l('Reconnecting…', 'फिर से जुड़ रहे हैं…')
@@ -1257,6 +1350,13 @@ function App() {
               {l(
                 'Choose any state or UT. After your first live search, you can change it once a week across all quizzes. Past results stay with your old team. The week starts Monday at 00:00 IST. Ages 18+.',
                 'अपना राज्य या केंद्रशासित प्रदेश चुनें। पहली लाइव खोज के बाद सभी क्विज़ में सप्ताह में एक बार टीम बदल सकते हैं। पिछले नतीजे पुरानी टीम के पास रहेंगे। सप्ताह सोमवार 00:00 IST से शुरू होता है। आयु 18+।',
+              )}
+            </p>
+            <p>
+              <Hourglass />
+              {l(
+                'Waiting counts show opponents from other teams you can play now. After four seconds of searching, you may see another quiz. Tap Join to switch. If the spot fills, you keep your place.',
+                'गिनती में दूसरी टीमों के वे खिलाड़ी हैं जिनसे आप अभी खेल सकते हैं। चार सेकंड बाद दूसरी क्विज़ का विकल्प मिल सकता है। खेलने के लिए उसे चुनें। मैच भर जाए तो आपकी खोज जारी रहेगी।',
               )}
             </p>
             <p>

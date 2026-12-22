@@ -525,3 +525,152 @@ test('Sprint shares a deck across servers, counts attempts and preserves the for
     await stop()
   }
 })
+
+function openClient(port: number, cookie: string) {
+  const base = 'http://127.0.0.1:' + port + '/api/'
+  const headers = { cookie, origin }
+  const request = (team: string) => fetch(base + 'open?team=' + team, { method: 'POST', headers })
+  async function openings(team: string) {
+    const response = await request(team)
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('cache-control')!, /no-store/)
+    return (await response.json()).open
+  }
+  async function act(action: Action): Promise<Message> {
+    const response = await fetch(base + 'action', { method: 'POST', headers, body: JSON.stringify(action) })
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  return { request, openings, act }
+}
+
+test('Open matches count only eligible people, oldest quiz first, and never register a viewer', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  try {
+    const visitor = openClient(one, await login(one))
+    assert.equal((await openClient(two, '').request('KA')).status, 403)
+    assert.equal((await visitor.request('invalid')).status, 400)
+    const { season } = calendar(Date.now())
+    const t = Date.now()
+    const add = async (
+      team: string,
+      quiz: string,
+      wait: number,
+      rating = 0.5,
+      age = 0,
+      cooldown = 0,
+      week = season,
+    ) => {
+      const id = randomUUID()
+      await db.query(
+        `insert into championship.guests(id,team,quiz,season,queued_at,rating,seen_at,cooldown)
+        values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [id, team, quiz, week, t - wait, rating, t - age, cooldown],
+      )
+      return id
+    }
+    const oldest = await add('KA', 'sprint', 9000, 0.95)
+    await add('KA', 'sprint', 7000)
+    await add('DL', 'mixed', 8000)
+    await add('DL', 'gk', 0, 0.95)
+    await add('DL', 'maths', 38000, 0.5, 26000)
+    await add('DL', 'maths', 15000, 0.5, 0, t + 60000)
+    await add('DL', 'maths', 25000, 0.5, 0, 0, '2000-01-01')
+    const sprint = { quiz: 'sprint', waiting: 2 },
+      mixed = { quiz: 'mixed', waiting: 1 }
+    assert.deepEqual(await Promise.all(['PB', 'KA', 'DL'].map((team) => visitor.openings(team))), [
+      [sprint, mixed],
+      [mixed],
+      [sprint],
+    ])
+    assert.equal((await db.query('select id from championship.guests')).rowCount, 7)
+    const claim = { type: 'joinOpen', lang: 'en', team: 'PB', quiz: 'sprint' } as const
+    const first = await visitor.act(claim)
+    assert.ok(first.view?.phase === 'paired')
+    const match = first.view.id
+    assert.equal(
+      (await db.query('select match_id from championship.guests where id=$1', [oldest])).rows[0].match_id,
+      match,
+    )
+    assert.deepEqual(await visitor.openings('PB'), [])
+    const duplicate = await visitor.act({ ...claim, quiz: 'mixed' })
+    assert.ok(duplicate.view?.phase === 'paired' && duplicate.view.id === match)
+    assert.equal((await db.query('select id from championship.matches')).rowCount, 1)
+    const empty = openClient(two, await login(two))
+    assert.equal((await empty.act({ ...claim, team: 'KA' })).error, 'filled')
+    const home = (await empty.act({ type: 'sync' })).view
+    assert.ok(home?.phase === 'home' && home.team === null)
+    assert.equal((await db.query('select id from championship.guests')).rowCount, 8)
+  } finally {
+    await stop()
+  }
+})
+
+test('Cross-server claims keep the losing search in place and cannot replace a cancel or existing match', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  try {
+    const clients = await Promise.all(
+      [one, two, one, two].map(async (port) => openClient(port, await login(port))),
+    )
+    const [a, b, target, other] = clients
+    const search = { type: 'join', mode: 'live', lang: 'en', team: 'KA', quiz: 'maths' } as const
+    const claim = { type: 'joinOpen', lang: 'en', team: 'KA', quiz: 'sprint' } as const
+    for (const player of [a, b]) assert.equal((await player.act(search)).view?.phase, 'queue')
+    await target.act({ ...search, team: 'PB', quiz: 'sprint' })
+    const fresh = (await a.act({ type: 'sync' })).view
+    assert.ok(fresh?.phase === 'queue')
+    assert.equal((await a.act({ ...claim, from: { quiz: 'maths', since: fresh.since! } })).error, 'filled')
+    await db.query("update championship.guests set queued_at=queued_at-7000 where team='KA'")
+    const from = await Promise.all(
+      [a, b].map(async (c) => {
+        const v = (await c.act({ type: 'sync' })).view
+        assert.ok(v?.phase === 'queue' && v.since)
+        return { quiz: 'maths' as const, since: v.since }
+      }),
+    )
+    assert.deepEqual(await target.openings('PB'), [{ quiz: 'maths', waiting: 2 }])
+    assert.deepEqual(await target.openings('KA'), [])
+    assert.deepEqual(await a.openings('KA'), [{ quiz: 'sprint', waiting: 1 }])
+    const results = await Promise.all([a, b].map((c, i) => c.act({ ...claim, from: from[i] })))
+    const winner = results.findIndex((r) => r.view?.phase === 'paired')
+    assert.ok(winner >= 0)
+    const paired = results[winner].view,
+      loser = 1 - winner,
+      lost = results[loser]
+    assert.ok(paired?.phase === 'paired' && paired.mode === 'live' && paired.quiz === 'sprint')
+    assert.equal(lost.error, 'filled')
+    assert.ok(
+      lost.view?.phase === 'queue' &&
+        lost.view.quiz === 'maths' &&
+        lost.view.since === from[loser].since &&
+        lost.view.canSwitch,
+    )
+    assert.equal((await db.query('select id from championship.matches')).rowCount, 1)
+    assert.equal(
+      (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
+      1,
+    )
+    const left = clients[loser]
+    const repeat = { ...claim, from: from[loser] }
+    await left.act({ type: 'cancel' })
+    await other.act({ ...search, team: 'MH', quiz: 'sprint' })
+    assert.equal((await left.act(repeat)).view?.phase, 'home')
+    await other.act({ type: 'cancel' })
+    assert.deepEqual(await left.openings('KA'), [])
+    await left.act(search)
+    const actual = (await other.act({ ...search, team: 'MH' })).view
+    assert.ok(actual?.phase === 'paired')
+    const saved = (await left.act(repeat)).view
+    assert.ok(saved?.phase === 'paired' && saved.id === actual.id && saved.quiz === 'maths')
+  } finally {
+    await stop()
+  }
+})
