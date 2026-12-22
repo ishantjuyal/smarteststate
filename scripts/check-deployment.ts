@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocket } from 'ws'
-import { qualification, quizzes, teams, type Board } from '../shared/game.js'
+import { qualification, rankingScopes, teams, type Board } from '../shared/game.js'
 
 // Read an anonymous home view without joining a queue, creating a player or changing standings.
 export async function checkDeployment(site: string) {
@@ -38,7 +38,7 @@ export async function checkDeployment(site: string) {
   if (suggestion !== null && (typeof suggestion !== 'string' || !Object.hasOwn(teams, suggestion)))
     throw Error('Unexpected /api/geo response')
   if (!(await api('health')).data.ready) throw Error('Railway is not ready')
-  for (const quiz of quizzes) {
+  for (const quiz of rankingScopes) {
     const board: Board = (await api('rankings?quiz=' + quiz)).data
     if (
       board.quiz !== quiz ||
@@ -51,6 +51,8 @@ export async function checkDeployment(site: string) {
       if (
         r.rank !== i + 1 ||
         r.played < 1 ||
+        !Number.isSafeInteger(r.totalPoints) ||
+        r.totalPoints < 0 ||
         r.wins + r.losses + r.draws !== r.played ||
         r.winPercentage !== (100 * r.wins) / r.played ||
         Object.values(r.accuracy).some((n) => n < 0 || n > 100) ||
@@ -112,7 +114,9 @@ export async function checkDeployment(site: string) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const suggestion = await checkDeployment(process.argv[2] || 'https://smartest-state-navy.vercel.app')
-    console.log('Health, all four leaderboards, guest session, HTTPS fallback and live socket sync passed.')
+    console.log(
+      'Health, Overall, all four quiz boards, guest session, HTTPS fallback and live socket sync passed.',
+    )
     console.log(
       suggestion
         ? 'Region hint received for ' + suggestion

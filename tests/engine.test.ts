@@ -60,6 +60,7 @@ test('Sessions and messages accept only valid guest IDs, teams and answers', () 
     { type: 'answer', id: randomUUID(), round: 0, choice: -1 },
     { type: 'join', mode: 'live', lang: 'en', team: '__proto__' },
     { type: 'join', mode: 'live', lang: 'en', team: 'KL', quiz: 'other' },
+    { type: 'join', mode: 'live', lang: 'en', team: 'KL', quiz: 'overall' },
     { type: 'answer', id: 'invalid', round: 0, choice: 0 },
   ]) {
     assert.throws(() => parseAction(JSON.stringify(a)))
@@ -295,6 +296,7 @@ const record = (team: string, players: number, played: number, wins: number, dra
   team,
   players,
   played,
+  totalPoints: 0,
   wins,
   draws,
   accuracy: { maths: 0, gk: 0, logic: 0 },
@@ -335,6 +337,20 @@ test('Five players AND ten matches qualify a team. Each group sorts by adjusted 
   const leader = table[0]
   assert.deepEqual([leader.wins, leader.losses, leader.draws, leader.winPercentage], [5, 3, 2, 50])
   assert.equal(leader.score.toFixed(1), '53.3')
+})
+
+test('More accumulated points do not outrank better combined results', () => {
+  const rows = rank([
+    { ...record('MP', 8, 20, 10), totalPoints: 15000 },
+    { ...record('KA', 5, 10, 6, 1), totalPoints: 4150 },
+  ])
+  assert.deepEqual(
+    rows.map((r) => [r.team, r.score]),
+    [
+      ['KA', 55],
+      ['MP', 50],
+    ],
+  )
 })
 
 test('Rank up to 5 matches per pair and 25 per player each IST day', async () => {

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+import { calendar } from '../server/src/engine.js'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fixture, login, connect } from './fixture.js'
@@ -291,6 +293,81 @@ test('Solo starts immediately, leaves the team open, stays unranked and never di
     )
   } finally {
     clients.forEach((c) => c.close())
+    await stop()
+  }
+})
+
+test('Overall pools ranked results by team and week and counts repeat players once across quizzes', async () => {
+  const {
+    db,
+    ports: [port],
+    stop,
+  } = await fixture()
+  const { season, previous } = calendar(Date.now())
+  const boards = async (query: string): Promise<Board> => {
+    const r = await fetch('http://127.0.0.1:' + port + '/api/rankings?quiz=' + query)
+    assert.equal(r.status, 200)
+    return r.json()
+  }
+  try {
+    const players = Array.from({ length: 5 }, () => randomUUID())
+    const opponents = Array.from({ length: 4 }, () => randomUUID())
+    // Ten matches across four queues. One profile plays in every category.
+    const quizzes = ['maths', 'sprint', 'gk', 'mixed', 'gk', 'mixed', 'maths', 'gk', 'sprint', 'maths']
+    for (const [i, quiz] of [...quizzes, 'maths', 'mixed'].entries()) {
+      const match = randomUUID()
+      const week = i === 11 ? previous : season
+      const a = players[i < 4 ? 0 : (i - 3) % 5]
+      const b = opponents[i % 4]
+      const result = i < 6 ? 2 : i === 6 ? 1 : 0
+      const attempts = quiz === 'sprint' ? 12 : 5
+      const correct =
+        quiz === 'sprint' ? [8, 0, 0] : quiz === 'maths' ? [3, 0, 0] : quiz === 'gk' ? [0, 3, 0] : [1, 1, 1]
+      await db.query(
+        "insert into championship.matches(id,state,deck,finished_at) values ($1,'{}','[]',now())",
+        [match],
+      )
+      await db.query(
+        `insert into championship.results(match_id,player,opponent,team,season,day,ranked,quiz,outcome,maths,gk,logic,attempts,speed_bonus)
+         values ($1,$2,$3,'KA',$4,$4,$5,$6,$7,$8,$9,$10,$11,15),
+                ($1,$3,$2,'MP',$4,$4,$5,$6,2-$7,$8,$9,$10,$11,5)`,
+        [match, a, b, week, i !== 10, quiz, result, ...correct, attempts],
+      )
+    }
+    const all = await boards('overall')
+    assert.equal(all.quiz, 'overall')
+    assert.equal(all.season, season)
+    assert.equal(all.rows.length, 2)
+    const ka = all.rows.find((r) => r.team === 'KA')!
+    const mp = all.rows.find((r) => r.team === 'MP')!
+    assert.deepEqual(
+      [ka.players, ka.played, ka.wins, ka.draws, ka.losses, ka.qualified],
+      [5, 10, 6, 1, 3, true],
+    )
+    assert.deepEqual([mp.players, mp.played, mp.qualified], [4, 10, false])
+    assert.equal(ka.score, 55)
+    assert.equal(ka.totalPoints, 4150)
+    assert.equal(mp.totalPoints, 4050)
+    assert.deepEqual(ka.accuracy, { maths: 63, gk: 58, logic: 100 })
+    const prior = await boards('overall&season=previous')
+    assert.equal(prior.season, previous)
+    assert.deepEqual(
+      prior.rows.map((r) => r.played),
+      [1, 1],
+    )
+    assert.equal(prior.rows.find((r) => r.team === 'KA')?.totalPoints, 315)
+    const categories = await Promise.all(['maths', 'sprint', 'gk', 'mixed'].map(boards))
+    const kaByQuiz = categories.map((b) => b.rows.find((r) => r.team === 'KA')!)
+    assert.deepEqual(
+      kaByQuiz.map((r) => r.played),
+      [3, 2, 3, 2],
+    )
+    assert.equal(
+      kaByQuiz.reduce((n, r) => n + r.totalPoints, 0),
+      ka.totalPoints,
+    )
+    assert.ok(kaByQuiz.every((r) => !r.qualified))
+  } finally {
     await stop()
   }
 })

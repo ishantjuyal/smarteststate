@@ -1,10 +1,11 @@
 import type { PoolClient } from 'pg'
 import {
+  basePoints,
   dailyRankedLimits,
   qualification,
   teams,
   type Board,
-  type Quiz,
+  type RankingScope,
   type TeamRecord,
   type Standing,
   type Reason,
@@ -106,15 +107,19 @@ export async function record(db: PoolClient, games: Match[]) {
     [JSON.stringify(entries)],
   )
 }
-async function standings(season: string, quiz: Quiz): Promise<Board> {
+async function standings(season: string, quiz: RankingScope): Promise<Board> {
+  // Group the original ranked results once per team. A profile can play several
+  // quizzes in one week and must count only once toward that team's qualification.
   const { rows } = await pool.query(
     `select team, count(*)::int played,count(distinct player)::int players,
     count(*) filter(where outcome=2)::int wins, count(*) filter(where outcome=1)::int draws,
-    case when quiz='sprint' then 100.0*sum(maths)/nullif(sum(attempts),0)
-      else avg(maths)*case when quiz='maths' then 20 else 50 end end maths,
-    avg(gk)*case when quiz='gk' then 20 else 50 end gk, avg(logic)*100 logic
-    from championship.results where season=$1 and quiz=$2 and ranked group by team,quiz`,
-    [season, quiz],
+    sum((maths+gk+logic)*$3::int + speed_bonus) total_points,
+    100.0*sum(maths)/nullif(sum(case quiz when 'mixed' then 2 when 'gk' then 0 else attempts end),0) maths,
+    100.0*sum(gk)/nullif(sum(case quiz when 'mixed' then 2 when 'gk' then 5 else 0 end),0) gk,
+    100.0*sum(logic)/nullif(count(*) filter(where quiz='mixed'),0) logic
+    from championship.results where season=$1 and ranked and ($2::text is null or quiz=$2)
+    group by team`,
+    [season, quiz === 'overall' ? null : quiz, basePoints],
   )
   return {
     season,
@@ -122,10 +127,11 @@ async function standings(season: string, quiz: Quiz): Promise<Board> {
     previous: calendar(now()).previous,
     qualification,
     rows: rank(
-      rows.map(({ team, played, players, wins, draws, maths, gk, logic }) => ({
+      rows.map(({ team, played, players, wins, draws, total_points, maths, gk, logic }) => ({
         team,
         played,
         players,
+        totalPoints: Number(total_points),
         wins,
         draws,
         accuracy: { maths: Math.round(maths), gk: Math.round(gk), logic: Math.round(logic) },
@@ -134,7 +140,7 @@ async function standings(season: string, quiz: Quiz): Promise<Board> {
   }
 }
 const cached = new Map<string, { until: number; pending: Promise<Board> }>()
-export function board(previous: boolean, quiz: Quiz = 'mixed') {
+export function board(previous: boolean, quiz: RankingScope = 'mixed') {
   const season = calendar(now())[previous ? 'previous' : 'season']
   const key = season + ':' + quiz
   const entry = cached.get(key)

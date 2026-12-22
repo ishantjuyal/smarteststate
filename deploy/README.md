@@ -20,7 +20,7 @@ Open the [Supabase Table Editor](https://supabase.com/dashboard/project/guhkbiel
 
 Each live game contributes up to two player results. A game that runs to the end still saves both scores if someone answers nothing. It counts under **Missing answers** and stays out of **Ranked**. **Abandoned** counts games that stopped early. **Players** counts distinct guest profiles with results. **Visitor browsers** and **Live searches** use activity events, which can disappear if someone deletes a profile.
 
-Each weekly board counts only ranked matches in its quiz. Teams get a provisional number after one such match and qualify with at least 5 distinct guest profiles and 10 ranked matches in the same week. Qualified teams appear first. Within each group, teams sort by adjusted score, then player count and English team name. Win percentage is wins divided by matches. The adjusted score gives draws half credit and starts each team with the equivalent of 10 wins in 20 matches.
+The weekly Overall board combines all four quizzes. Per-quiz boards count ranked matches only in their category. For Overall, count a profile once for each team it represented during the week, even if the profile played in multiple categories. Points include recorded speed bonuses and are displayed separately from the adjusted score. Teams get a provisional number after one such match and qualify with at least 5 distinct guest profiles and 10 ranked matches in the same week. Qualified teams appear first. Within each group, teams sort by adjusted score, then player count and English team name. Win percentage is wins divided by matches. The adjusted score gives draws half credit and starts each team with the equivalent of 10 wins in 20 matches.
 
 The report is private to the database administrator and reads existing records on demand. Leave the schema off the public Data API.
 
@@ -63,7 +63,7 @@ From the project folder run `npm run check:deployment`. It checks the live produ
 
 - [Health](https://smartest-state-navy.vercel.app/api/health) should return `{"ready":true}`.
 - [Region hint](https://smartest-state-navy.vercel.app/api/geo) should return a team code or `null` when Vercel has no supported Indian region. A VPN or carrier gateway can affect the result.
-- [Standings](https://smartest-state-navy.vercel.app/api/rankings) should return a season and rows. A new database can have zero ranked results.
+- [Overall standings](https://smartest-state-navy.vercel.app/api/rankings?quiz=overall) should return a season and rows. A new database can have zero ranked results.
 - Use a regular and private window, choose two different teams and play a match. Refresh mid-round to confirm the selected answer is still present.
 
 If the site says the game server is unavailable, compare the gateway secret across the two production environments and check the Railway URL. If only live play fails, check the exact browser domain against `APP_ORIGIN`. Preview URLs need their own matching staging service. If Railway is unhealthy, check service logs, the session pooler address, database permissions and available connections. Never post credentials or full connection URLs in a support message.

@@ -76,6 +76,9 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await snap(b, 'landing-mobile')
     for (const p of [a, b]) {
       assert.equal(await p.locator('.quizzes [aria-pressed="true"]').innerText(), 'Maths')
+      assert.equal(await p.locator('.quizzes button').count(), 4)
+      assert.equal(await p.locator('.boardhead h2').innerText(), 'Overall rankings')
+      assert.equal(await p.locator('.board-quiz').innerText(), 'This week · All four quizzes')
       await p.getByRole('button', { name: 'Mixed', exact: true }).click()
       await p.getByText('2 maths · 2 India trivia · 1 logic').waitFor()
     }
@@ -139,6 +142,8 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     assert.match(await a.locator('.selectteam').innerText(), /Kerala/)
     assert.ok(await a.locator('.selectteam').isEnabled())
     await a.locator('.leaders .mine').getByText('Provisional').waitFor()
+    assert.match(await a.locator('.leaders .mine .leader-counts').innerText(), /1 player · 1 match/)
+    assert.match(await a.locator('.leaders .mine .leader-score').innerText(), /[\d,]+\spts/)
     assert.match(await a.locator('.leaders .mine').innerText(), /Provisional/)
     assert.match(
       await a.locator('.leaders .mine .leader-record').innerText(),
@@ -146,6 +151,8 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     )
     await a.locator('nav').getByText('Rankings').click()
     await a.locator('table tbody tr').first().waitFor()
+    assert.equal(await a.locator('.quizzes [aria-pressed="true"]').innerText(), 'Overall')
+    assert.equal(await a.locator('.quizzes button').count(), 5)
     assert.equal(await a.locator('table tbody tr').count(), 36)
     const active = a.locator('tbody tr[data-active="true"]')
     assert.deepEqual(await active.locator('.place').allTextContents(), ['1', '2'])
@@ -160,15 +167,21 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
       'Draws',
       'Win %',
       'Adjusted',
-      'Maths',
-      'Trivia',
-      'Logic',
+      'Total points',
     ])
+    assert.match(await active.first().locator('.total-points').innerText(), /^[\d,]+$/)
     const outcome = await active.first().locator('.record').allTextContents()
     assert.equal(Number(outcome[0]) + Number(outcome[1]) + Number(outcome[2]), 1)
     assert.equal(outcome[3], Number(outcome[0]) ? '100.0%' : '0.0%')
     assert.ok(await a.locator('.scroll').evaluate((el) => el.scrollWidth === el.clientWidth))
-    await snap(a, 'rankings')
+    await snap(a, 'overall-rankings')
+    await a.setViewportSize({ width: 320, height: 800 })
+    assert.ok(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    assert.match(await active.first().locator('.mobile-counts').innerText(), /pts/)
+    await snap(a, 'overall-mobile')
+    await a.getByRole('button', { name: 'Mixed', exact: true }).click()
+    await a.locator('thead').getByText('Logic').waitFor()
+    assert.deepEqual((await a.locator('thead th').allTextContents()).slice(-3), ['Maths', 'Trivia', 'Logic'])
     await a.setViewportSize({ width: 360, height: 800 })
     assert.ok(await a.locator('.scroll').evaluate((el) => el.scrollWidth === el.clientWidth))
     assert.ok(await active.first().locator('.record').last().isVisible())
@@ -180,6 +193,12 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await a.locator('thead').getByText('Accuracy').waitFor()
     assert.equal(await a.getByLabel('Season').inputValue(), '1')
     assert.equal(await active.count(), 0)
+    await a.getByRole('button', { name: 'Overall', exact: true }).click()
+    await a.locator('thead').getByText('Total points').waitFor()
+    assert.equal(await a.getByLabel('Season').inputValue(), '1')
+    assert.equal(await active.count(), 0)
+    await a.locator('nav').getByText('Play', { exact: true }).click()
+    assert.equal(await a.locator('.quizzes [aria-pressed="true"]').innerText(), 'Mixed')
     assert.deepEqual(tagRequests, [tag, tag, tag, tag]) // one explicit page reload
     assert.ok(sockets.length >= 3)
     for (const url of sockets) assert.equal(url, 'ws://localhost:' + ports[0] + '/api/play')

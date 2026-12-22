@@ -248,6 +248,17 @@ em {
 }
 .expanded .quizzes {
   margin: 20px 0 12px;
+  width: min(100%, 608px);
+  grid-template-columns: 1.1fr 1fr 1fr 1.48fr 1fr;
+}
+@media (max-width: 660px) {
+  .expanded .quizzes button svg {
+    display: none;
+  }
+  .expanded .quizzes button {
+    font-size: clamp(12px, 3.35vw, 15px);
+    line-height: 1.15;
+  }
 }
 .board-quiz {
   font-weight: 850;

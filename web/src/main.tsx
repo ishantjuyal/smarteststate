@@ -29,6 +29,7 @@ import {
   Zap,
   CheckCircle2,
   Users,
+  type LucideIcon,
 } from 'lucide-react'
 import {
   dailyRankedLimits,
@@ -38,8 +39,10 @@ import {
   sprintMs,
   wrongPauseMs,
   quizzes,
+  rankingScopes,
   isQuiz,
   type Quiz,
+  type RankingScope,
   qualification,
   teams,
   type Lang,
@@ -57,30 +60,39 @@ const labels = (lang: Lang) => (en: string, hi: string) => (lang === 'hi' ? hi :
 const name = (team: string, lang: Lang) => teams[team]?.[lang === 'hi' ? 1 : 0] || team
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
 const percent = (n?: number) => (n == null ? '—' : n.toFixed(1) + '%')
-function quizName(quiz: Quiz, lang: Lang) {
+function quizName(quiz: RankingScope, lang: Lang) {
   const l = labels(lang)
   return {
+    overall: l('Overall', 'समग्र'),
     maths: l('Maths', 'गणित'),
     sprint: l('Sprint', 'स्प्रिंट'),
     gk: l('India Trivia', 'भारत ट्रिविया'),
     mixed: l('Mixed', 'मिश्रित'),
   }[quiz]
 }
-function QuizPicker({
+function QuizPicker<T extends RankingScope>({
+  choices,
   quiz,
   lang,
   select,
   disabled,
 }: {
-  quiz: Quiz
+  choices: readonly T[]
+  quiz: T
   lang: Lang
-  select: (q: Quiz) => void
+  select: (q: T) => void
   disabled?: boolean
 }) {
   return (
     <div className="quizzes" role="group" aria-label={labels(lang)('Quiz category', 'क्विज़ श्रेणी')}>
-      {quizzes.map((q) => {
-        const Icon = { maths: Calculator, sprint: Zap, gk: BookOpen, mixed: Shuffle }[q]
+      {choices.map((q) => {
+        const Icon: LucideIcon = {
+          overall: Trophy,
+          maths: Calculator,
+          sprint: Zap,
+          gk: BookOpen,
+          mixed: Shuffle,
+        }[q]
         return (
           <button
             type="button"
@@ -149,23 +161,22 @@ function TeamBadge({ code }: { code: string }) {
 }
 
 function Standings({
-  quiz,
-  select,
   chosen,
   lang,
-  full,
   more,
   unconfigured,
 }: {
-  quiz: Quiz
-  select: (q: Quiz) => void
   lang: Lang
   chosen: string
-  full: boolean
-  more: () => void
+  more?: () => void
   unconfigured: boolean
 }) {
   const l = labels(lang)
+  const full = !more
+  const [quiz, select] = useState<RankingScope>('overall')
+  const overall = quiz === 'overall'
+  const totalPoints = (row: Standing) => row.totalPoints.toLocaleString('en-IN')
+  const pointLabel = (row: Standing) => `${totalPoints(row)}\u00a0${l('pts', 'अंक')}`
   const [previous, setPrevious] = useState(false)
   const [board, setBoard] = useState<Board>()
   const [failed, fail] = useState(false)
@@ -206,19 +217,24 @@ function Standings({
   if (chosen && !preview.includes(chosen)) preview.push(chosen)
   const status = (r: Standing) => (r.qualified ? l('Qualified', 'क्वालिफ़ाइड') : l('Provisional', 'अस्थायी'))
   const participation = (r?: Standing) =>
-    `${r?.players ?? 0} ${l(r?.players === 1 ? 'player' : 'players', 'खिलाड़ी')} · ${r?.played ?? 0} ${l(r?.played === 1 ? 'match' : 'matches', 'मैच')}`
+    `${r?.players ?? 0} ${l(r?.players === 1 ? 'player' : 'players', 'खिलाड़ी')} · ${r?.played ?? 0} ${l(r?.played === 1 ? 'match' : 'matches', 'मैच')}` +
+    (full && r && overall ? ` · ${pointLabel(r)}` : '')
   const columns = {
     wins: l('Wins', 'जीत'),
     losses: l('Losses', 'हार'),
     draws: l('Draws', 'ड्रॉ'),
     winPercentage: l('Win %', 'जीत %'),
     score: l('Adjusted', 'स्कोर'),
+    points: l('Total points', 'कुल अंक'),
     maths: l('Maths', 'गणित'),
     gk: l('Trivia', 'ट्रिविया'),
     logic: l('Logic', 'तर्क'),
   }
-  const categories: (keyof Standing['accuracy'])[] =
-    quiz === 'mixed' ? ['maths', 'gk', 'logic'] : [quiz === 'sprint' ? 'maths' : quiz]
+  const categories: (keyof Standing['accuracy'])[] = overall
+    ? []
+    : quiz === 'mixed'
+      ? ['maths', 'gk', 'logic']
+      : [quiz === 'sprint' ? 'maths' : quiz]
   const accuracyLabel = (key: keyof Standing['accuracy']) =>
     quiz === 'mixed' ? columns[key] : l('Accuracy', 'सटीकता')
   return (
@@ -226,8 +242,7 @@ function Standings({
       <div className="row boardhead">
         <h2>
           <Trophy />
-          {full ? l('State rankings', 'राज्य रैंकिंग') : l('Weekly rankings', 'साप्ताहिक रैंकिंग')}
-          {!full && <small className="board-quiz">{quizName(quiz, lang)}</small>}
+          {full ? l('State rankings', 'राज्य रैंकिंग') : l('Overall rankings', 'समग्र रैंकिंग')}
         </h2>
         {full ? (
           <select
@@ -247,8 +262,14 @@ function Standings({
           </button>
         )}
       </div>
+      {!full && (
+        <small className="board-quiz">
+          {l('This week · All four quizzes', 'इस सप्ताह · सभी चार क्विज़')}
+        </small>
+      )}
       {full && (
         <QuizPicker
+          choices={rankingScopes}
           quiz={quiz}
           lang={lang}
           select={(q) => {
@@ -289,6 +310,7 @@ function Standings({
                     <div className="leader-score">
                       <b>{r ? percent(r.score) : l('Unranked', 'बिना रैंक')}</b>
                       {r && <small>{columns.score}</small>}
+                      {r && <small>{pointLabel(r)}</small>}
                     </div>
                     <small className="leader-record">
                       {columns.wins} {r?.wins ?? 0} · {columns.losses} {r?.losses ?? 0} · {columns.draws}{' '}
@@ -302,6 +324,7 @@ function Standings({
           {full && (
             <p className="season">
               {l('Week of', 'सप्ताह शुरू')} {board.season} · IST
+              {overall && l(' · All four quizzes', ' · सभी चार क्विज़')}
             </p>
           )}
           {(full || !rows.some((r) => r.qualified)) && (
@@ -309,10 +332,15 @@ function Standings({
           )}
           {full && (
             <p className="fine">
-              {l(
-                'Qualified teams come first. Each group is sorted by adjusted score, which gives half credit for draws. Win % counts wins only.',
-                'क्वालिफ़ाइड टीमें पहले दिखती हैं। हर समूह का क्रम स्कोर से तय होता है। ड्रॉ को आधी जीत मानते हैं। जीत प्रतिशत में सिर्फ़ जीत गिनते हैं।',
-              )}
+              {overall
+                ? l(
+                    'Each ranked match counts once. Qualified teams come first, then adjusted score decides the order. Draws count as half a win. Total points include speed bonuses.',
+                    'हर रैंक वाला मैच एक बार गिना जाता है। क्वालिफ़ाइड टीमें पहले दिखती हैं, फिर क्रम स्कोर से तय होता है। ड्रॉ को आधी जीत मानते हैं। कुल अंकों में तेज़ी के अंक शामिल हैं।',
+                  )
+                : l(
+                    'Qualified teams come first. Each group is sorted by adjusted score, which gives half credit for draws. Win % counts wins only.',
+                    'क्वालिफ़ाइड टीमें पहले दिखती हैं। हर समूह का क्रम स्कोर से तय होता है। ड्रॉ को आधी जीत मानते हैं। जीत प्रतिशत में सिर्फ़ जीत गिनते हैं।',
+                  )}
             </p>
           )}
           {full && (
@@ -327,6 +355,7 @@ function Standings({
                     {(['wins', 'losses', 'draws', 'winPercentage', 'score'] as const).map((key) => (
                       <th key={key}>{columns[key]}</th>
                     ))}
+                    {overall && <th>{columns.points}</th>}
                     {categories.map((key) => (
                       <th key={key}>{accuracyLabel(key)}</th>
                     ))}
@@ -361,6 +390,7 @@ function Standings({
                         <td className="adjusted" data-label={columns.score}>
                           {percent(r?.score)}
                         </td>
+                        {overall && <td className="total-points">{r ? totalPoints(r) : '—'}</td>}
                         {categories.map((k) => (
                           <td key={k} className="accuracy" data-label={accuracyLabel(k)}>
                             {r ? r.accuracy[k] + '%' : '—'}
@@ -912,16 +942,7 @@ function App() {
       <main className="wrap">
         {home ? (
           page === 'board' ? (
-            <Standings
-              quiz={quiz}
-              select={selectQuiz}
-              chosen={chosen}
-              unconfigured={unconfigured}
-              key="full"
-              lang={lang}
-              full
-              more={() => {}}
-            />
+            <Standings chosen={chosen} unconfigured={unconfigured} lang={lang} />
           ) : (
             <>
               <section className="hero">
@@ -955,7 +976,13 @@ function App() {
                 </div>
                 <div className="actions">
                   <div className="quiz-choice">
-                    <QuizPicker quiz={quiz} select={selectQuiz} lang={lang} disabled={pending} />
+                    <QuizPicker
+                      choices={quizzes}
+                      quiz={quiz}
+                      select={selectQuiz}
+                      lang={lang}
+                      disabled={pending}
+                    />
                     <p aria-live="polite">
                       {quiz === 'sprint'
                         ? l(
@@ -1053,13 +1080,9 @@ function App() {
                 </div>
               </section>
               <Standings
-                quiz={quiz}
-                select={selectQuiz}
                 chosen={chosen}
                 unconfigured={unconfigured}
-                key={quiz}
                 lang={lang}
-                full={false}
                 more={() => {
                   setPage('board')
                   window.scrollTo(0, 0)
@@ -1196,8 +1219,8 @@ function App() {
             <p>
               <Zap />
               {l(
-                `Maths Sprint gives both players ${sprintMs / 1000}s to solve the same sequence at their own pace. A wrong answer pauses you for ${wrongPauseMs / 1000}s. Each quiz has separate rankings.`,
-                'गणित स्प्रिंट में दोनों खिलाड़ियों को एक ही क्रम में सवाल हल करने के लिए 60 सेकंड मिलते हैं। गलत जवाब पर 3 सेकंड रुकना होगा। हर श्रेणी की अलग रैंकिंग है।',
+                `Maths Sprint gives both players ${sprintMs / 1000}s to solve the same sequence at their own pace. A wrong answer pauses you for ${wrongPauseMs / 1000}s. Ranked matches count toward both your quiz and Overall.`,
+                'गणित स्प्रिंट में दोनों खिलाड़ियों को एक ही क्रम में सवाल हल करने के लिए 60 सेकंड मिलते हैं। गलत जवाब पर 3 सेकंड रुकना होगा। रैंक वाले मैच अपनी श्रेणी और समग्र रैंकिंग दोनों में गिने जाते हैं।',
               )}
             </p>
             <p>

@@ -42,6 +42,10 @@ export type Category = 'maths' | 'gk' | 'logic'
 export const quizzes = ['maths', 'sprint', 'gk', 'mixed'] as const
 export type Quiz = (typeof quizzes)[number]
 export const isQuiz = (v: unknown): v is Quiz => quizzes.some((q) => q === v)
+// Overall is a rankings filter only. It must never create a fifth matchmaking queue.
+export const rankingScopes = ['overall', ...quizzes] as const
+export type RankingScope = (typeof rankingScopes)[number]
+export const isRankingScope = (v: unknown): v is RankingScope => v === 'overall' || isQuiz(v)
 export const durations: Record<Category, number> = { maths: 25_000, gk: 20_000, logic: 30_000 }
 export const sprintMs = 60_000
 export const wrongPauseMs = 3000
@@ -91,6 +95,7 @@ export type TeamRecord = {
   team: string
   players: number
   played: number
+  totalPoints: number
   wins: number
   draws: number
   accuracy: Record<Category, number>
@@ -103,7 +108,7 @@ export type Standing = TeamRecord & {
   score: number
 }
 export type Board = {
-  quiz: Quiz
+  quiz: RankingScope
   season: string
   previous: string
   qualification: typeof qualification

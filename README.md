@@ -1,6 +1,6 @@
 # Smartest State
 
-Play for one of 36 Indian states and union territories. Choose Maths (the default), Maths Sprint, India Trivia or Mixed. Each quiz has its own matchmaking queue and weekly standings. Earlier GK results stay in India Trivia under the existing `gk` key. After your first live search, you can confirm one team change per week across all quizzes. The allowance resets Monday at 00:00 IST. Previous results stay with the team you represented in that match.
+Play for one of 36 Indian states and union territories. Choose Maths (the default), Maths Sprint, India Trivia or Mixed. Each quiz has its own matchmaking queue and weekly standings. The homepage and Rankings default to Overall, which combines all four quizzes. Browsing results never changes the selected quiz for play. Earlier GK results stay in India Trivia under the existing `gk` key. After your first live search, you can confirm one team change per week across all quizzes. The allowance resets Monday at 00:00 IST. Previous results stay with the team you represented in that match.
 
 ## Run locally
 
@@ -58,7 +58,7 @@ Maths offers five problems that increase in difficulty. India Trivia alternates 
 
 Maths Sprint gives both players the same generated sequence and one shared 60-second clock. Players advance independently. A wrong answer pauses that player for three seconds. The server extends the sequence in blocks of 12. Sprint accuracy counts submitted answers only.
 
-In all quizzes a correct answer earns 100 points plus 10 within five seconds or 5 within ten seconds. A wrong answer earns zero. The player with more correct answers wins, then the higher speed bonus, then the lower total time on correct answers. Times within half a second are a draw when both other measures tie. State standings still use match results.
+In all quizzes a correct answer earns 100 points plus 10 within five seconds or 5 within ten seconds. A wrong answer earns zero. The player with more correct answers wins, then the higher speed bonus, then the lower total time on correct answers. Times within half a second are a draw when both other measures tie. The weekly Overall board pools ranked match results by state. It applies the same adjusted score once to the combined win, draw and match counts. Each profile counts once per state across categories. Total points show 100 per correct answer plus each recorded speed bonus. They do not determine rank. Historical results from before speed bonuses contribute base points only.
 
 Fresh live, bot and solo games use up to 500 recently played prompts per guest to reduce repeats at the start of a match. When a trivia difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Older clients can finish recorded games, which replay an earlier ranked opponent’s picks and timing on the same questions.
 

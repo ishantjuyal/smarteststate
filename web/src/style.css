@@ -99,6 +99,10 @@ td small:not(.mobile-counts) {
 .adjusted {
   font-weight: 950;
 }
+.total-points {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .accuracy,
 tr[data-active='false']:not(.mine) td {
   color: var(--muted);
@@ -438,6 +442,7 @@ h3 {
     font-size: 17px;
   }
   .expanded .count,
+  .expanded .total-points,
   .expanded tr[data-active='false'] .accuracy,
   .expanded tr[data-active='false'] .adjusted::before {
     display: none;

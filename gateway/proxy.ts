@@ -1,5 +1,5 @@
 import { isIP } from 'node:net'
-import { isQuiz } from '../shared/game.js'
+import { isRankingScope } from '../shared/game.js'
 
 type Endpoint = 'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event' | 'action'
 const privateHeaders = { 'Cache-Control': 'private, no-store' }
@@ -32,7 +32,7 @@ export async function forward(request: Request, endpoint: Endpoint) {
   if (endpoint === 'rankings' && url.searchParams.get('season') === 'previous')
     target.searchParams.set('season', 'previous')
   const quiz = url.searchParams.get('quiz')
-  if (endpoint === 'rankings' && isQuiz(quiz)) target.searchParams.set('quiz', quiz)
+  if (endpoint === 'rankings' && isRankingScope(quiz)) target.searchParams.set('quiz', quiz)
   if (endpoint === 'event') {
     for (const name of ['kind', 'team', 'lang', 'mode']) {
       const value = url.searchParams.get(name)

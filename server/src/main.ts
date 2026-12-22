@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { equalSecret, sessionAuth } from './auth.js'
 import { WebSocket, WebSocketServer } from 'ws'
 import pg from 'pg'
-import { isQuiz, teams, type Message, type View } from '../../shared/game.js'
+import { isRankingScope, teams, type Message, type View } from '../../shared/game.js'
 import { prod, pool, config } from './db.js'
 import { now, calendar } from './engine.js'
 import { locationHint } from '../../shared/location.js'
@@ -79,7 +79,7 @@ const server = createServer(async (req, res) => {
       return send(403, { error: 'gateway' })
     if (get && url.pathname === '/api/rankings') {
       const quiz = url.searchParams.get('quiz')
-      if (quiz !== null && !isQuiz(quiz)) return send(400, { error: 'invalid' })
+      if (quiz !== null && !isRankingScope(quiz)) return send(400, { error: 'invalid' })
       const data = await board(url.searchParams.get('season') === 'previous', quiz ?? 'mixed')
       res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10')
       return send(200, data)
