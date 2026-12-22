@@ -19,10 +19,11 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
   const issues: string[] = []
   const tagRequests: string[] = []
   async function open(region: string, width: number) {
-    const p = await browser!.newPage({
+    const context = await browser!.newContext({
       viewport: { width, height: 850 },
       extraHTTPHeaders: { 'x-vercel-ip-country': 'IN', 'x-vercel-ip-country-region': region },
     })
+    const p = await context.newPage()
     // Exercise the real loader without sending test traffic to analytics.
     await p.route('https://www.googletagmanager.com/**', (route) => {
       tagRequests.push(route.request().url())
@@ -54,7 +55,7 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await offline.getByText('Play is unavailable until the game server is connected.').waitFor()
     assert.match(await offline.locator('.selectteam').innerText(), /Delhi/)
     assert.ok(await offline.locator('.primary').isDisabled())
-    await offline.close()
+    await offline.context().close()
     process.env.GAME_SERVER_URL = gameHost
     assert.equal((await fetch(gameHost + '/api/session')).status, 403)
     assert.equal(await checkDeployment(base), null)
@@ -70,6 +71,11 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await b.evaluate(() => document.fonts.ready)
     await snap(a, 'landing')
     await snap(b, 'landing-mobile')
+    for (const p of [a, b]) {
+      assert.equal(await p.locator('.quizzes [aria-pressed="true"]').innerText(), 'Maths')
+      await p.getByRole('button', { name: 'Mixed', exact: true }).click()
+      await p.getByText('2 maths · 2 India GK · 1 logic').waitFor()
+    }
     assert.match(await a.locator('.selectteam').innerText(), /Maharashtra/)
     await a.locator('.selectteam').click()
     await a.locator('.search input').fill('Kerala')
@@ -83,6 +89,21 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
       await a.locator('.answers button:enabled').first().waitFor()
       await b.locator('.answers button:enabled').first().waitFor()
       assert.equal(await a.locator('.answers button').count(), 4)
+      // A pointer parked over the previous pick must not preselect the next round.
+      const answers = a.locator('.answers button')
+      await answers.first().hover()
+      const answerColors = () =>
+        answers.evaluateAll(async (items) => {
+          // Read the final colors, even if the lock appeared during the background transition.
+          await Promise.all(items.flatMap((el) => el.getAnimations().map((animation) => animation.finished)))
+          return items.map((el) => {
+            const style = getComputedStyle(el)
+            return style.backgroundColor + ' ' + style.borderColor
+          })
+        })
+      assert.equal(new Set(await answerColors()).size, 1)
+      assert.equal(await a.locator('.answers .selected').count(), 0)
+      assert.equal(await b.locator('.answers .selected').count(), 0)
       assert.doesNotMatch(await b.locator('h3').innerText(), /[ऀ-ॿ]/)
       assert.equal(await b.locator('h3').innerText(), await a.locator('h3').innerText())
       assert.deepEqual(
@@ -97,6 +118,12 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
         await a.locator('.selected').waitFor()
         assert.equal(await b.locator('.right').count(), 0)
       } else await a.locator('.answers button').first().click()
+      await a.locator('.answers .selected svg').waitFor()
+      const [locked, ...others] = await answerColors()
+      assert.equal(new Set(others).size, 1)
+      assert.notEqual(locked, others[0])
+      assert.equal(await b.locator('.answers .selected').count(), 0)
+      assert.equal(await b.locator('.answers .right').count(), 0)
       await b.locator('.answers button').last().click()
       await Promise.all([a, b].map((p) => p.locator('.right').waitFor()))
       assert.equal(await a.locator('.right b').innerText(), await b.locator('.right b').innerText())
@@ -146,6 +173,10 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await a.getByLabel('Season').selectOption('1')
     await a.locator('table tbody tr').first().waitFor()
     assert.equal(await active.count(), 0)
+    await a.getByRole('button', { name: 'India GK', exact: true }).click()
+    await a.locator('thead').getByText('Accuracy').waitFor()
+    assert.equal(await a.getByLabel('Season').inputValue(), '1')
+    assert.equal(await active.count(), 0)
     assert.deepEqual(tagRequests, [tag, tag, tag, tag]) // one explicit page reload
     assert.ok(sockets.length >= 3)
     for (const url of sockets) assert.equal(url, 'ws://localhost:' + ports[0] + '/api/play')
@@ -169,6 +200,67 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
       (await a.context().cookies(base + '/api/session')).filter((c) => c.name === 'state_guest').length,
       0,
     )
+    // A network blocking direct sockets must still support a complete GK-only
+    // game against a player with a normal connection, including fast reveals.
+    const c = await open('MH', 360)
+    const d = await open('KL', 900)
+    await c.route('**/api/ticket', (route) => route.abort())
+    for (const p of [c, d]) {
+      await p.getByRole('button', { name: 'India GK', exact: true }).click()
+      await p.locator('.primary').click()
+    }
+    for (let round = 0; round < 5; round++) {
+      await Promise.all([c, d].map((p) => p.locator('.answers button:enabled').first().waitFor()))
+      assert.equal(await c.locator('h3').innerText(), await d.locator('h3').innerText())
+      assert.match(await c.locator('.panel').innerText(), /India GK/)
+      await c.locator('.answers button').last().click()
+      await c.locator('.answers .selected').waitFor()
+      await d.locator('.answers button').first().click()
+      await Promise.all([c, d].map((p) => p.locator('.right').waitFor({ timeout: 3000 })))
+    }
+    await c.getByText('Play again').waitFor()
+    await c.getByText('Back home').click()
+    await c.locator('.selectteam').waitFor()
+    assert.equal(await c.locator('.quizzes [aria-pressed="true"]').innerText(), 'India GK')
+    await c.getByRole('button', { name: 'Maths', exact: true }).click()
+    await c.locator('.practice').click()
+    await c.locator('.answers button:enabled').first().waitFor()
+    assert.match(await c.locator('.panel').innerText(), /Mental maths/)
+    const e = await open('GA', 390)
+    await e.locator('.primary').click()
+    await e.getByText('Finding an opponent').waitFor()
+    const offer = e.getByRole('button', { name: 'Play a bot · Unranked' })
+    assert.equal(await offer.count(), 0)
+    await offer.waitFor({ timeout: 19000 })
+    await snap(e, 'bot-offer')
+    await offer.click()
+    await e.getByText('Bot match · Unranked').waitFor()
+    await e.locator('.answers button:enabled').first().click()
+    await e.locator('.answers .right').waitFor({ timeout: 10000 })
+    assert.match(await e.locator('.feedback').innerText(), /Bot/)
+    // Two tabs share a guest. The older tab must recover if the newer one
+    // reserved a different team while its state picker was open.
+    const f = await open('KA', 390)
+    await f.locator('.primary:enabled').waitFor()
+    const otherTab = await f.context().newPage()
+    await otherTab.route('https://www.googletagmanager.com/**', (route) =>
+      route.fulfill({ contentType: 'application/javascript', body: '' }),
+    )
+    await otherTab.goto(base)
+    await otherTab.locator('.selectteam').click()
+    await otherTab.locator('.search input').fill('Gujarat')
+    await otherTab.locator('.teamlist button').click()
+    await f.locator('.selectteam').click()
+    await f.locator('.search input').fill('Odisha')
+    await f.locator('.teamlist button').click()
+    await f.locator('.primary').click()
+    await f.getByText('Cancel search').click()
+    await f.locator('.selectteam:disabled').waitFor()
+    await otherTab.locator('.primary').click()
+    await otherTab.locator('.selectteam:disabled').getByText('Odisha').waitFor({ timeout: 5000 })
+    await otherTab.locator('.primary').click()
+    await otherTab.getByText('Finding an opponent').waitFor({ timeout: 5000 })
+    await otherTab.getByText('Cancel search').click()
     assert.deepEqual(issues, [])
   } finally {
     await browser?.close()

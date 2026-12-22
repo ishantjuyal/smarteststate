@@ -7,6 +7,7 @@ import * as ticket from '../api/ticket.js'
 import * as rankings from '../api/rankings.js'
 import * as event from '../api/event.js'
 import * as report from '../api/report.js'
+import * as action from '../api/action.js'
 
 type Route = (request: Request) => Response | Promise<Response>
 const handlers: Record<string, Record<string, Route>> = {
@@ -17,6 +18,7 @@ const handlers: Record<string, Record<string, Route>> = {
   '/api/rankings': rankings,
   '/api/event': event,
   '/api/report': report,
+  '/api/action': action,
 }
 
 // Exercise the actual Vercel handlers before Vite's development proxy.

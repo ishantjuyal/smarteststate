@@ -188,6 +188,18 @@ textarea {
 .panel h2 {
   font-size: 32px;
 }
+.bot-offer {
+  width: min(100%, 390px);
+  display: grid;
+  gap: 18px;
+  font-size: 15px;
+  color: #d4dff7;
+  text-wrap: balance;
+}
+.bot-offer .primary {
+  font-size: 19px;
+  min-height: 56px;
+}
 .matchup,
 .stat {
   width: 100%;
@@ -284,7 +296,6 @@ h3 {
   border-radius: 8px;
   font-size: 14px;
 }
-.answers button:not(:disabled):hover,
 .answers .selected {
   background: #493627;
   border-color: var(--orange);

@@ -1,9 +1,17 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import type { Card } from './questions.js'
 export { deck, type Card } from './questions.js'
-import type { Category, Lang, MatchView, Mode, Reason, Score } from '../../shared/game.js'
+import {
+  durations,
+  type Lang,
+  type MatchView,
+  type Mode,
+  type Quiz,
+  type Reason,
+  type Score,
+} from '../../shared/game.js'
 
-export const durations: Record<Category, number> = { maths: 18000, gk: 12000, logic: 20000 }
+export { durations }
 export const now = () => Math.floor(performance.timeOrigin + performance.now())
 const dayMs = 86400000
 export function calendar(ms: number) {
@@ -21,6 +29,7 @@ export type Picked = { option: number; ms: number }
 export type Game = {
   id: string
   mode: Mode
+  quiz: Quiz
   season: string
   players: Player[]
   phase: MatchView['phase']
@@ -34,16 +43,24 @@ export type Game = {
   scores: Score[]
   reason?: Reason
   replay?: (Picked | null)[]
+  botPick?: Picked
 }
-export function createGame(players: Player[], mode: Mode, season: string, time: number): Game {
+export function createGame(
+  players: Player[],
+  mode: Mode,
+  season: string,
+  time: number,
+  quiz: Quiz = 'mixed',
+): Game {
   return {
     id: randomUUID(),
     season,
     mode,
+    quiz,
     players,
     phase: 'paired',
     round: 0,
-    ready: players.map(() => false),
+    ready: players.map((_, i) => mode === 'bot' && i === 1),
     starts: 0,
     due: time + 12000,
     begin: 0,
@@ -63,6 +80,24 @@ function open(g: Game, cards: Card[], time: number) {
   if (!g.begin) g.begin = g.starts
   g.due = g.starts + durations[cards[g.round].category]
   g.picks.push(g.players.map(() => null))
+  if (g.mode === 'bot') {
+    // Decide once before any human answer. Persist the decision for reconnects
+    // and server restarts, and keep it out of both players' public views.
+    const { level, answer } = cards[g.round]
+    const accuracy = { E: 70, M: 50, H: 30 }[level]
+    const option = randomInt(100) < accuracy ? answer : (answer + randomInt(1, 4)) % 4
+    const ms = { E: 2000, M: 3000, H: 4000 }[level] + randomInt(4001)
+    g.botPick = { option, ms }
+  }
+}
+// A bot's turn wakes the same worker as any other deadline. Never shorten
+// the human player's answer window or expose the scheduled time to clients.
+export function nextDeadline(g: Game) {
+  if (g.phase === 'round' && g.botPick && !g.picks[g.round][1]) return g.starts + g.botPick.ms
+  return g.due
+}
+function lockBot(g: Game, time: number) {
+  if (g.botPick && time >= g.starts + g.botPick.ms) g.picks[g.round][1] = g.botPick
 }
 function reveal(g: Game, cards: Card[], time: number) {
   const picks = g.picks[g.round]
@@ -74,6 +109,7 @@ function reveal(g: Game, cards: Card[], time: number) {
     }
   })
   g.phase = 'reveal'
+  delete g.botPick
   g.due = time + 2000
   g.end = time
 }
@@ -96,10 +132,15 @@ export function answer(g: Game, cards: Card[], side: number, round: number, opti
   )
     return false
   g.picks[round][side] = { option, ms: time - g.starts }
+  lockBot(g, time)
   if (g.replay || g.picks[round].every(Boolean)) reveal(g, cards, time)
   return true
 }
 export function advance(g: Game, cards: Card[], time: number) {
+  if (g.phase === 'round' && g.botPick) {
+    lockBot(g, time)
+    if (g.picks[g.round].every(Boolean)) return reveal(g, cards, time)
+  }
   if (time < g.due) return
   if (g.phase === 'paired') g.phase = 'aborted'
   else if (g.phase === 'round') reveal(g, cards, time)
@@ -124,12 +165,13 @@ export function view(g: Game, cards: Card[], side: number): MatchView {
     season,
     phase,
     lang,
+    quiz: g.quiz ?? 'mixed',
     round,
     starts,
     due,
     reason,
     category: card.category,
-    duration: durations[card.category],
+    duration: phase === 'round' ? due - starts : durations[card.category],
     scores: order.map((i) => g.scores[i]),
     teams: order.map((i) => g.players[i].team),
     choice: g.picks[round]?.[side]?.option ?? null,

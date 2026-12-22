@@ -22,14 +22,21 @@ import {
   LockKeyhole,
   RotateCcw,
   BookOpen,
+  Bot,
   Brain,
   Calculator,
+  Shuffle,
   Play,
   Zap,
   CheckCircle2,
   Users,
 } from 'lucide-react'
 import {
+  durations,
+  botWaitMs,
+  quizzes,
+  isQuiz,
+  type Quiz,
   qualification,
   teams,
   type Lang,
@@ -48,6 +55,41 @@ const labels = (lang: Lang) => (en: string, hi: string) => (lang === 'hi' ? hi :
 const name = (team: string, lang: Lang) => teams[team]?.[lang === 'hi' ? 1 : 0] || team
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
 const percent = (n?: number) => (n == null ? '—' : n.toFixed(1) + '%')
+function quizName(quiz: Quiz, lang: Lang) {
+  const l = labels(lang)
+  return { maths: l('Maths', 'गणित'), gk: l('India GK', 'भारत ज्ञान'), mixed: l('Mixed', 'मिश्रित') }[quiz]
+}
+function QuizPicker({
+  quiz,
+  lang,
+  select,
+  disabled,
+}: {
+  quiz: Quiz
+  lang: Lang
+  select: (q: Quiz) => void
+  disabled?: boolean
+}) {
+  return (
+    <div className="quizzes" role="group" aria-label={labels(lang)('Quiz category', 'क्विज़ श्रेणी')}>
+      {quizzes.map((q) => {
+        const Icon = { maths: Calculator, gk: BookOpen, mixed: Shuffle }[q]
+        return (
+          <button
+            type="button"
+            key={q}
+            aria-pressed={q === quiz}
+            disabled={disabled}
+            onClick={() => select(q)}
+          >
+            <Icon aria-hidden="true" />
+            {quizName(q, lang)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 const rankRule = (lang: Lang, minimum = qualification) =>
   labels(lang)(
     `Your first eligible live match earns a provisional rank. Your team qualifies with ${minimum.players} different players and ${minimum.matches} ranked matches in the same week.`,
@@ -100,12 +142,16 @@ function TeamBadge({ code }: { code: string }) {
 }
 
 function Standings({
+  quiz,
+  select,
   chosen,
   lang,
   full,
   more,
   unconfigured,
 }: {
+  quiz: Quiz
+  select: (q: Quiz) => void
   lang: Lang
   chosen: string
   full: boolean
@@ -121,9 +167,12 @@ function Standings({
     let alive = true
     async function get() {
       try {
-        const r = await fetch('/api/rankings' + (previous ? '?season=previous' : ''))
+        const r = await fetch('/api/rankings?quiz=' + quiz + (previous ? '&season=previous' : ''), {
+          signal: AbortSignal.timeout(9000),
+        })
         if (!r.ok) throw Error()
         const data = await r.json()
+        if ((data.quiz ?? 'mixed') !== quiz) throw Error()
         if (alive) {
           setBoard(data)
           fail(false)
@@ -140,7 +189,7 @@ function Standings({
       alive = false
       clearInterval(timer)
     }
-  }, [previous, unconfigured])
+  }, [previous, unconfigured, quiz])
   const rows = board?.rows || []
   const sorted = [
     ...rows.map((r) => r.team),
@@ -161,12 +210,16 @@ function Standings({
     gk: l('India GK', 'भारत'),
     logic: l('Logic', 'तर्क'),
   }
+  const categories = quiz === 'mixed' ? (['maths', 'gk', 'logic'] as const) : [quiz]
+  const accuracyLabel = (key: keyof Standing['accuracy']) =>
+    quiz === 'mixed' ? columns[key] : l('Accuracy', 'सटीकता')
   return (
     <section className={'standings ' + (full ? 'expanded' : '')}>
       <div className="row boardhead">
         <h2>
           <Trophy />
           {full ? l('State rankings', 'राज्य रैंकिंग') : l('Weekly rankings', 'साप्ताहिक रैंकिंग')}
+          {!full && <small className="board-quiz">{quizName(quiz, lang)}</small>}
         </h2>
         {full ? (
           <select
@@ -186,6 +239,19 @@ function Standings({
           </button>
         )}
       </div>
+      {full && (
+        <QuizPicker
+          quiz={quiz}
+          lang={lang}
+          select={(q) => {
+            if (q !== quiz) {
+              setBoard(undefined)
+              fail(false)
+              select(q)
+            }
+          }}
+        />
+      )}
       {unconfigured ? (
         <p>
           {l('Standings will appear when the game server is connected.', 'सर्वर जुड़ने पर रैंकिंग दिखेगी।')}
@@ -250,8 +316,11 @@ function Standings({
                     <th>{l('Team', 'टीम')}</th>
                     <th>{l('Players', 'खिलाड़ी')}</th>
                     <th>{l('Matches', 'मैच')}</th>
-                    {Object.entries(columns).map(([key, label]) => (
-                      <th key={key}>{label}</th>
+                    {(['wins', 'losses', 'draws', 'winPercentage', 'score'] as const).map((key) => (
+                      <th key={key}>{columns[key]}</th>
+                    ))}
+                    {categories.map((key) => (
+                      <th key={key}>{accuracyLabel(key)}</th>
                     ))}
                   </tr>
                 </thead>
@@ -284,8 +353,8 @@ function Standings({
                         <td className="adjusted" data-label={columns.score}>
                           {percent(r?.score)}
                         </td>
-                        {(['maths', 'gk', 'logic'] as const).map((k) => (
-                          <td key={k} className="accuracy" data-label={columns[k]}>
+                        {categories.map((k) => (
+                          <td key={k} className="accuracy" data-label={accuracyLabel(k)}>
                             {r ? r.accuracy[k] + '%' : '—'}
                           </td>
                         ))}
@@ -324,11 +393,18 @@ function Game({
   const l = labels(lang)
   const [copied, setCopied] = useState(false)
   const solo = v.mode === 'practice'
+  const bot = v.mode === 'bot'
+  const rival = bot
+    ? l('Bot', 'बॉट')
+    : v.mode === 'recorded'
+      ? l('Recorded', 'रिकॉर्डिंग')
+      : l('Opponent', 'प्रतिद्वंद्वी')
   const cat = { maths: l('Mental maths', 'गणित'), gk: l('India GK', 'भारत ज्ञान'), logic: l('Logic', 'तर्क') }
   const reason: Record<Reason, string> = {
     ranked: l('Counts towards your state’s rank', 'आपकी टीम के लिए गिना गया'),
     practice: l('Solo practice · Unranked', 'एकल अभ्यास · बिना रैंक'),
     recorded: l('Recorded challenge · Unranked', 'रिकॉर्ड किया गया मुकाबला · बिना रैंक'),
+    bot: l('Bot match · Unranked', 'बॉट मैच · बिना रैंक'),
     pair: l('Unranked · Pair limit reached', 'इस जोड़ी की सीमा पूरी हुई'),
     daily: l('Unranked · Daily limit reached', 'आज की सीमा पूरी हुई'),
     incomplete: l('Unranked · Incomplete game', 'अधूरा मैच'),
@@ -351,11 +427,20 @@ function Game({
   })
   async function share() {
     track('share_clicked', lang, ids[0], v.mode)
-    const url = location.origin + '/?ref=match'
+    const url = location.origin + '/?ref=match&quiz=' + v.quiz
     const text =
       (solo
         ? name(ids[0], lang) + ' ' + scores[0].correct + '/5'
-        : name(ids[0], lang) + ' ' + scores[0].correct + '–' + scores[1].correct + ' ' + name(ids[1], lang)) +
+        : name(ids[0], lang) +
+          ' ' +
+          scores[0].correct +
+          '–' +
+          scores[1].correct +
+          ' ' +
+          name(ids[1], lang) +
+          (bot ? l(' (bot)', ' (बॉट)') : '')) +
+      ' · ' +
+      quizName(v.quiz, lang) +
       ' · ' +
       Math.round(v.elapsed / 1000) +
       's · ' +
@@ -377,13 +462,7 @@ function Game({
     <div className="matchup">
       {ids.map((t, i) => (
         <div key={i}>
-          <small>
-            {i === 0
-              ? l('You', 'आप')
-              : v.mode === 'recorded'
-                ? l('Recorded', 'रिकॉर्डिंग')
-                : l('Opponent', 'प्रतिद्वंद्वी')}
-          </small>
+          <small>{i === 0 ? l('You', 'आप') : rival}</small>
           <strong>{name(t, lang)}</strong>
           <b>
             {scores[i].correct}
@@ -405,6 +484,7 @@ function Game({
     return (
       <div className="panel center">
         <Trophy size={48} color="#ef681e" />
+        <span className="eyebrow">{quizName(v.quiz, lang)}</span>
         <h2>
           {v.phase === 'aborted'
             ? l('Match ended early', 'मैच बीच में समाप्त हुआ')
@@ -414,7 +494,9 @@ function Game({
                 ? l('You won!', 'आप जीत गए!')
                 : v.verdict === 'draw'
                   ? l('It’s a draw', 'बराबरी हुई')
-                  : l('Your opponent won', 'प्रतिद्वंद्वी जीत गया')}
+                  : bot
+                    ? l('The bot won', 'बॉट जीत गया')
+                    : l('Your opponent won', 'प्रतिद्वंद्वी जीत गया')}
         </h2>
         {v.phase === 'done' ? (
           <>
@@ -445,10 +527,12 @@ function Game({
         <button
           className="primary"
           disabled={busy}
-          onClick={() => send({ type: 'join', team: ids[0], lang, mode: solo ? 'practice' : 'live' })}
+          onClick={() =>
+            send({ type: 'join', team: ids[0], lang, mode: solo ? 'practice' : 'live', quiz: v.quiz })
+          }
         >
           <RotateCcw />
-          {l('Play again', 'फिर खेलें')}
+          {bot ? l('Find a live opponent', 'लाइव खिलाड़ी खोजें') : l('Play again', 'फिर खेलें')}
         </button>
         <button className="text" onClick={() => send({ type: 'cancel' })}>
           {l('Back home', 'होम')}
@@ -463,11 +547,13 @@ function Game({
     <div className="panel">
       <div className="row">
         <span className="eyebrow">
-          {solo
-            ? l('Practice', 'अभ्यास')
-            : v.mode === 'recorded'
-              ? l('Recorded challenge', 'रिकॉर्ड मुकाबला')
-              : l('Live match', 'लाइव मैच')}
+          {bot
+            ? reason.bot
+            : solo
+              ? l('Practice', 'अभ्यास')
+              : v.mode === 'recorded'
+                ? l('Recorded challenge', 'रिकॉर्ड मुकाबला')
+                : l('Live match', 'लाइव मैच')}
         </span>
         <button className="icon" aria-label="Leave match" onClick={leave}>
           <X />
@@ -496,7 +582,7 @@ function Game({
               <h3 lang="en" aria-live="polite">
                 {question?.stem}
               </h3>
-              <div className="answers" lang="en">
+              <div className="answers" lang="en" key={v.round}>
                 {question?.options.map((o, i) => (
                   <button
                     key={i}
@@ -533,7 +619,7 @@ function Game({
                       {solution.choices
                         .map(
                           (c, i) =>
-                            (i === 0 ? l('You', 'आप') : l('Opponent', 'प्रतिद्वंद्वी')) +
+                            (i === 0 ? l('You', 'आप') : rival) +
                             ' — ' +
                             (c === null
                               ? l('time up', 'समय समाप्त')
@@ -546,9 +632,13 @@ function Game({
                     <p lang="en">{solution.explanation}</p>
                   </>
                 ) : v.choice !== null ? (
-                  l(
-                    'Answer locked. Waiting for your opponent…',
-                    'जवाब दर्ज हुआ। प्रतिद्वंद्वी की प्रतीक्षा है…',
+                  bot ? (
+                    l('Answer locked. Waiting for the bot…', 'जवाब दर्ज हुआ। बॉट की प्रतीक्षा है…')
+                  ) : (
+                    l(
+                      'Answer locked. Waiting for your opponent…',
+                      'जवाब दर्ज हुआ। प्रतिद्वंद्वी की प्रतीक्षा है…',
+                    )
                   )
                 ) : left === 0 ? (
                   l('Time’s up', 'समय समाप्त')
@@ -571,6 +661,17 @@ function App() {
   const { view: v, send, error, pending, offline, unconfigured, time, suggestion } = useGame()
   const [lang, language] = useState<Lang>(localStorage.getItem('lang') === 'hi' ? 'hi' : 'en')
   const [team, choose] = useState('')
+  const [quiz, selectQuiz] = useState<Quiz>(() => {
+    const linked = new URLSearchParams(location.search).get('quiz')
+    const saved = localStorage.getItem('quiz')
+    return isQuiz(linked) ? linked : isQuiz(saved) ? saved : 'maths'
+  })
+  useEffect(() => {
+    if (v && v.phase !== 'home' && v.quiz) selectQuiz(v.quiz)
+  }, [v?.quiz, v?.phase])
+  useEffect(() => {
+    localStorage.setItem('quiz', quiz)
+  }, [quiz])
   const [page, setPage] = useState('play')
   const [modal, show] = useState('')
   const [search, filter] = useState('')
@@ -597,11 +698,15 @@ function App() {
     stale: l('Answer too late or already locked.', 'समय समाप्त या जवाब पहले से दर्ज है।'),
     retry: l('Could not save. Please try again.', 'कृपया फिर कोशिश करें।'),
     cooldown: l('Too many early exits. Try again in a minute.', 'एक मिनट बाद फिर कोशिश करें।'),
-    locked: l('Your team is locked for this season.', 'इस सप्ताह टीम तय हो चुकी है।'),
+    locked: l(
+      'Your weekly team was already set. We’ve restored it so you can play.',
+      'इस सप्ताह की तय टीम फिर से चुन ली गई है। अब खेल सकते हैं।',
+    ),
     slow: l('Please wait a few seconds.', 'कुछ सेकंड रुकें।'),
+    early: l('Keep searching for a few more seconds.', 'कुछ सेकंड और खोजें।'),
     noRecording: l(
-      'No recorded match yet. Try solo practice.',
-      'अभी कोई रिकॉर्डिंग नहीं है। एकल अभ्यास करें।',
+      'No recording for this quiz yet. Keep waiting or try solo practice.',
+      'इस श्रेणी की कोई रिकॉर्डिंग नहीं है। इंतज़ार करें या एकल अभ्यास करें।',
     ),
   }
   const report = () => {
@@ -635,7 +740,7 @@ function App() {
       show('practice')
       return
     }
-    send({ type: 'join', team: chosen, lang, mode })
+    send({ type: 'join', team: chosen, lang, mode, quiz })
   }
   async function reset() {
     if (
@@ -650,6 +755,7 @@ function App() {
     const res = await fetch('/api/session', { method: 'DELETE' })
     if (res.ok) {
       localStorage.removeItem('lang')
+      localStorage.removeItem('quiz')
       location.reload()
     } else notify(l('Finish your match first.', 'पहले मैच पूरा करें।'))
   }
@@ -703,6 +809,8 @@ function App() {
         {home ? (
           page === 'board' ? (
             <Standings
+              quiz={quiz}
+              select={selectQuiz}
               chosen={chosen}
               unconfigured={unconfigured}
               key="full"
@@ -732,7 +840,18 @@ function App() {
                   </p>
                 </div>
                 <div className="actions">
-                  <button className="selectteam" disabled={!!locked} onClick={pick}>
+                  <div className="quiz-choice">
+                    <QuizPicker quiz={quiz} select={selectQuiz} lang={lang} disabled={pending} />
+                    <p aria-live="polite">
+                      {quiz === 'mixed'
+                        ? l('2 maths · 2 India GK · 1 logic', '2 गणित · 2 भारत ज्ञान · 1 तर्क')
+                        : l(
+                            `5 ${quizName(quiz, lang)} questions · ${durations[quiz] / 1000}s each`,
+                            `${quizName(quiz, lang)} के 5 सवाल · प्रत्येक के लिए ${durations[quiz] / 1000} सेकंड`,
+                          )}
+                    </p>
+                  </div>
+                  <button className="selectteam" disabled={!!locked || pending} onClick={pick}>
                     {chosen && !locked ? <TeamBadge code={chosen} /> : locked ? <LockKeyhole /> : <MapPin />}
                     <span className="team-choice">
                       {chosen && !locked && (
@@ -759,8 +878,16 @@ function App() {
                     disabled={!v || pending || offline}
                     onClick={() => join('live')}
                   >
-                    <Play fill="currentColor" size={20} />
-                    {l('Play now', 'अभी खेलें')}
+                    {pending || !v ? (
+                      <LoaderCircle className="spin" />
+                    ) : (
+                      <Play fill="currentColor" size={20} />
+                    )}
+                    {unconfigured
+                      ? l('Play now', 'अभी खेलें')
+                      : pending || !v
+                        ? l('Connecting…', 'जुड़ रहे हैं…')
+                        : l('Play now', 'अभी खेलें')}
                   </button>
                   <button
                     className="text practice"
@@ -796,9 +923,11 @@ function App() {
                 </div>
               </section>
               <Standings
+                quiz={quiz}
+                select={selectQuiz}
                 chosen={chosen}
                 unconfigured={unconfigured}
-                key="preview"
+                key={quiz}
                 lang={lang}
                 full={false}
                 more={() => {
@@ -812,7 +941,9 @@ function App() {
           <div className="panel center">
             <LoaderCircle className="spin" size={45} />
             <h2>{l('Finding an opponent', 'प्रतिद्वंद्वी की तलाश')}</h2>
-            <p>{name(chosen, lang)} vs …</p>
+            <p>
+              {quizName(v.quiz ?? quiz, lang)} · {name(chosen, lang)} vs …
+            </p>
             <Clock time={time}>
               {(t) => {
                 const s = Math.max(0, Math.floor((t - v.since!) / 1000))
@@ -821,8 +952,35 @@ function App() {
                     <p>
                       <Hourglass size={17} /> {s}s
                     </p>
+                    <div className="bot-offer" aria-live="polite">
+                      {s * 1000 >= botWaitMs ? (
+                        <>
+                          <button
+                            className="primary"
+                            disabled={pending || offline}
+                            onClick={() => join('bot')}
+                          >
+                            <Bot />
+                            {l('Play a bot · Unranked', 'बॉट से खेलें · बिना रैंक')}
+                          </button>
+                          <p>
+                            {l(
+                              'We’ll keep looking for a live player until you choose. Bot matches never affect rankings.',
+                              'आपके चुनने तक लाइव खिलाड़ी की खोज जारी रहेगी। बॉट मैच से रैंकिंग नहीं बदलती।',
+                            )}
+                          </p>
+                        </>
+                      ) : (
+                        <p>
+                          {l(
+                            'You can play a bot after 15 seconds if no one joins.',
+                            'अगर कोई नहीं जुड़ता तो 15 सेकंड बाद बॉट से खेल सकते हैं।',
+                          )}
+                        </p>
+                      )}
+                    </div>
                     {s >= 8 && (
-                      <button className="secondary" disabled={pending} onClick={() => join('recorded')}>
+                      <button className="text" disabled={pending || offline} onClick={() => join('recorded')}>
                         {l('Try a recorded match · Unranked', 'रिकॉर्ड किया गया मैच · बिना रैंक')}
                       </button>
                     )}
@@ -830,10 +988,10 @@ function App() {
                 )
               }}
             </Clock>
-            <button className="secondary" disabled={pending} onClick={() => join('practice')}>
+            <button className="secondary" disabled={pending || offline} onClick={() => join('practice')}>
               {l('Switch to solo practice', 'एकल अभ्यास करें')}
             </button>
-            <button className="text" onClick={() => send({ type: 'cancel' })}>
+            <button className="text" disabled={pending || offline} onClick={() => send({ type: 'cancel' })}>
               {l('Cancel search', 'रद्द करें')}
             </button>
           </div>
@@ -879,7 +1037,7 @@ function App() {
                     choose(k)
                     track('team_selected', lang, k)
                     show('')
-                    if (modal === 'practice') send({ type: 'join', team: k, lang, mode: 'practice' })
+                    if (modal === 'practice') send({ type: 'join', team: k, lang, mode: 'practice', quiz })
                   }}
                 >
                   <TeamBadge code={k} />
@@ -904,15 +1062,22 @@ function App() {
             <p>
               <Calculator />
               {l(
-                'You and a rival from another team get the same five questions in English. Tap once or press 1–4 to lock your answer.',
-                'दोनों टीमों को वही 5 सवाल अंग्रेज़ी में मिलेंगे। जवाब के लिए एक बार टैप करें या 1–4 दबाएँ।',
+                'Pick Maths, India GK or Mixed. Each has its own rankings. Both players get the same five questions in English. Tap once or press 1–4 to lock your answer.',
+                'गणित, भारत ज्ञान या मिश्रित चुनें। हर श्रेणी की अलग रैंकिंग है। दोनों को वही 5 सवाल अंग्रेज़ी में मिलेंगे। जवाब के लिए एक बार टैप करें या 1–4 दबाएँ।',
               )}
             </p>
             <p>
               <Brain />
               {l(
-                '2 maths (18s each), 2 India GK (12s each), 1 logic (20s). A correct answer earns a point. Wrong answers and timeouts score zero.',
-                '2 गणित (18 सेकंड), 2 भारत ज्ञान (12 सेकंड), 1 तर्क (20 सेकंड)। सही उत्तर पर 1 अंक, बाकी पर 0।',
+                `Maths gives you ${durations.maths / 1000}s per question and India GK ${durations.gk / 1000}s. Mixed has 2 maths, 2 India GK and 1 logic question (${durations.logic / 1000}s). Answers appear as soon as both players lock in. Each correct answer earns 1 point.`,
+                `गणित के लिए ${durations.maths / 1000} सेकंड और भारत ज्ञान के लिए ${durations.gk / 1000} सेकंड मिलते हैं। मिश्रित में 2 गणित, 2 भारत ज्ञान और 1 तर्क (${durations.logic / 1000} सेकंड) है। दोनों के जवाब देते ही नतीजा दिखता है। सही जवाब पर 1 अंक।`,
+              )}
+            </p>
+            <p>
+              <Bot />
+              {l(
+                'After 15 seconds, you can keep waiting or play a bot with a random state. Bot, recorded and solo games are unranked.',
+                '15 सेकंड बाद आप इंतज़ार जारी रख सकते हैं या किसी और राज्य के बॉट से खेल सकते हैं। बॉट, रिकॉर्ड किए गए और एकल मैच रैंकिंग में नहीं गिने जाते।',
               )}
             </p>
             <p>

@@ -37,16 +37,28 @@ export const teams: Record<string, [string, string]> = {
   WB: ['West Bengal', 'पश्चिम बंगाल'],
 }
 export type Lang = 'en' | 'hi'
-export type Mode = 'live' | 'practice' | 'recorded'
+export type Mode = 'live' | 'practice' | 'recorded' | 'bot'
+export const botWaitMs = 15_000
 export type Category = 'maths' | 'gk' | 'logic'
+export const quizzes = ['maths', 'gk', 'mixed'] as const
+export type Quiz = (typeof quizzes)[number]
+export const isQuiz = (v: unknown): v is Quiz => quizzes.some((q) => q === v)
+export const durations: Record<Category, number> = { maths: 25_000, gk: 20_000, logic: 30_000 }
 export type Score = { correct: number; ms: number }
 export type Question = { stem: string; options: string[] }
-export type Reason = 'ranked' | 'practice' | 'recorded' | 'daily' | 'pair' | 'incomplete' | 'void'
-export type Lobby = { phase: 'home' | 'queue'; team: string | null; season: string; since?: number }
+export type Reason = 'ranked' | 'practice' | 'recorded' | 'bot' | 'daily' | 'pair' | 'incomplete' | 'void'
+export type Lobby = {
+  phase: 'home' | 'queue'
+  team: string | null
+  season: string
+  since?: number
+  quiz?: Quiz
+}
 export type MatchView = {
   phase: 'paired' | 'round' | 'reveal' | 'done' | 'aborted'
   id: string
   mode: Mode
+  quiz: Quiz
   season: string
   lang: Lang
   teams: string[]
@@ -81,13 +93,14 @@ export type Standing = TeamRecord & {
   score: number
 }
 export type Board = {
+  quiz: Quiz
   season: string
   previous: string
   qualification: typeof qualification
   rows: Standing[]
 }
 export type Action =
-  | { type: 'join'; mode: Mode; lang: Lang; team: string }
+  | { type: 'join'; mode: Mode; lang: Lang; team: string; quiz?: Quiz }
   | { type: 'cancel' }
   | { type: 'sync' }
   | { type: 'pulse' }

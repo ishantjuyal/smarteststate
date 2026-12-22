@@ -46,8 +46,19 @@ function places(
 ) {
   for (const [code, list] of Object.entries(groups)) {
     const choices = (states.includes(code) ? states : [...states, 'DL', 'JK', 'CH', 'PY']).map(state)
+    // A second, familiar way into regional topics. Keep the original ID for repeat protection.
+    const clue = level === 'M' && capitals[code] ? ` Its capital is ${capitals[code]}.` : ''
     for (const place of list.split('|')) {
-      add(topic, place, level, ask(place), state(code), choices, `${place} — ${state(code)}.`, source)
+      add(
+        topic,
+        place,
+        clue ? 'E' : level,
+        ask(place) + clue,
+        state(code),
+        choices,
+        `${place} — ${state(code)}.`,
+        source,
+      )
     }
   }
 }

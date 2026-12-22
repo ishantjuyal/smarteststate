@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import bank from '../content/questions.json' with { type: 'json' }
-import type { Category, Question } from '../../shared/game.js'
+import type { Category, Question, Quiz } from '../../shared/game.js'
 import { facts, type Fact } from './india.js'
 import { families, type Family, type Level } from './problems.js'
 
@@ -82,28 +82,49 @@ export function problemCard(f: Family, index: number): Card {
   })
 }
 
-export function deck(recent: string[], rival: string[] = []): Card[] {
-  const seen = new Set([...recent, ...rival])
+export function deck(recent: string[], rival: string[] = [], quiz: Quiz = 'mixed'): Card[] {
+  // Keep the more recent occurrence across both histories. A GK-only player can
+  // exhaust a tier within 100 games, so recycle the least recent facts first.
+  const age = new Map<string, number>()
+  for (const history of [recent, rival]) {
+    history.forEach((id, i) => age.set(id, Math.min(i, age.get(id) ?? Infinity)))
+  }
+  const seen = new Set(age.keys())
   const last = [...recent.slice(0, 10), ...rival.slice(0, 10)]
   const topics = new Set(last.map((id) => topicById.get(id) ?? id.split('.')[0]))
-  const levels = shuffled<Level>(['E', 'M', 'M', 'M', 'H'])
-  const available = knowledge.filter((f) => !seen.has(f.id))
-  const cards: Card[] = []
-  for (let i = 0; i < 2; i++) {
-    // Swap slots if a difficulty is exhausted. Never sacrifice freshness for difficulty.
-    const slot = levels.findIndex((level) => available.some((f) => f.level === level))
-    const [level] = levels.splice(slot < 0 ? 0 : slot, 1)
-    const tier = available.filter((f) => f.level === level)
-    const pool = tier.length ? tier : available
-    const fresh = pool.filter((f) => !topics.has(f.topic))
-    const f = pick(fresh.length ? fresh : pool)
-    cards.push(factCard(f))
-    topics.add(f.topic)
-    available.splice(available.indexOf(f), 1)
+  const picked: Fact[] = []
+  function knowledgePick(level: Level) {
+    const pool = knowledge.filter((f) => f.level === level && !picked.includes(f))
+    const oldest = Math.max(...pool.map((f) => age.get(f.id) ?? Infinity))
+    const available = pool.filter((f) => (age.get(f.id) ?? Infinity) === oldest)
+    const distinct = available.filter((f) => !picked.some((p) => p.correct === f.correct))
+    const choices = distinct.length ? distinct : available
+    const varied = choices.filter((f) => !picked.some((p) => p.topic === f.topic))
+    const options = varied.length ? varied : choices
+    const fresh = options.filter((f) => !topics.has(f.topic))
+    const candidates = fresh.length ? fresh : options
+    // Give small topics a turn even when the bank contains many more cities or reserves.
+    const topic = pick([...new Set(candidates.map((f) => f.topic))])
+    const f = pick(candidates.filter((item) => item.topic === topic))
+    picked.push(f)
+    return f
   }
+  const preferred = randomInt(4) === 0 ? 'H' : 'M'
+  const challenge = knowledge.some((f) => f.level === preferred && !seen.has(f.id))
+    ? preferred
+    : preferred === 'M'
+      ? 'H'
+      : 'M'
+  if (quiz === 'gk') {
+    const levels: Level[] = ['E', 'M', 'E', challenge, 'E']
+    return levels.map((level) => factCard(knowledgePick(level)))
+  }
+  const levels: Level[] =
+    quiz === 'maths' ? ['E', 'E', 'M', 'M', 'H'] : shuffled<Level>(['E', 'M', challenge === 'H' ? 'M' : 'H'])
+  const cards: Card[] = []
   const used = new Set<string>()
-  for (const category of ['maths', 'maths', 'logic'] as const) {
-    const level = levels.pop()!
+  for (const [i, level] of levels.entries()) {
+    const category = quiz === 'mixed' && i === 2 ? 'logic' : 'maths'
     const starter = originals.filter((q) => q.category === category && q.level === level && !seen.has(q.id))
     if (starter.length && randomInt(5) === 0) {
       const item = pick(starter)
@@ -124,5 +145,11 @@ export function deck(recent: string[], rival: string[] = []): Card[] {
       break
     }
   }
-  return shuffled(cards)
+  if (quiz === 'maths') return cards
+  // Leave at least one maths or logic round between the two GK questions.
+  const rounds = shuffled(cards)
+  const first = randomInt(3)
+  rounds.splice(first, 0, factCard(knowledgePick(challenge)))
+  rounds.splice(randomInt(first + 2, 5), 0, factCard(knowledgePick('E')))
+  return rounds
 }

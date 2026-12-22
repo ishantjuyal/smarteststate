@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { once } from 'node:events'
 import type { WebSocket } from 'ws'
-import { teams, type Action, type Message } from '../shared/game.js'
+import { quizzes, teams, type Action, type Message } from '../shared/game.js'
 import { fixture, login, connect } from '../tests/fixture.js'
 
 const count = Number(process.argv[2] || 1000)
@@ -36,6 +36,7 @@ const active = new Set<WebSocket>()
 const go: (() => void)[] = []
 const timers = new Set<NodeJS.Timeout>()
 async function spawnPlayer(i: number) {
+  const quiz = quizzes[(Math.floor(i / 2) + Math.floor(i / 36)) % quizzes.length]
   const port = ports[i % ports.length]
   const socket = connect(port, await login(port))
   sockets.push(socket)
@@ -57,6 +58,7 @@ async function spawnPlayer(i: number) {
     const { view: v, error: e } = JSON.parse(data.toString()) as Message
     if (e) return error(e)
     if (!v || !('id' in v)) return
+    if (v.quiz !== quiz || (quiz !== 'mixed' && v.category !== quiz)) return error('wrong quiz')
     if (v.phase === 'paired') {
       queue.push(Date.now() - enqueued)
       send({ type: 'ready', id: v.id })
@@ -92,7 +94,7 @@ async function spawnPlayer(i: number) {
   go[i] = () => {
     enqueued = Date.now()
     active.add(socket)
-    send({ type: 'join', team: teamIds[i % 36], lang: i % 2 ? 'hi' : 'en', mode: 'live' })
+    send({ type: 'join', team: teamIds[i % 36], lang: i % 2 ? 'hi' : 'en', mode: 'live', quiz })
   }
 }
 try {

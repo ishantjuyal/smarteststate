@@ -20,9 +20,11 @@ Open the [Supabase Table Editor](https://supabase.com/dashboard/project/guhkbiel
 
 Each live game contributes up to two player results. A game that runs to the end still saves both scores if someone answers nothing. It counts under **Missing answers** and stays out of **Ranked**. **Abandoned** counts games that stopped early. **Players** counts distinct guest profiles with results. **Visitor browsers** and **Live searches** use activity events, which can disappear if someone deletes a profile.
 
-The weekly board counts only ranked matches. Teams get a provisional number after one such match and qualify with at least 5 distinct guest profiles and 10 ranked matches in the same week. Qualified teams appear first. Within each group, teams sort by adjusted score, then player count and English team name. Win percentage is wins divided by matches. The adjusted score gives draws half credit and starts each team with the equivalent of 10 wins in 20 matches.
+Each weekly board counts only ranked matches in its quiz. Teams get a provisional number after one such match and qualify with at least 5 distinct guest profiles and 10 ranked matches in the same week. Qualified teams appear first. Within each group, teams sort by adjusted score, then player count and English team name. Win percentage is wins divided by matches. The adjusted score gives draws half credit and starts each team with the equivalent of 10 wins in 20 matches.
 
 The report is private to the database administrator and reads existing records on demand. Leave the schema off the public Data API.
+
+The report totals include bot games and the human player’s result. Live and Ranked exclude them. See [metrics.sql](metrics.sql) for a breakdown by mode. Apply the category migration before deploying the server. Existing games and results remain in Mixed.
 
 ## 1. Make the code available
 

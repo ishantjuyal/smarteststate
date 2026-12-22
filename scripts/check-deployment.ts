@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocket } from 'ws'
-import { qualification, teams, type Board } from '../shared/game.js'
+import { qualification, quizzes, teams, type Board } from '../shared/game.js'
 
 // Read an anonymous home view without joining a queue, creating a player or changing standings.
 export async function checkDeployment(site: string) {
@@ -38,26 +38,38 @@ export async function checkDeployment(site: string) {
   if (suggestion !== null && (typeof suggestion !== 'string' || !Object.hasOwn(teams, suggestion)))
     throw Error('Unexpected /api/geo response')
   if (!(await api('health')).data.ready) throw Error('Railway is not ready')
-  const board: Board = (await api('rankings')).data
-  if (
-    !Array.isArray(board.rows) ||
-    board.qualification?.players !== qualification.players ||
-    board.qualification.matches !== qualification.matches
-  )
-    throw Error('Unexpected standings or qualification rules')
-  for (const [i, r] of board.rows.entries()) {
+  for (const quiz of quizzes) {
+    const board: Board = (await api('rankings?quiz=' + quiz)).data
     if (
-      r.rank !== i + 1 ||
-      r.played < 1 ||
-      r.wins + r.losses + r.draws !== r.played ||
-      r.winPercentage !== (100 * r.wins) / r.played ||
-      r.qualified !== (r.players >= qualification.players && r.played >= qualification.matches)
+      board.quiz !== quiz ||
+      !Array.isArray(board.rows) ||
+      board.qualification?.players !== qualification.players ||
+      board.qualification.matches !== qualification.matches
     )
-      throw Error('Invalid record for ' + r.team)
+      throw Error('Unexpected standings or qualification rules for ' + quiz)
+    for (const [i, r] of board.rows.entries()) {
+      if (
+        r.rank !== i + 1 ||
+        r.played < 1 ||
+        r.wins + r.losses + r.draws !== r.played ||
+        r.winPercentage !== (100 * r.wins) / r.played ||
+        Object.values(r.accuracy).some((n) => n < 0 || n > 100) ||
+        r.qualified !== (r.players >= qualification.players && r.played >= qualification.matches)
+      )
+        throw Error('Invalid record for ' + r.team)
+    }
   }
   const { headers } = await api('session')
   const cookie = headers.get('set-cookie')?.split(';')[0]
   if (!cookie?.startsWith('state_guest=')) throw Error('Missing guest cookie')
+  const fallback = await fetch(base.origin + '/api/action', {
+    method: 'POST',
+    headers: { origin: base.origin, cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'sync' }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(9000),
+  })
+  if (!fallback.ok || (await fallback.json()).view?.phase !== 'home') throw Error('Backup connection failed')
   const {
     data: { ticket },
     headers: result,
@@ -100,7 +112,7 @@ export async function checkDeployment(site: string) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const suggestion = await checkDeployment(process.argv[2] || 'https://smartest-state-navy.vercel.app')
-    console.log('Health, standings, guest session, socket ticket and live sync passed.')
+    console.log('Health, all three leaderboards, guest session, HTTPS fallback and live socket sync passed.')
     console.log(
       suggestion
         ? 'Region hint received for ' + suggestion

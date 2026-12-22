@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import { validId } from './auth.js'
 import type { PoolClient } from 'pg'
 import { pool, tx } from './db.js'
@@ -7,6 +8,7 @@ import {
   calendar,
   createGame,
   deck,
+  nextDeadline,
   now,
   ready,
   view,
@@ -15,9 +17,10 @@ import {
   type Player,
 } from './engine.js'
 import { record } from './rankings.js'
-import { teams, type Action, type View } from '../../shared/game.js'
+import { botWaitMs, isQuiz, quizzes, teams, type Action, type Quiz, type View } from '../../shared/game.js'
 
 type Guest = Player & {
+  quiz: Quiz
   season: string | null
   match_id: string | null
   queued_at: string | null
@@ -27,7 +30,7 @@ type Guest = Player & {
   cooldown: string
 }
 type Match = { state: Game; deck: Card[] }
-const guestFields = 'id,team,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
+const guestFields = 'id,team,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
 const matchmakingFields = guestFields + ',recent'
 const terminal = (g: Game) => g.phase === 'aborted' || g.phase === 'done'
 export class GameError extends Error {}
@@ -47,8 +50,9 @@ export function parseAction(input: string): Action {
       if (
         typeof a.team === 'string' &&
         Object.hasOwn(teams, a.team) &&
+        (a.quiz === undefined || isQuiz(a.quiz)) &&
         ['en', 'hi'].includes(a.lang) &&
-        ['practice', 'recorded', 'live'].includes(a.mode)
+        ['practice', 'recorded', 'live', 'bot'].includes(a.mode)
       )
         return a
       break
@@ -75,6 +79,7 @@ function lobby(p: Guest): View {
   return {
     phase: p.queued_at && p.season === season && +p.seen_at > now() - 25000 ? 'queue' : 'home',
     team: p.season === season ? p.team : null,
+    quiz: p.quiz,
     season,
     since: Number(p.queued_at),
   }
@@ -101,35 +106,45 @@ export async function snapshot(id: string): Promise<View> {
 async function notify(db: PoolClient, id: string, v: View) {
   await db.query("select pg_notify('championship_updates',$1)", [JSON.stringify({ id, view: v })])
 }
-async function publish(db: PoolClient, g: Game, cards: Card[]) {
-  for (const [index, p] of g.players.entries()) if (p.id) await notify(db, p.id, view(g, cards, index))
-}
-async function create(db: PoolClient, guests: Guest[], recorded?: Match) {
+async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot') {
   const season = calendar(now()).season
   const players = guests.map(({ id, team, lang }) => ({ id, team, lang }))
-  const mode = recorded ? 'recorded' : guests.length === 2 ? 'live' : 'practice'
-  const cards = recorded?.deck ?? deck(guests[0].recent, guests[1]?.recent)
-  if (recorded) {
+  const bot = opponent === 'bot'
+  const recorded = opponent === 'bot' ? undefined : opponent
+  const mode = bot ? 'bot' : recorded ? 'recorded' : guests.length === 2 ? 'live' : 'practice'
+  const quiz = guests[0].quiz
+  const cards = recorded?.deck ?? deck(guests[0].recent, guests[1]?.recent, quiz)
+  if (bot) {
+    const others = Object.keys(teams).filter((t) => t !== players[0].team)
+    players.push({ id: '', lang: players[0].lang, team: others[randomInt(others.length)] })
+  } else if (recorded) {
     const rival = recorded.state.players.find((p) => p.team !== players[0].team)!
     players.push({ id: '', lang: players[0].lang, team: rival.team })
   }
-  const g = createGame(players, mode, season, now())
+  const g = createGame(players, mode, season, now(), quiz)
   if (recorded) {
     const i = recorded.state.players.findIndex((p) => p.team === players[1].team)
     g.replay = recorded.state.picks.map((r) => r[i])
     g.ready[1] = true
   }
-  await db.query('insert into championship.matches(id,state,deck,next_at) values($1,$2,$3,$4)', [
-    g.id,
-    g,
-    JSON.stringify(cards),
-    g.due,
-  ])
-  await db.query('update championship.guests set match_id=$1,queued_at=null where id=any($2::uuid[])', [
-    g.id,
-    guests.map((p) => p.id),
-  ])
-  await publish(db, g, cards)
+  // Assign and notify both guests in one round trip. NOTIFY is delivered on commit.
+  await db.query(
+    `with created as (
+       insert into championship.matches(id,state,deck,next_at) values($1,$2,$3,$4) returning id
+     ), assigned as (
+       update championship.guests p set match_id=c.id,queued_at=null
+       from created c where p.id=any($5::uuid[]) returning p.id
+     )
+     select pg_notify('championship_updates',($6::jsonb -> id::text)::text) from assigned`,
+    [
+      g.id,
+      g,
+      JSON.stringify(cards),
+      g.due,
+      guests.map((p) => p.id),
+      Object.fromEntries(guests.map((p, side) => [p.id, { id: p.id, view: view(g, cards, side) }])),
+    ],
+  )
 }
 // Both guest rows are locked until the new game and both assignments commit.
 async function pair(db: PoolClient, p: Guest) {
@@ -137,10 +152,10 @@ async function pair(db: PoolClient, p: Guest) {
     rows: [other],
   } = await db.query<Guest>(
     `select ${matchmakingFields} from championship.guests
-    where queued_at is not null and team<>$1 and season=$2 and seen_at>$3
+    where queued_at is not null and team<>$1 and season=$2 and seen_at>$3 and quiz=$7
       and (abs(rating-$4::real)<=0.20 or queued_at<=$5 or $6)
     order by queued_at limit 1 for update skip locked`,
-    [p.team, p.season, now() - 25000, p.rating, now() - 4000, Number(p.queued_at) <= now() - 4000],
+    [p.team, p.season, now() - 25000, p.rating, now() - 4000, Number(p.queued_at) <= now() - 4000, p.quiz],
   )
   if (other) await create(db, [other, p])
   return Boolean(other)
@@ -178,16 +193,21 @@ async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'joi
   }
   if (p.season === season && p.team !== a.team) throw new GameError('locked')
   if (a.mode === 'live' && +p.cooldown > time) throw new GameError('cooldown')
-  const since = p.season === season && +p.seen_at > time - 25000 && p.queued_at ? Number(p.queued_at) : time
+  const quiz = a.quiz ?? 'mixed'
+  const since =
+    p.season === season && p.quiz === quiz && +p.seen_at > time - 25000 && p.queued_at
+      ? Number(p.queued_at)
+      : time
   if (a.mode === 'recorded' && time - since < 8000) throw new GameError('early')
+  if (a.mode === 'bot' && time - since < botWaitMs) throw new GameError('early')
   const {
     rows: [updated],
   } = await db.query<Guest>(
     `update championship.guests set
     team=case when $6 then $2 else team end,season=case when $6 then $3::date else season end,
-    lang=$4,seen_at=$5,queued_at=case when $6 then $7::bigint else null end,match_id=null
+    lang=$4,seen_at=$5,queued_at=case when $6 then $7::bigint else null end,match_id=null,quiz=$8
     where id=$1 returning ${matchmakingFields}`,
-    [id, a.team, season, a.lang, time, a.mode === 'live', since],
+    [id, a.team, season, a.lang, time, a.mode === 'live', since, quiz],
   )
   if (a.mode === 'live') {
     if (!(await pair(db, updated))) await notify(db, id, lobby(updated))
@@ -197,14 +217,15 @@ async function queue(db: PoolClient, id: string, a: Extract<Action, { type: 'joi
       const { rows } = await db.query<Match>(
         `select state,deck from championship.matches
         where finished_at is not null and state->>'reason'='ranked' and void_reason is null
+        and coalesce(state->>'quiz','mixed')=$2
         and state#>>'{players,0,id}'<>$1 and state#>>'{players,1,id}'<>$1
         order by finished_at desc limit 1`,
-        [id],
+        [id, quiz],
       )
       recorded = rows[0]
       if (!recorded) throw new GameError('noRecording')
     }
-    await create(db, [{ ...updated, team: a.team }], recorded)
+    await create(db, [{ ...updated, team: a.team }], a.mode === 'bot' ? 'bot' : recorded)
   }
 }
 async function abandon(db: PoolClient, ids: string[]) {
@@ -227,11 +248,17 @@ async function save(db: PoolClient, matches: Match[]) {
   const updates = matches.map(({ state: g, deck: cards }) => ({
     id: g.id,
     state: g,
-    due: terminal(g) ? null : g.due,
+    due: terminal(g) ? null : nextDeadline(g),
     events:
       g.phase === 'paired'
         ? []
-        : g.players.flatMap((p, i) => (p.id ? [{ id: p.id, view: view(g, cards, i) }] : [])),
+        : g.players.flatMap((p, i) => {
+            // The first lock changes only its owner's view. An unchanged view
+            // can incorrectly clear the other player's pending answer.
+            if (!p.id || (g.phase === 'round' && g.picks[g.round].some(Boolean) && !g.picks[g.round][i]))
+              return []
+            return [{ id: p.id, view: view(g, cards, i) }]
+          }),
   }))
   await db.query(
     `with updates as (
@@ -300,7 +327,20 @@ export async function command(id: string, a: Action, received: number) {
   })
 }
 // Any replica can pick up deadlines after a restart. No timer per client.
+// A newly scheduled deadline is at least the two-second reveal away. When
+// idle, check the index once a second instead of opening ten transactions.
+let nextCheck = 0
+let checkIndex = true
 export async function tick() {
+  if (now() < nextCheck) return 0
+  if (checkIndex) {
+    const before = now()
+    const { rows } = await pool.query(
+      'select next_at from championship.matches where next_at is not null order by next_at limit 1',
+    )
+    nextCheck = Math.min(before + 1000, Number(rows[0]?.next_at ?? Infinity))
+    if (now() < nextCheck) return 0
+  }
   return tx(async (db) => {
     const { rows } = await db.query<Match>(
       `select state,deck from championship.matches
@@ -332,6 +372,7 @@ export async function tick() {
     }
     await abandon(db, leavers)
     await save(db, rows)
+    checkIndex = rows.length === 0
     return rows.length
   })
 }
@@ -339,15 +380,16 @@ export async function tick() {
 export async function sweep() {
   const { season } = calendar(now())
   await tx(async (db) => {
-    const {
-      rows: [p],
-    } = await db.query<Guest>(
-      `select ${matchmakingFields} from championship.guests
-      where queued_at is not null and season=$1 and seen_at>$2
-      order by queued_at limit 1 for update skip locked`,
-      [season, now() - 25000],
+    // An unmatched player in one quiz must never block another quiz's queue.
+    const { rows } = await db.query<Guest>(
+      `select candidate.* from unnest($3::text[]) q(name) cross join lateral (
+        select ${matchmakingFields} from championship.guests
+        where queued_at is not null and season=$1 and seen_at>$2 and quiz=q.name
+        order by queued_at limit 1 for update skip locked
+      ) candidate`,
+      [season, now() - 25000, quizzes],
     )
-    if (p) await pair(db, p)
+    for (const p of rows) await pair(db, p)
   })
 }
 

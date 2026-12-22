@@ -15,99 +15,199 @@ export function useGame() {
   const sendRef = useRef<(a: Action) => void>(() => {})
   const offset = useRef(0)
   useEffect(() => {
-    let socket: WebSocket | undefined,
-      active = true,
-      retry = 0,
+    let socket: WebSocket | undefined, current: View | undefined
+    let active = true,
+      fallback = false,
+      opening = false
+    let retry = 0,
       timer = 0,
-      current: View | undefined
-    function receive({ now, view: v, error }: Message) {
-      offset.current = now - performance.now()
-      if (error) {
-        setError(error)
-        setPending(false)
-      }
-      if (!v) return
-      current = v
-      setView(v)
-      setPending(false)
-      if (v.phase === 'paired') socket?.send(JSON.stringify({ type: 'ready', id: v.id }))
-      if (['home', 'done', 'aborted'].includes(v.phase)) socket?.close(1000)
+      watchdog = 0,
+      request = 0
+    let lastSignal = 0,
+      lastPulse = 0,
+      readyId = ''
+    const running = () => !!current && !['home', 'done', 'aborted'].includes(current.phase)
+
+    function disconnect() {
+      clearTimeout(watchdog)
+      watchdog = 0
+      const old = socket
+      socket = undefined
+      old?.close(1000)
     }
     function reconnect() {
       if (!active) return
+      disconnect()
+      fallback = false
       setOffline(true)
       setPending(false)
       clearTimeout(timer)
-      timer = window.setTimeout(session, Math.min(8000, 700 * 2 ** retry++) + Math.random() * 300)
+      // Spread reconnects after an outage. A successful handshake alone does
+      // not mean the game is healthy. Wait for an actual view to reset retries.
+      const delay = Math.min(12000, 800 * 2 ** retry++)
+      timer = window.setTimeout(session, delay * (0.75 + Math.random() * 0.5))
     }
-    let opening = false
-    async function connect(first: Action) {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify(first))
+    function receive({ now, view: v, error }: Message) {
+      if (error) {
+        setError(error)
+        if (error === 'locked') {
+          // Another tab may have locked this guest's state since the picker
+          // opened. Restore the authoritative team instead of retrying the same join.
+          disconnect()
+          fallback = false
+          setPending(true)
+          void session()
+          return
+        }
+        setPending(false)
+      }
+      if (!v) return
+      offset.current = now - performance.now()
+      retry = 0
+      setOffline(false)
+      current = v
+      setView(v)
+      setPending(false)
+      if (!running()) {
+        disconnect()
+        fallback = false
         return
       }
-      if (opening || socket?.readyState === WebSocket.CONNECTING) return
-      opening = true
+      if (v.phase === 'paired' && readyId !== v.id) {
+        readyId = v.id
+        dispatch({ type: 'ready', id: v.id })
+      } else if (fallback) {
+        // Only poll while the other player or a deadline can change the screen.
+        // An unanswered question needs only an occasional presence update.
+        const remaining = 'due' in v ? v.due - now : Infinity
+        const interval =
+          v.phase === 'round' && v.choice === null
+            ? 6000
+            : v.phase === 'reveal'
+              ? 2200
+              : v.phase === 'paired'
+                ? 550
+                : 900
+        const delay = Math.max(350, Math.min(remaining + 80, interval))
+        timer = window.setTimeout(() => http({ type: 'sync' }), delay + Math.random() * 140)
+      }
+    }
+    // Only use HTTPS for a broken or blocked direct connection. A user action
+    // supersedes a pending poll, so an older snapshot cannot undo a locked pick.
+    async function http(action: Action) {
+      clearTimeout(timer)
+      const token = ++request
       try {
-        // The cookie is first-party on Vercel. Only a short-lived socket credential
-        // is sent to the game host, even when the two domains are unrelated.
+        const r = await fetch('/api/action', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(action),
+          signal: AbortSignal.timeout(6000),
+        })
+        if (!r.ok) throw Error('Action unavailable')
+        const message: Message = await r.json()
+        if (!active || token !== request) return
+        if (message.error) {
+          receive(message)
+          if (fallback && running()) timer = window.setTimeout(() => http({ type: 'sync' }), 1200)
+          else fallback = false
+          return
+        }
+        receive(message)
+      } catch {
+        if (!active || token !== request) return
+        if (action.type !== 'sync') setError('connection')
+        reconnect()
+      }
+    }
+    function useHttp(action: Action) {
+      disconnect()
+      fallback = true
+      readyId = ''
+      void http(action)
+    }
+    function transmit(ws: WebSocket, action: Action) {
+      ws.send(JSON.stringify(action))
+      // The message may already have committed. Read it back, never repeat an
+      // unacknowledged join or answer. The first ready player waits for a rival.
+      clearTimeout(watchdog)
+      watchdog = window.setTimeout(
+        () => {
+          if (socket === ws) useHttp({ type: 'sync' })
+        },
+        action.type === 'ready' ? 7000 : 4000,
+      )
+    }
+    async function connect(first: Action) {
+      opening = true
+      const token = ++request
+      try {
         const r = await fetch('/api/ticket', {
           method: 'POST',
           cache: 'no-store',
-          signal: AbortSignal.timeout(10000),
+          signal: AbortSignal.timeout(5000),
         })
         if (!r.ok) throw Error('Unable to start game')
         const { ticket } = await r.json()
-        if (!active) return
+        if (!active || token !== request) return
         const endpoint =
           r.headers.get('x-game-socket') ||
           (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/play'
         const ws = new WebSocket(endpoint, ['smartest-state-v1', 'ticket.' + ticket])
         socket = ws
+        let opened = false
+        watchdog = window.setTimeout(() => {
+          if (socket === ws) useHttp(first)
+        }, 4000)
         ws.onopen = () => {
-          retry = 0
-          setOffline(false)
-          ws.send(JSON.stringify(first))
+          if (socket !== ws) return
+          opened = true
+          lastSignal = lastPulse = performance.now()
+          transmit(ws, first)
         }
         ws.onmessage = (e) => {
-          if (socket === ws) receive(JSON.parse(e.data))
-        }
-        ws.onclose = (e) => {
           if (socket !== ws) return
-          socket = undefined
-          if (e.code !== 1000) {
-            if (current?.phase === 'home') setError('connection')
-            reconnect()
-          }
+          lastSignal = performance.now()
+          const message: Message = JSON.parse(e.data)
+          if (!message.view && !message.error) return // heartbeat
+          clearTimeout(watchdog)
+          watchdog = 0
+          receive(message)
+        }
+        ws.onclose = () => {
+          if (socket === ws) useHttp(opened ? { type: 'sync' } : first)
         }
       } catch {
-        setError('connection')
-        reconnect()
+        if (active && token === request) useHttp(first)
       } finally {
         opening = false
       }
+    }
+    function dispatch(action: Action) {
+      if (fallback) void http(action)
+      else if (socket?.readyState === WebSocket.OPEN) transmit(socket, action)
+      else if (!opening && socket?.readyState !== WebSocket.CONNECTING) void connect(action)
     }
     async function detectRegion() {
       try {
         const response = await fetch('/api/geo', { cache: 'no-store', signal: AbortSignal.timeout(4000) })
         if (!response.ok) return
         const { suggestion } = await response.json()
-        if (
-          active &&
-          typeof suggestion === 'string' &&
-          Object.prototype.hasOwnProperty.call(teams, suggestion)
-        )
-          suggest(suggestion)
+        if (active && typeof suggestion === 'string' && Object.hasOwn(teams, suggestion)) suggest(suggestion)
       } catch {
-        // Suggestions are optional. The picker stays available on slow or unknown networks.
+        // The picker remains available on slow or unknown networks.
       }
     }
     async function session() {
+      timer = 0
+      const token = ++request
       try {
-        const r = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
-        if (!r.ok) {
-          const detail = await r.json().catch(() => null)
-          if (r.status === 404 || detail?.error === 'unconfigured' || detail?.error === 'gateway') {
+        const r = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(9000) })
+        const message = await r.json().catch(() => null)
+        if (!active || token !== request) return
+        if (!r.ok || !message?.view) {
+          if (r.status === 404 || message?.error === 'unconfigured' || message?.error === 'gateway') {
             setUnconfigured(true)
             setPending(false)
             setOffline(true)
@@ -115,49 +215,60 @@ export function useGame() {
           }
           throw Error('Session unavailable')
         }
-        const message: Message = await r.json()
-        if (!active) return
         if (message.suggestion) suggest(message.suggestion)
-        if (message.view?.phase !== 'home') connect({ type: 'sync' })
-        else {
-          receive(message)
-          setOffline(false)
-          retry = 0
-        }
+        readyId = ''
+        if (['queue', 'paired', 'round', 'reveal'].includes(message.view.phase)) {
+          void connect({ type: 'sync' })
+        } else receive(message)
       } catch {
-        reconnect()
+        if (active && token === request) reconnect()
       }
     }
     sendRef.current = (a) => {
+      if (opening || socket?.readyState === WebSocket.CONNECTING) return
       if (a.type === 'join') {
         if (a.mode === 'live') track('queue_started', a.lang, a.team, a.mode)
         if (current?.phase === 'done') track('replay_started', a.lang, a.team, a.mode)
       }
       setError('')
       setPending(true)
-      connect(a)
+      dispatch(a)
     }
     void detectRegion()
     void session()
     const pulse = setInterval(() => {
-      if (
-        socket?.readyState === WebSocket.OPEN &&
-        current &&
-        !['home', 'done', 'aborted'].includes(current.phase)
-      )
+      if (socket?.readyState !== WebSocket.OPEN || !current || !running()) return
+      const now = performance.now()
+      if (now - lastSignal > 14000) return useHttp({ type: 'sync' })
+      if (now - lastPulse >= 5500) {
         socket.send(JSON.stringify({ type: 'pulse' }))
-    }, 6000)
-    function onVisible() {
-      if (!document.hidden && socket?.readyState === WebSocket.OPEN)
-        socket.send(JSON.stringify({ type: 'sync' }))
+        lastPulse = now
+      }
+      if (
+        !watchdog &&
+        'due' in current &&
+        now + offset.current > current.due + 1200 &&
+        now - lastSignal > 800
+      )
+        transmit(socket, { type: 'sync' })
+    }, 1000)
+    function resume() {
+      if (document.hidden || opening || watchdog) return
+      if (socket?.readyState === WebSocket.OPEN) transmit(socket, { type: 'sync' })
+      else if (timer && !fallback) {
+        clearTimeout(timer)
+        void session()
+      }
     }
-    document.addEventListener('visibilitychange', onVisible)
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('online', resume)
     return () => {
       active = false
       clearTimeout(timer)
       clearInterval(pulse)
-      socket?.close(1000)
-      document.removeEventListener('visibilitychange', onVisible)
+      disconnect()
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('online', resume)
     }
   }, [])
   useEffect(() => {

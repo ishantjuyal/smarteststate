@@ -3,6 +3,7 @@ import {
   qualification,
   teams,
   type Board,
+  type Quiz,
   type TeamRecord,
   type Standing,
   type Reason,
@@ -75,6 +76,7 @@ export async function record(db: PoolClient, games: Match[]) {
           player: p.id,
           opponent: g.players[1 - i]?.id || null,
           team: p.team,
+          quiz: g.quiz ?? 'mixed',
           season: g.season,
           day: calendar(g.begin).day,
           ranked: g.reason === 'ranked',
@@ -86,11 +88,11 @@ export async function record(db: PoolClient, games: Match[]) {
   })
   await db.query(
     `with scores as (
-      select * from jsonb_to_recordset($1) as r(match_id uuid,player uuid,opponent uuid,team text,
+      select * from jsonb_to_recordset($1) as r(match_id uuid,player uuid,opponent uuid,team text,quiz text,
         season date,day date,ranked boolean,outcome smallint,maths smallint,gk smallint,logic smallint,recent text[])
     ), ledger as (
-      insert into championship.results(match_id,player,opponent,team,season,day,ranked,outcome,maths,gk,logic)
-        select match_id,player,opponent,team,season,day,ranked,outcome,maths,gk,logic from scores
+      insert into championship.results(match_id,player,opponent,team,quiz,season,day,ranked,outcome,maths,gk,logic)
+        select match_id,player,opponent,team,quiz,season,day,ranked,outcome,maths,gk,logic from scores
     )
     update championship.guests p set recent=(s.recent || p.recent)[1:${recentLimit}],
       rating=case when s.ranked then 0.8*p.rating+0.2*(s.maths+s.gk+s.logic)/5 else p.rating end
@@ -98,16 +100,18 @@ export async function record(db: PoolClient, games: Match[]) {
     [JSON.stringify(entries)],
   )
 }
-async function standings(season: string): Promise<Board> {
+async function standings(season: string, quiz: Quiz): Promise<Board> {
   const { rows } = await pool.query(
     `select team, count(*)::int played,count(distinct player)::int players,
     count(*) filter(where outcome=2)::int wins, count(*) filter(where outcome=1)::int draws,
-    avg(maths)*50 maths, avg(gk)*50 gk, avg(logic)*100 logic
-    from championship.results where season=$1 and ranked group by team`,
-    [season],
+    avg(maths)*case when quiz='maths' then 20 else 50 end maths,
+    avg(gk)*case when quiz='gk' then 20 else 50 end gk, avg(logic)*100 logic
+    from championship.results where season=$1 and quiz=$2 and ranked group by team,quiz`,
+    [season, quiz],
   )
   return {
     season,
+    quiz,
     previous: calendar(now()).previous,
     qualification,
     rows: rank(
@@ -123,14 +127,15 @@ async function standings(season: string): Promise<Board> {
   }
 }
 const cached = new Map<string, { until: number; pending: Promise<Board> }>()
-export function board(previous: boolean) {
+export function board(previous: boolean, quiz: Quiz = 'mixed') {
   const season = calendar(now())[previous ? 'previous' : 'season']
-  const entry = cached.get(season)
+  const key = season + ':' + quiz
+  const entry = cached.get(key)
   if (entry && entry.until > now()) return entry.pending
-  const pending = standings(season).catch((e) => {
-    cached.delete(season)
+  const pending = standings(season, quiz).catch((e) => {
+    cached.delete(key)
     throw e
   })
-  cached.set(season, { until: now() + 5000, pending })
+  cached.set(key, { until: now() + 5000, pending })
   return pending
 }

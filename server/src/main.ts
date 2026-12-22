@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { equalSecret, sessionAuth } from './auth.js'
 import { WebSocket, WebSocketServer } from 'ws'
 import pg from 'pg'
-import { teams, type Message, type View } from '../../shared/game.js'
+import { isQuiz, teams, type Message, type View } from '../../shared/game.js'
 import { prod, pool, config } from './db.js'
 import { now, calendar } from './engine.js'
 import { locationHint } from '../../shared/location.js'
@@ -60,6 +60,7 @@ function address(r: IncomingMessage) {
   return String(forwarded || r.socket.remoteAddress)
 }
 const server = createServer(async (req, res) => {
+  const received = now()
   const send = (status: number, value: unknown) => {
     res.writeHead(status, {
       'Content-Type': 'application/json; charset=utf-8',
@@ -77,7 +78,9 @@ const server = createServer(async (req, res) => {
     if (gatewayKey && !equalSecret(req.headers['x-game-gateway'], gatewayKey))
       return send(403, { error: 'gateway' })
     if (get && url.pathname === '/api/rankings') {
-      const data = await board(url.searchParams.get('season') === 'previous')
+      const quiz = url.searchParams.get('quiz')
+      if (quiz !== null && !isQuiz(quiz)) return send(400, { error: 'invalid' })
+      const data = await board(url.searchParams.get('season') === 'previous', quiz ?? 'mixed')
       res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10')
       return send(200, data)
     }
@@ -97,6 +100,26 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/ticket') {
       if (limited('ticket' + id, 12)) return send(429, { error: 'slow' })
       return send(200, { ticket: auth.ticket(id, req.headers.origin!) })
+    }
+    // Networks that block the direct WebSocket can use the first-party HTTPS
+    // gateway. Both paths share action limits, match locks and server deadlines.
+    if (req.method === 'POST' && url.pathname === '/api/action') {
+      if (limited('actions' + id, 30)) return send(429, { error: 'slow' })
+      let body = ''
+      for await (const chunk of req) {
+        body += chunk
+        if (body.length > 2048) return send(413, { error: 'invalid' })
+      }
+      try {
+        const action = parseAction(body)
+        if (action.type === 'join' && limited('join' + id, 6)) throw new GameError('slow')
+        await command(id, action, now())
+        if (action.type === 'sync') await command(id, { type: 'pulse' }, received)
+        return send(200, { view: await snapshot(id), now: now() })
+      } catch (e) {
+        if (e instanceof GameError) return send(200, { error: e.message, now: now() })
+        throw e
+      }
     }
     if (req.method === 'POST' && url.pathname === '/api/event') {
       if (limited('event' + id, 16)) return send(429, {})
@@ -120,7 +143,7 @@ const server = createServer(async (req, res) => {
         id,
         Object.hasOwn(teams, team) ? team : null,
         lang,
-        ['live', 'recorded', 'practice'].includes(mode) ? mode : null,
+        ['live', 'recorded', 'practice', 'bot'].includes(mode) ? mode : null,
       ])
       return send(200, { ok: true })
     }
@@ -218,6 +241,7 @@ server.on('upgrade', (req, stream, head) => {
           if (action.type === 'sync') return push(socket, { view: await snapshot(id) })
           if (action.type === 'join' && limited('join' + id, 6)) throw new GameError('slow')
           await command(id, action, received)
+          if (action.type === 'pulse') push(socket, {})
         })
         .catch((e) => {
           if (!(e instanceof GameError)) console.error('Game action failed', e)

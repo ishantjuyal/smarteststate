@@ -155,3 +155,156 @@ test('Cross-server play, reconnect, duplicate pick, atomic scores and season loc
     await stop()
   }
 })
+
+test('Separate live pools, fallback picks, recordings and five-question accuracy', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  const clients: Awaited<ReturnType<typeof client>>[] = []
+  const base = 'http://127.0.0.1:' + one
+  try {
+    const a = await client(one),
+      b = await client(two),
+      c = await client(two)
+    clients.push(a, b, c)
+    a.send({ type: 'join', quiz: 'maths', team: 'GA', lang: 'en', mode: 'live' })
+    await a.wait('queue')
+    b.send({ type: 'join', quiz: 'gk', team: 'KA', lang: 'en', mode: 'live' })
+    await b.wait('queue')
+    await delay(600)
+    const waiting = await db.query(
+      'select quiz from championship.guests where queued_at is not null order by quiz',
+    )
+    assert.deepEqual(
+      waiting.rows.map((r) => r.quiz),
+      ['gk', 'maths'],
+    )
+    c.send({ type: 'join', quiz: 'maths', team: 'MP', lang: 'en', mode: 'live' })
+    const { id } = await a.match('paired')
+    assert.equal((await c.match('paired')).id, id)
+    a.send({ type: 'ready', id })
+    c.send({ type: 'ready', id })
+    const cards = (await db.query('select deck from championship.matches where id=$1', [id])).rows[0].deck
+    const http = async (action: Action) => {
+      const r = await fetch(base + '/api/action', {
+        method: 'POST',
+        headers: { origin: 'http://127.0.0.1:5173', cookie: a.cookie },
+        body: JSON.stringify(action),
+      })
+      assert.equal(r.status, 200)
+      return (await r.json()).view as MatchView
+    }
+    for (let round = 0; round < 5; round++) {
+      const v = await c.match('round')
+      assert.equal(v.quiz, 'maths')
+      assert.equal(v.category, 'maths')
+      assert.equal(v.duration, 25000)
+      if (round === 0) {
+        await a.match('round')
+        a.close()
+        assert.equal((await http({ type: 'sync' })).id, id)
+      }
+      await delay(Math.max(0, v.starts - Date.now() + 40))
+      const choice = cards[round].answer
+      assert.equal((await http({ type: 'answer', id, round, choice })).choice, choice)
+      c.send({ type: 'answer', id, round, choice: (choice + 1) % 4 })
+      await c.match('reveal')
+      assert.equal((await http({ type: 'sync' })).phase, 'reveal')
+    }
+    assert.equal((await c.match('done')).reason, 'ranked')
+    for (const quiz of ['maths', 'gk', 'mixed']) {
+      const board: Board = await (await fetch(base + '/api/rankings?quiz=' + quiz)).json()
+      assert.equal(board.quiz, quiz)
+      assert.equal(board.rows.length, quiz === 'maths' ? 2 : 0)
+      if (quiz === 'maths')
+        assert.deepEqual(
+          board.rows.map((r) => r.accuracy.maths),
+          [100, 0],
+        )
+    }
+    b.send({ type: 'join', quiz: 'gk', mode: 'recorded', team: 'KA', lang: 'en' })
+    assert.equal(await b.wait('error'), 'noRecording')
+    b.send({ type: 'cancel' })
+    await b.wait('home')
+    b.send({ type: 'join', quiz: 'maths', team: 'KA', lang: 'en', mode: 'live' })
+    await b.wait('queue')
+    await db.query('update championship.guests set queued_at=queued_at-9000 where queued_at is not null')
+    b.send({ type: 'join', quiz: 'maths', team: 'KA', lang: 'en', mode: 'recorded' })
+    assert.equal((await b.match('paired')).quiz, 'maths')
+  } finally {
+    clients.forEach((c) => c.close())
+    await stop()
+  }
+})
+
+test('Bot requires consent after 15s, never displaces a live match, and contributes no ranked results', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  const clients: Awaited<ReturnType<typeof client>>[] = []
+  try {
+    const a = await client(one),
+      b = await client(two)
+    clients.push(a, b)
+    const join = { type: 'join', quiz: 'gk', team: 'MH', lang: 'en', mode: 'live' } as const
+    const bot = { ...join, mode: 'bot' } as const
+    a.send(join)
+    await a.wait('queue')
+    a.send(bot)
+    assert.equal(await a.wait('error'), 'early')
+    await db.query('update championship.guests set queued_at=queued_at-16000 where queued_at is not null')
+    a.send({ type: 'sync' })
+    await a.wait('queue')
+    a.send({ ...bot, quiz: 'maths' })
+    assert.equal(await a.wait('error'), 'early')
+    a.send(bot)
+    const game = await a.match('paired')
+    assert.equal(game.mode, 'bot')
+    assert.equal(game.quiz, 'gk')
+    assert.equal(game.teams[0], 'MH')
+    assert.notEqual(game.teams[0], game.teams[1])
+    assert.equal(
+      (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
+      0,
+    )
+    a.send({ type: 'ready', id: game.id })
+    for (let round = 0; round < 5; round++) {
+      const v = await a.match('round')
+      assert.equal(v.category, 'gk')
+      assert(!('botPick' in v))
+      // Fast-forward the bot's private delay in the disposable test only.
+      await db.query(
+        "update championship.matches set state=jsonb_set(state,'{botPick,ms}','100') where id=$1",
+        [v.id],
+      )
+      await delay(Math.max(0, v.starts - Date.now() + 150))
+      a.send({ type: 'answer', round, id: v.id, choice: 0 })
+      const reveal = await a.match('reveal')
+      assert.equal(reveal.solution?.choices.length, 2)
+      assert.notEqual(reveal.solution?.choices[1], null)
+    }
+    assert.equal((await a.match('done')).reason, 'bot')
+    const rows = await db.query('select quiz,ranked,opponent from championship.results')
+    assert.deepEqual(rows.rows, [{ quiz: 'gk', ranked: false, opponent: null }])
+    assert.equal((await db.query('select id from championship.guests')).rowCount, 1)
+    a.send(join)
+    await a.wait('queue')
+    await db.query('update championship.guests set queued_at=queued_at-16000 where queued_at is not null')
+    b.send({ ...join, team: 'TN' })
+    const live = await a.match('paired')
+    a.send(bot)
+    assert.equal((await a.match('paired')).id, live.id)
+    assert.equal(live.mode, 'live')
+    assert.equal(
+      (await db.query('select id from championship.matches where next_at is not null')).rowCount,
+      1,
+    )
+  } finally {
+    clients.forEach((c) => c.close())
+    await stop()
+  }
+})

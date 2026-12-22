@@ -206,10 +206,57 @@ em {
 }
 .actions {
   display: grid;
-  margin-top: 30px;
+  margin-top: 24px;
   gap: 14px;
   width: min(414px, 100%);
   min-width: 0;
+}
+.quizzes {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 16px;
+  border: 1px solid #455581;
+  background: #0b1430;
+  width: min(414px, 100%);
+}
+.quizzes button {
+  min-height: 44px;
+  border-radius: 11px;
+  font-size: clamp(14px, 3.8vw, 16px);
+  gap: 6px;
+  font-weight: 850;
+  color: #c5d2f1;
+}
+.quizzes button svg {
+  width: 17px;
+  height: 17px;
+}
+.quizzes button:hover {
+  background: var(--raised);
+}
+.quizzes button[aria-pressed='true'] {
+  background: var(--green);
+  color: var(--night);
+}
+.quiz-choice p {
+  margin-top: 8px;
+  color: #c5d2f1;
+  font-size: 14px;
+}
+.expanded .quizzes {
+  margin: 20px 0 12px;
+}
+.board-quiz {
+  font-weight: 850;
+  letter-spacing: 0;
+  color: var(--green);
+}
+@media (max-width: 385px) {
+  .quizzes button svg {
+    display: none;
+  }
 }
 .selectteam,
 .primary,

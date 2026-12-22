@@ -1,6 +1,6 @@
 # Smartest State
 
-A five-question India championship for the browser. Pick one of 36 teams or use a suggested team, play another state live, or practise solo. This is a playable pilot. The rankings measure participating guests' results only.
+A five-question India championship for the browser. Pick one of 36 teams and choose Maths (the default), India GK or Mixed. Each quiz has its own matchmaking queue and weekly standings. Previous games remain in Mixed. The weekly team lock and daily limits apply across quizzes.
 
 ## Run locally
 
@@ -19,11 +19,11 @@ With no `DATABASE_URL`, the dev script initializes a private cluster under `.loc
 
 See the [dashboard setup and connection checks](deploy/README.md) for the existing Supabase project, Railway service and Vercel site.
 
-- **Vercel** builds React with Vite. The seven files under `api/` are short-lived HTTP handlers. The location function can suggest a state even during a game server outage. The other handlers send requests to Railway. Only public rankings can be cached.
+- **Vercel** builds React with Vite. The files under `api/` are short-lived HTTP handlers. The location function can suggest a state even during a game server outage. The other handlers send requests to Railway. Only public rankings can be cached.
 - **Railway** runs the Node server in `server/`. It holds WebSockets, selects questions in [the game server](server/src/questions.ts), enforces deadlines and records both results together. The signed guest cookie stays on the site. A 30-second ticket connects the browser directly to Railway without third-party cookies.
 - **Supabase** stores guests, matches, results, reports and usage events in the private `championship` schema. The Railway login has access to those tables. The public key used for browser checks has no access to the schema.
 
-Postgres row locks and `SKIP LOCKED` coordinate pairing and deadlines. Each game server has a bounded pool plus one [LISTEN session](https://www.postgresql.org/docs/current/sql-listen.html). Committed notifications deliver separate views to each player. A reconnect can load the current round on any healthy replica. Matches in progress keep their original questions when the bank changes.
+Postgres row locks and `SKIP LOCKED` coordinate pairing and deadlines. Each game server has a bounded pool plus one [LISTEN session](https://www.postgresql.org/docs/current/sql-listen.html). Committed notifications deliver separate views to each player. A reconnect can load the current round on any healthy replica. If a WebSocket stalls or fails, the browser can finish the game over HTTPS via /api/action. It reads back uncertain answers and uses the same server deadlines. Matches in progress keep their original questions when the bank changes.
 
 ### State detection
 
@@ -54,7 +54,11 @@ Follow the [launch checklist](docs/launch.md) for playtesting, measurement and r
 
 Questions, choices and explanations are in English for both menu languages. There are 460 India GK prompts and 17,194 maths and logic prompts, including 17,158 variations from 25 problem templates. The count excludes shuffled choices and translations. The [India facts](server/src/india.ts) and [starter questions](server/content/questions.json) include source links. Review wording and difficulty with real players before launch.
 
-Fresh live and solo games exclude question IDs in each guest’s last 100 completed games. History builds from the IDs already saved, follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Recorded opponents replay an earlier ranked game with its original questions, so those games can repeat and never affect the rankings.
+Maths offers five problems that increase in difficulty. India GK alternates three easier questions with two challenges. Mixed has two maths questions, one logic question and two GK questions with at least one other question between them. The harder GK question comes first. Some regional questions include a capital city clue. Players have up to 20 seconds for each GK question, 25 for maths and 30 for logic. The answer appears when everyone locks in, followed by a two-second explanation. Orange marks your own submitted choice while you wait.
+
+Fresh live, bot and solo games use each guest’s last 100 completed games to avoid repeats. When a GK difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Recorded opponents replay an earlier ranked game in the same quiz, so those games can repeat.
+
+After 15 seconds in a live queue, players can keep waiting or opt into a bot match. The bot represents a random different team and commits its pick and timing at the start of each round. It has a 70%, 50% or 30% chance of answering correctly on easy, medium or hard questions respectively. The server stores only the human guest’s unranked result. Bot, solo and recorded games never affect standings, ratings or ranked caps. Only live matches can become recordings.
 
 Google Tag Manager loads once from the shared HTML entry point. The browser tests intercept its request to avoid reporting artificial traffic. Verify the deployed configuration and enabled tags using [Google’s container guide](https://support.google.com/tagmanager/answer/14847097).
 

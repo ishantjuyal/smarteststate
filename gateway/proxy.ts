@@ -1,6 +1,7 @@
 import { isIP } from 'node:net'
+import { isQuiz } from '../shared/game.js'
 
-type Endpoint = 'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event'
+type Endpoint = 'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event' | 'action'
 const privateHeaders = { 'Cache-Control': 'private, no-store' }
 
 function failure(status: number, error: string) {
@@ -30,6 +31,8 @@ export async function forward(request: Request, endpoint: Endpoint) {
   const target = new URL('/api/' + endpoint, origin)
   if (endpoint === 'rankings' && url.searchParams.get('season') === 'previous')
     target.searchParams.set('season', 'previous')
+  const quiz = url.searchParams.get('quiz')
+  if (endpoint === 'rankings' && isQuiz(quiz)) target.searchParams.set('quiz', quiz)
   if (endpoint === 'event') {
     for (const name of ['kind', 'team', 'lang', 'mode']) {
       const value = url.searchParams.get(name)
@@ -50,7 +53,7 @@ export async function forward(request: Request, endpoint: Endpoint) {
 
   try {
     let body: string | undefined
-    if (endpoint === 'report') {
+    if (endpoint === 'report' || endpoint === 'action') {
       if (Number(request.headers.get('content-length')) > 4096) return failure(413, 'invalid')
       body = await request.text()
       if (body.length > 2048) return failure(413, 'invalid')

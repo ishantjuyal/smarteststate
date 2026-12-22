@@ -15,6 +15,19 @@ A socket stays connected after a game until teardown. The 10,000-client case mea
 
 ## Results
 
+### Three-quiz test
+
+The local runner rotates pairs between Maths, India GK and Mixed and checks every round against the requested category. Both runs used two processes, a disposable local database, staggered joins and persistent sockets.
+
+| Connections | Ranked matches | Failed players | Acknowledged picks | Answer p95 / p99 | Pairing p95 |
+|---:|---:|---:|---:|---:|---:|
+| 1,000 | 500 | 0 | 5,000 | 9 / 20 ms | 109 ms |
+| 10,000 | 5,000 | 0 | 50,000 | 15 / 43 ms | 206 ms |
+
+These runs measure live WebSocket play. The browser and integration tests separately exercise HTTPS fallback and bot games. The local timings do not establish a production capacity limit. Include a representative proportion of fallback connections in a hosted staging test since polling adds HTTP and database work.
+
+### Earlier mixed-only baseline
+
 Final local runs after grouping presence writes
 
 | Open sockets | Completed players | Ranked matches | Failed players | Answer p50 / p95 / p99 | Pairing p95 | Next-round delay p95 / p99 |
