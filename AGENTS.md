@@ -27,10 +27,10 @@ UI events originate in [main.tsx](web/src/main.tsx). [gameAnalytics.ts](web/src/
 | `team_selected` | Manual selection or server-confirmed weekly change | `team`, `is_switch` |
 | `rankings_viewed` | Full board opens | `entry_point` (header or home_preview), `language` |
 | `rules_viewed` | Rules open | `entry_point` (header or footer), `language` |
-| `play_clicked` | Play, Join, Solo or replay tapped | `attempt_id`, `entry_point`, `quiz`, `mode`, `needs_team`, `is_open_match` |
+| `play_clicked` | Play, Join, Solo or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `needs_team`, `is_open_match` |
 | `search_started` | Server accepts a new live attempt | `attempt_id`, `starting_quiz`, `is_queued` |
 | `search_cancelled` | Cancel search returns the player home | `attempt_id`, `wait_ms` |
-| `match_started` | First playable round or reveal seen | `attempt_id`, `starting_quiz`, `quiz`, `mode`, `entry_point`, `wait_ms` if live search |
+| `match_started` | First playable round or reveal seen. The 15-second fallback keeps the search attempt with `mode = bot` and `entry_point = queue`. | `attempt_id`, `starting_quiz`, `quiz`, `mode`, `entry_point`, `wait_ms` if live search |
 | `match_completed` | Server returns the result | Match fields, `duration_ms`, `verdict` when available |
 | `match_aborted` | Server reports early termination | Match fields, `had_started`, `leave_requested`, `round` |
 | `share_clicked` | Share result tapped | `quiz`, `mode`, `language` |

@@ -1,4 +1,4 @@
-import { type Opening } from '../../shared/game.js'
+import { botFallbackMs, type Opening } from '../../shared/game.js'
 import { pool } from './db.js'
 import { calendar, now } from './engine.js'
 
@@ -8,7 +8,7 @@ const widenAfterMs = 4000
 // p is the player looking for a match, q is a candidate. Both the read-only
 // counts and the locking query use these exact rules and time cutoffs.
 export const compatible = `
-  q.queued_at is not null and q.id<>p.id and q.team<>p.team and q.season=$1
+  q.queued_at>$5 and q.id<>p.id and q.team<>p.team and q.season=$1
   and q.seen_at>$2 and q.cooldown<=$3
   and (abs(q.rating-p.rating)<=0.20 or q.queued_at<=$4 or p.queued_at<=$4)`
 export const cutoffs = (season: string, time: number) => [
@@ -16,6 +16,7 @@ export const cutoffs = (season: string, time: number) => [
   time - queueTtlMs,
   time,
   time - widenAfterMs,
+  time - botFallbackMs,
 ]
 
 type Visitor = {
@@ -50,7 +51,7 @@ async function flush() {
       `with viewers as (
         select r.position, r.id, r.team, coalesce(g.rating,0.5::real) as rating, null::bigint as queued_at,
           case when g.queued_at is not null and g.season=$1 and g.seen_at>$2 then g.quiz end as searching
-        from unnest($5::uuid[], $6::text[]) with ordinality r(id,team,position)
+        from unnest($6::uuid[], $7::text[]) with ordinality r(id,team,position)
         left join championship.guests g on g.id=r.id
         where g.match_id is null and coalesce(g.cooldown,0)<=$3
           and (g.season is distinct from $1 or g.team=r.team)

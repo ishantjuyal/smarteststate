@@ -17,9 +17,13 @@ With no `DATABASE_URL`, the dev script initializes a private cluster under `.loc
 
 ### Open matches
 
-Once you choose a team, each quiz shows its eligible opponents. Select a quiz to preview it, then use **Join** to take an opening or **Play live** to start a search. After four seconds, an active search can suggest the oldest compatible opening in a different quiz. A successful switch lasts for that game. A missed opening preserves the original queue timestamp. **Play again** uses the quiz just played, while **Back home** restores your preference.
+Once you choose a team, each quiz shows its eligible opponents. Select a quiz to preview it, then use **Join** to take an opening or **Play live** to start a search. After four seconds, an active search can suggest the oldest compatible opening in a different quiz. A successful switch lasts for that game. **Play again** uses the quiz just played, while **Back home** restores your preference.
 
-The private `POST /api/open?team=KA` route returns quiz names and counts in wait order. Browsers refresh while the picker or queue is visible. Reads are batched separately from game heartbeats. A claim checks the original search and locks both guest rows before assigning the match. Switching to another quiz starts with its normal skill limits. An opponent who has waited four seconds can face any skill level. Queue entries expire after 25 seconds without a game heartbeat.
+If no live opponent joins within 15 seconds, the server starts an unranked bot match in the selected quiz. A missed opening or a refresh keeps the original deadline. You can cancel while searching. The game labels the match **Unranked match** and the opponent **Bot**.
+
+The private `POST /api/open?team=KA` route returns quiz names and counts in wait order. Browsers refresh while the picker or queue is visible. Reads are batched separately from game heartbeats. A claim checks the original search and locks both guest rows before assigning the match. Switching to another quiz starts with its normal skill limits. An opponent who has waited four seconds can face any skill level.
+
+At 15 seconds, a search stops accepting live opponents. The server checks for a game heartbeat in the last 15 seconds and locks the guest row before assigning a bot. An earlier cancellation or live pairing clears the queue entry. Disconnected players can resume their search until the entry expires after 25 seconds without a heartbeat.
 
 ## Hosting Smartest State
 
@@ -78,7 +82,7 @@ The weekly Overall board pools ranked match results by state. It applies the sam
 
 Fresh live, bot and solo games use up to 500 recently played prompts per guest to reduce repeats at the start of a match. When a trivia difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Older clients can finish recorded games, which replay an earlier ranked opponent’s picks and timing on the same questions.
 
-**Play solo** starts the same bot mode from home or while waiting for a live opponent. Choosing it ends an active search unless a live match has already formed. The bot represents another random team. It chooses its answer and simulated response time before seeing the human player’s pick, with 70%, 50% or 30% accuracy on easy, medium or hard questions. In a five-question quiz the answer appears immediately when the player locks in or runs out of time. In Sprint the bot follows its own clock. Only the human’s unranked result is stored. Solo games, older practice games and recorded games have no effect on standings, ratings or ranked limits.
+**Play solo** starts a bot match immediately from home. The same bot mode runs after a 15-second live search. The bot represents another random team. It chooses its answer and simulated response time before seeing the human player’s pick, with 70%, 50% or 30% accuracy on easy, medium or hard questions. In a five-question quiz the answer appears immediately when the player locks in or runs out of time. In Sprint the bot follows its own clock. Only the human’s unranked result is stored. Solo games, older practice games and recorded games have no effect on standings, ratings or ranked limits.
 
 Google Tag Manager loads once from the shared HTML entry point. The browser tests intercept its request to avoid reporting artificial traffic. Verify the deployed configuration and enabled tags using [Google’s container guide](https://support.google.com/tagmanager/answer/14847097).
 

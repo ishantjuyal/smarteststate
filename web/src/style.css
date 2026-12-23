@@ -189,6 +189,20 @@ textarea {
 .panel h2 {
   font-size: 32px;
 }
+.search-time {
+  display: grid;
+  grid-template-columns: 3ch 1fr 3ch;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 320px);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.search-time progress {
+  margin: 0;
+}
 .matchup,
 .stat {
   width: 100%;

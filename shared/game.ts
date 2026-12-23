@@ -44,6 +44,7 @@ export type Quiz = (typeof quizzes)[number]
 export const isQuiz = (v: unknown): v is Quiz => quizzes.some((q) => q === v)
 export type Opening = { quiz: Quiz; waiting: number }
 export const offerDelayMs = 4000
+export const botFallbackMs = 15_000
 // Overall is a rankings filter only. It must never create a fifth matchmaking queue.
 export const rankingScopes = ['overall', ...quizzes] as const
 export type RankingScope = (typeof rankingScopes)[number]

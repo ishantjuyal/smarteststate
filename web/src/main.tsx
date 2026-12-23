@@ -40,6 +40,7 @@ import {
   wrongPauseMs,
   quizzes,
   offerDelayMs,
+  botFallbackMs,
   type Opening,
   rankingScopes,
   isQuiz,
@@ -714,7 +715,7 @@ function Game({
       <div className="row">
         <span className="eyebrow">
           {bot
-            ? reason.bot
+            ? l('Unranked match', 'बिना रैंक का मैच')
             : practice
               ? l('Practice', 'अभ्यास')
               : v.mode === 'recorded'
@@ -1009,10 +1010,10 @@ function App() {
   }
   function join(mode: 'live' | 'bot') {
     gameAnalytics?.play({
-      quiz: searchingQuiz,
+      quiz,
       language: lang,
       mode,
-      entry_point: searching ? 'queue' : 'home',
+      entry_point: 'home',
       needs_team: !chosen,
       is_open_match: false,
     })
@@ -1021,17 +1022,8 @@ function App() {
       show(mode === 'bot' ? 'solo' : 'teams')
       return
     }
-    send({ type: 'join', team: chosen, lang, mode, quiz: searchingQuiz })
+    send({ type: 'join', team: chosen, lang, mode, quiz })
   }
-  const soloButton = (
-    <button className="secondary solo-action" disabled={!v || pending || offline} onClick={() => join('bot')}>
-      <Bot aria-hidden="true" />
-      <span>
-        {l('Play solo', 'अकेले खेलें')}
-        <small>{l('Against a bot · Unranked', 'बॉट के ख़िलाफ़ · बिना रैंक')}</small>
-      </span>
-    </button>
-  )
   async function reset() {
     if (
       !confirm(
@@ -1225,7 +1217,17 @@ function App() {
                         ? joinLabel(quiz, lang)
                         : l('Play live', 'लाइव खेलें')}
                   </button>
-                  {soloButton}
+                  <button
+                    className="secondary solo-action"
+                    disabled={!v || pending || offline}
+                    onClick={() => join('bot')}
+                  >
+                    <Bot aria-hidden="true" />
+                    <span>
+                      {l('Play solo', 'अकेले खेलें')}
+                      <small>{l('Against a bot · Unranked', 'बॉट के ख़िलाफ़ · बिना रैंक')}</small>
+                    </span>
+                  </button>
                   {unconfigured && (
                     <div className="fine" role="status">
                       {l(
@@ -1276,26 +1278,33 @@ function App() {
               {quizName(searchingQuiz, lang)} · {name(chosen, lang)}
             </p>
             <Clock time={time}>
-              {(t) => (
-                <>
-                  <p>
-                    <Hourglass size={17} /> {Math.max(0, Math.floor((t - v.since!) / 1000))}s
-                  </p>
-                  {alternate && t - v.since! >= offerDelayMs && (
-                    <OpenOffer
-                      key={alternate.quiz}
-                      opening={alternate}
-                      current={searchingQuiz}
-                      lang={lang}
-                      disabled={pending || offline}
-                      join={joinOpen}
-                    />
-                  )}
-                </>
-              )}
+              {(t) => {
+                const elapsed = Math.min(botFallbackMs, Math.max(0, t - v.since!))
+                return (
+                  <>
+                    <div className="search-time">
+                      <span>{Math.floor(elapsed / 1000)}s</span>
+                      <progress
+                        aria-label={l('Search time', 'खोज का समय')}
+                        max={botFallbackMs}
+                        value={elapsed}
+                      />
+                      <span>{botFallbackMs / 1000}s</span>
+                    </div>
+                    {alternate && elapsed >= offerDelayMs && elapsed < botFallbackMs && (
+                      <OpenOffer
+                        key={alternate.quiz}
+                        opening={alternate}
+                        current={searchingQuiz}
+                        lang={lang}
+                        disabled={pending || offline}
+                        join={joinOpen}
+                      />
+                    )}
+                  </>
+                )
+              }}
             </Clock>
-            {soloButton}
-            <p className="fine">{l('Playing solo ends your search.', 'अकेले खेलने पर खोज बंद हो जाएगी।')}</p>
             <button className="text" disabled={pending || offline} onClick={() => send({ type: 'cancel' })}>
               {l('Cancel search', 'रद्द करें')}
             </button>
@@ -1438,8 +1447,8 @@ function App() {
             <p>
               <Bot />
               {l(
-                'Play solo to practise against a bot. Solo games never affect rankings. Switching to solo ends your live search.',
-                'अकेले खेलने पर आपका मुकाबला बॉट से होता है। इससे रैंकिंग नहीं बदलती। अकेले खेलने पर लाइव खिलाड़ी की खोज बंद हो जाती है।',
+                `If no opponent joins within ${botFallbackMs / 1000} seconds, you’ll play a bot automatically. You can also choose Play solo to start right away. Bot matches never affect rankings.`,
+                `${botFallbackMs / 1000} सेकंड में कोई खिलाड़ी नहीं मिला तो बॉट के साथ मैच अपने आप शुरू हो जाएगा। तुरंत खेलने के लिए “अकेले खेलें” चुनें। बॉट के साथ खेलने से रैंकिंग नहीं बदलती।`,
               )}
             </p>
             <p>

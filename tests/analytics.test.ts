@@ -105,23 +105,39 @@ test('Failed joins, a stale opening, a confirmed cancellation and a confirmed te
   assert.equal(events[4].props.attempt_id, events[2].props.attempt_id)
 })
 
-test('Queue choices preserve the original search and report the actual match when pairing races a tap', () => {
-  for (const outcome of ['bot', 'alternate', 'original'] as const) {
+test('An automatic bot game completes the live search attempt without a second click or a cancellation', () => {
+  const { tracker, load, events, names } = harness()
+  tracker.play(live)
+  tracker.receive({ view: queue, now: 1100 })
+  const restored = load()
+  restored.receive({ view: queue, now: 8000 })
+  const bot = { ...game, mode: 'bot' } as const
+  restored.receive({ view: { ...bot, phase: 'paired' }, now: 16100 })
+  restored.receive({ view: bot, now: 16500 })
+  const next = load()
+  next.receive({ view: bot, now: 18000 })
+  next.receive({ view: { ...bot, phase: 'done', verdict: 'win', elapsed: 42000 }, now: 58500 })
+  assert.deepEqual(names(), ['play_clicked', 'search_started', 'match_started', 'match_completed'])
+  assert.equal(new Set(events.map((e) => e.props.attempt_id)).size, 1)
+  assert.equal(events[1].props.is_queued, true)
+  for (const { props } of events.slice(2)) {
+    assert.equal(props.mode, 'bot')
+    assert.equal(props.entry_point, 'queue')
+    assert.equal(props.is_open_match, false)
+    assert.equal(props.wait_ms, 15100)
+  }
+})
+
+test('Queue offers preserve the original search and report the actual match when pairing races a tap', () => {
+  for (const outcome of ['alternate', 'original'] as const) {
     const { tracker, events, names } = harness()
     tracker.play(live)
     tracker.receive({ view: queue, now: 1100 })
     const alternate = outcome === 'alternate'
-    tracker.play({
-      ...live,
-      entry_point: 'queue',
-      mode: alternate ? 'live' : 'bot',
-      quiz: alternate ? 'sprint' : 'maths',
-      is_open_match: alternate,
-    })
+    tracker.play({ ...live, entry_point: 'queue', quiz: 'sprint', is_open_match: true })
     const actual: MatchView = {
       ...game,
       quiz: alternate ? 'sprint' : 'maths',
-      mode: outcome === 'bot' ? 'bot' : 'live',
     }
     tracker.receive({ view: actual, now: 6000 })
     if (!alternate) tracker.sent({ type: 'leave', id: game.id }, actual)

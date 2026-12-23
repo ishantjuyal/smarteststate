@@ -261,7 +261,12 @@ server.on('upgrade', (req, stream, head) => {
       pending = pending
         .then(async () => {
           const action = parseAction(data.toString())
-          if (action.type === 'sync') return push(socket, { view: await snapshot(id) })
+          if (action.type === 'sync') {
+            const view = await snapshot(id)
+            // Count a returning searcher immediately, just like an HTTPS sync.
+            if (view.phase === 'queue') await command(id, { type: 'pulse' }, received)
+            return push(socket, { view })
+          }
           if ((action.type === 'join' || action.type === 'joinOpen') && limited('join' + id, 6))
             throw new GameError('slow')
           await command(id, action, received)

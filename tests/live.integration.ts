@@ -229,6 +229,8 @@ test('Separate live pools, fallback picks, recordings and five-question accuracy
     c.send({ type: 'join', quiz: 'maths', team: 'MP', lang: 'en', mode: 'live' })
     const { id } = await a.match('paired')
     assert.equal((await c.match('paired')).id, id)
+    b.send({ type: 'cancel' })
+    await b.wait('home')
     a.send({ type: 'ready', id })
     c.send({ type: 'ready', id })
     const cards = (await db.query('select deck from championship.matches where id=$1', [id])).rows[0].deck
@@ -269,6 +271,9 @@ test('Separate live pools, fallback picks, recordings and five-question accuracy
           [100, 0],
         )
     }
+    b.send({ type: 'join', quiz: 'gk', team: 'KA', lang: 'en', mode: 'live' })
+    await b.wait('queue')
+    await db.query('update championship.guests set queued_at=queued_at-9000 where queued_at is not null')
     b.send({ type: 'join', quiz: 'gk', mode: 'recorded', team: 'KA', lang: 'en' })
     assert.equal(await b.wait('error'), 'noRecording')
     b.send({ type: 'cancel' })
@@ -671,6 +676,74 @@ test('Cross-server claims keep the losing search in place and cannot replace a c
     const saved = (await left.act(repeat)).view
     assert.ok(saved?.phase === 'paired' && saved.id === actual.id && saved.quiz === 'maths')
   } finally {
+    await stop()
+  }
+})
+
+test('The 15-second deadline gives each remaining search one bot and closes it to late opponents', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  const a = await client(one),
+    b = await client(two)
+  const cookie = await login(one)
+  let returning: Awaited<ReturnType<typeof client>> | undefined
+  try {
+    const search = { type: 'join', mode: 'live', quiz: 'sprint', team: 'KA', lang: 'hi' } as const
+    const other = openClient(two, await login(two))
+    for (const player of [a, b]) {
+      player.send(search)
+      await player.wait('queue')
+    }
+    await other.act(search)
+    assert.equal((await other.act({ type: 'cancel' })).view?.phase, 'home')
+    assert.deepEqual(await other.openings('KA'), [])
+
+    const late = openClient(one, await login(one))
+    assert.deepEqual(await late.openings('PB'), [{ quiz: 'sprint', waiting: 2 }])
+    // This browser left immediately after joining. The initial join is its
+    // only activity until the socket reconnects below.
+    await openClient(one, cookie).act({ ...search, quiz: 'maths' })
+    await db.query("update championship.guests set queued_at=$1,seen_at=$1 where quiz='maths'", [
+      Date.now() - 16000,
+    ])
+    // Both replicas may sweep at once. A new join must respect the cutoff
+    // even if the worker hasn't assigned the two bots yet.
+    await db.query(
+      "update championship.guests set queued_at=$1 where queued_at is not null and quiz='sprint'",
+      [Date.now() - 15_100],
+    )
+    assert.equal((await late.act({ ...search, team: 'PB' })).view?.phase, 'queue')
+    assert.deepEqual(await late.openings('PB'), [])
+    const matches = await Promise.all([a.match('paired'), b.match('paired')])
+    assert.notEqual(matches[0].id, matches[1].id)
+    for (const [i, match] of matches.entries()) {
+      assert.equal(match.mode, 'bot')
+      assert.equal(match.quiz, 'sprint')
+      assert.equal(match.lang, 'hi')
+      assert.equal(match.teams[0], 'KA')
+      assert.notEqual(match.teams[1], 'KA')
+      const replica = openClient(i === 0 ? two : one, [a, b][i].cookie)
+      assert.deepEqual((await replica.act({ type: 'sync' })).view, match)
+    }
+    assert.equal((await other.act({ type: 'sync' })).view?.phase, 'home')
+    assert.equal((await db.query('select id from championship.matches')).rowCount, 2)
+    returning = await client(two, cookie)
+    returning.send({ type: 'sync' })
+    await returning.wait('queue')
+    const resumed = await returning.match('paired')
+    assert.equal(resumed.mode, 'bot')
+    assert.equal(resumed.quiz, 'maths')
+    assert.equal(
+      (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
+      1,
+    )
+  } finally {
+    a.close()
+    b.close()
+    returning?.close()
     await stop()
   }
 })

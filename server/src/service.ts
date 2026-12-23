@@ -18,7 +18,16 @@ import {
 } from './engine.js'
 import { record } from './rankings.js'
 import { compatible, cutoffs, queueTtlMs } from './matchmaking.js'
-import { isQuiz, offerDelayMs, quizzes, teams, type Action, type Quiz, type View } from '../../shared/game.js'
+import {
+  botFallbackMs,
+  isQuiz,
+  offerDelayMs,
+  quizzes,
+  teams,
+  type Action,
+  type Quiz,
+  type View,
+} from '../../shared/game.js'
 
 type Guest = Player & {
   quiz: Quiz
@@ -197,15 +206,20 @@ async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot')
     ],
   )
 }
-// Both guest rows are locked until the new game and both assignments commit.
-async function pair(db: PoolClient, p: Guest) {
+// The caller holds the searcher's row lock. A cancel or live pairing that
+// committed first has already cleared queued_at and cannot become a bot game.
+async function pair(db: PoolClient, p: Guest, time = now()) {
+  if (time - Number(p.queued_at) >= botFallbackMs) {
+    await create(db, [p], 'bot')
+    return true
+  }
   const {
     rows: [other],
   } = await db.query<Guest>(
     `select ${candidateFields} from championship.guests p join championship.guests q on ${compatible}
-    where p.id=$5 and p.quiz=q.quiz
+    where p.id=$6 and p.quiz=q.quiz
     order by q.queued_at,q.id limit 1 for update of q skip locked`,
-    [...cutoffs(p.season!, now()), p.id],
+    [...cutoffs(p.season!, time), p.id],
   )
   if (other) await create(db, [other, p])
   return Boolean(other)
@@ -258,7 +272,8 @@ async function queue(
         ? !queued ||
           p.quiz !== a.from.quiz ||
           Number(p.queued_at) !== a.from.since ||
-          time - a.from.since < offerDelayMs
+          time - a.from.since < offerDelayMs ||
+          time - a.from.since >= botFallbackMs
         : queued
     )
       throw new GameError('filled')
@@ -458,18 +473,29 @@ export async function tick() {
 }
 // Retry simultaneous joins skipped by row locks and widen the skill band.
 export async function sweep() {
-  const { season } = calendar(now())
-  await tx(async (db) => {
-    // An unmatched player in one quiz must never block another quiz's queue.
+  const time = now()
+  const { season } = calendar(time)
+  const cutoff = time - botFallbackMs
+  return tx(async (db) => {
+    // Require a heartbeat in the last search window before assigning a bot.
+    // A tab closed right after joining can otherwise leave an unplayed game.
+    // Batch timeouts, but lock just one live search per quiz to leave rivals free.
     const { rows } = await db.query<Guest>(
-      `select candidate.* from unnest($3::text[]) q(name) cross join lateral (
+      `with overdue as (
         select ${matchmakingFields} from championship.guests
-        where queued_at is not null and season=$1 and seen_at>$2 and quiz=q.name and cooldown<=$4
+        where queued_at<=$5 and season=$1 and seen_at>$5 and cooldown<=$4
+        order by queued_at limit 16 for update skip locked
+      )
+      select candidate.* from unnest($3::text[]) q(name) cross join lateral (
+        select ${matchmakingFields} from championship.guests
+        where queued_at>$5 and season=$1 and seen_at>$2 and quiz=q.name and cooldown<=$4
         order by queued_at limit 1 for update skip locked
-      ) candidate`,
-      [season, now() - queueTtlMs, quizzes, now()],
+      ) candidate
+      union all select * from overdue`,
+      [season, time - queueTtlMs, quizzes, time, cutoff],
     )
-    for (const p of rows) await pair(db, p)
+    for (const p of rows) await pair(db, p, time)
+    return rows.filter((p) => Number(p.queued_at) <= cutoff).length
   })
 }
 
