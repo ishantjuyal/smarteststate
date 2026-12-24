@@ -117,7 +117,40 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     await page.locator('.solo-action').click()
     await page.locator('.answers button').first().click()
     page.on('dialog', (dialog) => dialog.accept())
+    // Keep the user's actual clipboard and native share sheet out of the test.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { value: undefined })
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          async writeText(value: string) {
+            document.body.dataset.copied = value
+          },
+        },
+      })
+    })
     await button('Share result').click()
+    const card = page.getByRole('dialog', { name: 'Share your score' })
+    const preview = card.getByRole('img', { name: 'Smartest State · India Trivia · 1/5' })
+    await preview.waitFor()
+    assert.deepEqual(
+      await preview.evaluate(async (el: HTMLImageElement) => {
+        await el.decode()
+        return [el.naturalWidth, el.naturalHeight]
+      }),
+      [1200, 1200],
+    )
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      card.getByRole('link', { name: 'Save image' }).click(),
+    ])
+    assert.equal(download.suggestedFilename(), 'smartest-state-gk.png')
+    await button('Copy score & link').click()
+    await button('Copied').waitFor()
+    assert.equal(
+      await page.locator('body').getAttribute('data-copied'),
+      'Smartest State · India Trivia · 1/5\n🟩⬜⬜⬜⬜\n\nCan you beat it?\nhttps://quiz.test/?ref=match&quiz=gk',
+    )
+    await card.getByRole('button', { name: 'Close' }).click()
     await button('Back home').click()
     const sent = (event: string) =>
       page.waitForResponse(

@@ -154,6 +154,39 @@ test('Split hosts, private schema, IP hint, live EN/HI match, refresh, rankings 
     await b.getByText('फिर खेलें').waitFor()
     assert.match(await a.locator('.panel').innerText(), /\d+\s*pts/)
     await snap(a, 'result')
+    for (const [page, hi] of [
+      [a, false],
+      [b, true],
+    ] as const) {
+      await page.evaluate(() => {
+        Object.defineProperties(navigator, {
+          canShare: {
+            value(data: ShareData) {
+              return data.files?.[0]?.type === 'image/png'
+            },
+          },
+          share: {
+            async value({ files, text }: ShareData) {
+              document.body.dataset.caption = text
+              document.body.dataset.image = files?.[0]?.name
+            },
+          },
+        })
+      })
+      await page.getByRole('button', { name: hi ? 'नतीजा शेयर करें' : 'Share result' }).click()
+      const modal = page.getByRole('dialog')
+      const share = modal.getByRole('button', { name: hi ? 'कार्ड शेयर करें' : 'Share card' })
+      await share.waitFor()
+      assert.ok(await modal.evaluate((el) => el.scrollWidth === el.clientWidth))
+      await snap(page, hi ? 'share-hi' : 'share-en')
+      await share.click()
+      const caption = await page.locator('body').getAttribute('data-caption')
+      assert.ok(caption?.includes(hi ? 'मिश्रित' : 'Mixed'))
+      assert.ok(caption?.endsWith(base + '/?ref=match&quiz=mixed'))
+      assert.equal(await page.locator('body').getAttribute('data-image'), 'smartest-state-mixed.png')
+      await page.keyboard.press('Escape')
+      await modal.waitFor({ state: 'hidden' })
+    }
     await a.getByText('Back home').click()
     await a.locator('.selectteam').waitFor()
     assert.match(await a.locator('.selectteam').innerText(), /Kerala/)

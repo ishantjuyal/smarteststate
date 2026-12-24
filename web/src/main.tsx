@@ -15,7 +15,6 @@ import {
   Shield,
   Hourglass,
   Share2,
-  Copy,
   Timer,
   Flag,
   LockKeyhole,
@@ -60,6 +59,7 @@ import { useOpenMatches } from './useOpenMatches'
 import { resetAnalytics, trackEvent } from './analytics'
 import { gameAnalytics } from './gameAnalytics'
 import { SiteActivity } from './SiteActivity'
+import { ShareCard } from './ShareCard'
 import '@fontsource-variable/nunito'
 import './style.css'
 
@@ -504,7 +504,7 @@ function Game({
 }) {
   const { lang, question, solution, teams: ids, scores } = v
   const l = labels(lang)
-  const [copied, setCopied] = useState(false)
+  const [sharing, setSharing] = useState(false)
   // In-progress games from older clients can still have no rival or a recording.
   const practice = v.mode === 'practice'
   const bot = v.mode === 'bot'
@@ -559,40 +559,10 @@ function Game({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  async function share() {
+  function share() {
     track('share_clicked', lang, ids[0], v.mode)
     trackEvent('share_clicked', { quiz: v.quiz, mode: v.mode, language: lang })
-    const url = location.origin + '/?ref=match&quiz=' + v.quiz
-    const text =
-      (practice
-        ? name(ids[0], lang) + ' ' + scores[0].correct + (sprint ? l(' correct', ' सही') : '/5')
-        : name(ids[0], lang) +
-          ' ' +
-          scores[0].correct +
-          '–' +
-          scores[1].correct +
-          ' ' +
-          name(ids[1], lang) +
-          (bot ? l(' (bot)', ' (बॉट)') : '')) +
-      ' · ' +
-      (sprint ? l('Maths Sprint', 'गणित स्प्रिंट') : quizName(v.quiz, lang)) +
-      (hasPoints ? ' · ' + points(scores[0]) + ' ' + pts : '') +
-      ' · ' +
-      Math.round(v.elapsed / 1000) +
-      's · ' +
-      reason[v.reason!] +
-      '\n' +
-      l('Play for your state on Smartest State!', 'Smartest State पर अपने राज्य के लिए खेलें!')
-    try {
-      if (navigator.share) await navigator.share({ title: 'Smartest State', text, url })
-      else {
-        await navigator.clipboard.writeText(text + ' ' + url)
-        setCopied(true)
-      }
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError')
-        prompt(l('Copy your result', 'नतीजा कॉपी करें'), text + ' ' + url)
-    }
+    setSharing(true)
   }
   const matchup = (
     <div className="matchup">
@@ -669,10 +639,20 @@ function Game({
               ))}
             </div>
             <p>{reason[v.reason!]}</p>
-            <button className="secondary" onClick={share}>
-              {copied ? <Copy /> : <Share2 />}
-              {copied ? l('Result copied', 'कॉपी किया') : l('Share result', 'नतीजा शेयर करें')}
+            <button className="secondary share-result" aria-haspopup="dialog" onClick={share}>
+              <Share2 />
+              {l('Share result', 'नतीजा शेयर करें')}
             </button>
+            {sharing && (
+              <Dialog title={l('Share your score', 'अपना स्कोर शेयर करें')} onClose={() => setSharing(false)}>
+                <ShareCard
+                  quiz={v.quiz}
+                  label={quizName(v.quiz, lang, false)}
+                  lang={lang}
+                  correct={scores[0].correct}
+                />
+              </Dialog>
+            )}
           </>
         ) : (
           <p>

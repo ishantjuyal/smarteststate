@@ -189,6 +189,52 @@ textarea {
 .panel h2 {
   font-size: 32px;
 }
+.share-result svg {
+  color: var(--green);
+}
+.share-card {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+.share-card img {
+  width: min(100%, 49dvh);
+  height: auto;
+  margin: auto;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+}
+.share-card .primary {
+  font-size: 18px;
+  min-height: 50px;
+}
+.share-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.share-options > * {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 46px;
+  padding: 10px 13px;
+  gap: 8px;
+  font-size: 15px;
+  text-decoration: none;
+}
+.share-options .secondary {
+  color: var(--ink);
+}
+.share-options svg {
+  width: 18px;
+  height: 18px;
+}
 .search-time {
   display: grid;
   grid-template-columns: 3ch 1fr 3ch;
