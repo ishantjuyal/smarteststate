@@ -4,6 +4,7 @@ import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { randomBytes } from 'node:crypto'
 import { matchAwards } from '../shared/game.js'
+import { pages, topics } from '../web/src/pages.js'
 import { fixture } from './fixture.js'
 import { testGateway } from './gateway.js'
 import { accountFlow } from './accounts.flow.js'
@@ -626,6 +627,67 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     )
     await accountFlow(browser, base)
     await friendFlow(browser, base)
+
+    // A search visit should have useful HTML even before the game connects.
+    const reader = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 720 } })
+    await reader.route('**/*', (route) =>
+      route
+        .request()
+        .url()
+        .startsWith(base + '/')
+        ? route.continue()
+        : route.abort(),
+    )
+    assert.equal((await reader.goto(base + '/missing-game'))?.status(), 404)
+    for (const topic of topics) {
+      const { path, heading } = pages[topic]
+      assert.equal((await reader.goto(base + path + '?utm_source=test'))?.status(), 200)
+      assert.equal(await reader.locator('h1').textContent(), heading)
+      if (topic !== 'friends') {
+        await reader.locator('#practice summary').first().click()
+        assert.ok(await reader.locator('#practice details[open] strong').isVisible())
+      }
+      await fitsScreen(reader)
+    }
+    await reader.close()
+
+    const visitor = await open(390)
+    await visitor.locator('a[href="/bollywood-quiz"]').click()
+    await visitor.locator('.solo-action:enabled').waitFor()
+    await visitor.locator('#practice summary').first().click()
+    await fitsScreen(visitor)
+    await snap(visitor, 'bollywood-quiz-mobile')
+    await visitor.locator('.back-to-match').click()
+    await visitor.route('**/api/ticket', (route) => route.abort())
+    const join = visitor.waitForRequest('**/api/action')
+    await botButton(visitor).click()
+    assert.equal((await join).postDataJSON().quiz, 'bollywood')
+    await visitor.locator('.answers button:enabled').first().waitFor()
+    assert.equal(await visitor.locator('#practice').count(), 0)
+    await leave(visitor)
+    await button(visitor, 'Back home').click()
+    await visitor.setViewportSize({ width: 1320, height: 850 })
+    await visitor.locator('a[href="/60-second-maths-challenge"]').click()
+    await visitor.locator('.solo-action:enabled').waitFor()
+    await snap(visitor, 'maths-sprint-page')
+    await visitor.locator('.friend-link').click()
+    await visitor.locator('.invite-action:enabled').waitFor()
+    assert.equal(await selectedQuiz(visitor), 'Maths Sprint')
+    await snap(visitor, 'quiz-with-friends')
+    await visitor.locator('.brand').click()
+    await button(visitor, 'Play daily quiz').waitFor()
+    await visitor.goto(base + '/?ref=match&quiz=maths')
+    await visitor.locator('.solo-action:enabled').waitFor()
+    assert.equal(await selectedQuiz(visitor), 'Mental Maths')
+    assert.equal(
+      await visitor.locator('link[rel=canonical]').getAttribute('href'),
+      'https://www.bigheadquiz.com/',
+    )
+    await visitor.getByLabel('Language').selectOption('hi')
+    await visitor.goto(base + pages.gk.path)
+    await visitor.getByRole('heading', { name: pages.gk.hindi, exact: true }).waitFor()
+    assert.equal(await visitor.locator('#practice').getAttribute('lang'), 'en')
+    await visitor.context().close()
     assert.deepEqual(issues, [])
   } finally {
     await browser?.close()

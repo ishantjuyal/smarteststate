@@ -6,7 +6,6 @@ import { Avatar, labels, quizName } from './Competition'
 import { gameAnalytics } from './gameAnalytics'
 import { Dialog } from './Dialog'
 import { QuizArt } from './QuizArt'
-import './friend.css'
 
 type Props = {
   lang: Lang

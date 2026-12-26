@@ -1,0 +1,317 @@
+.nav a.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+}
+.crumbs,
+.topic-links a,
+.topic-heading {
+  display: flex;
+  align-items: center;
+}
+.crumbs {
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+.crumbs + .lobby {
+  margin-top: 16px;
+}
+.crumbs a,
+.explore a,
+.topic-intro a,
+.guide a {
+  text-decoration: none;
+}
+.crumbs a:hover,
+.explore a:not(.topic-links a):hover,
+.topic-intro a:hover,
+.guide a:hover {
+  text-decoration: underline;
+}
+.gk {
+  --tint: #ffedc8;
+}
+.bollywood {
+  --tint: #ffe3ec;
+}
+.maths {
+  --tint: #d9f7e9;
+}
+.sprint {
+  --tint: #e8e1ff;
+}
+.topic-intro {
+  margin-bottom: 22px;
+}
+.topic-heading {
+  gap: 18px;
+  padding: 18px;
+  border-radius: 15px;
+  background: var(--tint, var(--yellow));
+}
+.topic-heading .quiz-art {
+  width: 92px;
+}
+.topic-heading .lucide-swords {
+  width: 56px;
+  height: 56px;
+  fill: white;
+}
+.topic-heading span {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.topic-heading h1 {
+  margin-top: 4px;
+  font-size: clamp(38px, 4vw, 50px);
+  line-height: 1;
+  text-wrap: balance;
+}
+.topic-intro p {
+  margin-top: 18px;
+  text-wrap: pretty;
+}
+.topic-intro a,
+.explore .friend-link,
+.explore .daily-link,
+.guide a {
+  color: var(--purple);
+  font-weight: 750;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.topic-intro a {
+  margin-top: 10px;
+}
+.invite-action {
+  width: 100%;
+}
+.explore {
+  margin-top: 36px;
+}
+.guide {
+  grid-area: 2 / 1 / auto / -1;
+  min-width: 0;
+  margin-top: 12px;
+}
+.explore .row {
+  flex-wrap: wrap;
+}
+.topic-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.topic-links:has(a:last-child:nth-child(3)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.topic-links a {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--tint);
+  padding: 16px 18px;
+  border: 1.7px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 2px 3px var(--ink);
+  font-weight: 850;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  font-size: 18px;
+  transition: transform 0.14s;
+}
+.topic-links a:hover {
+  transform: translateY(-3px);
+}
+.topic-links .quiz-art {
+  width: 60px;
+}
+.topic-links .lucide {
+  position: absolute;
+  top: 17px;
+  right: 16px;
+}
+.topic-links small {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.daily-about,
+.daily-link {
+  margin-top: 24px;
+}
+.daily-about summary {
+  width: fit-content;
+  font-size: 15px;
+  margin: 0;
+}
+.daily-about p,
+.guide > p,
+.invite-steps p {
+  color: var(--muted);
+  max-width: 76ch;
+  margin-top: 8px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.invite-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding-left: 20px;
+  margin-block: 20px;
+}
+.invite-steps li::marker {
+  font-weight: 850;
+  color: var(--purple);
+}
+.practice {
+  scroll-margin-top: 24px;
+  border-top: 2px solid var(--ink);
+  padding-top: 28px;
+}
+.practice > p {
+  margin-bottom: 20px;
+}
+.practice details {
+  border-bottom: 1px solid #d9d4cf;
+}
+.practice summary {
+  padding-block: 15px;
+  margin: 0;
+  gap: 14px;
+  font-size: 17px;
+  letter-spacing: -0.015em;
+}
+.practice summary:hover,
+.daily-about summary:hover {
+  color: var(--purple);
+}
+.practice summary span {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 30px;
+  height: 30px;
+  background: var(--lavender);
+  color: #50339b;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.practice summary svg {
+  margin-left: auto;
+}
+.practice details p {
+  padding: 0 0 18px 44px;
+  max-width: 76ch;
+  line-height: 1.55;
+}
+.practice details strong {
+  color: var(--green);
+  display: block;
+  font-weight: 850;
+  margin-bottom: 5px;
+}
+.practice details a {
+  font-size: 14px;
+  gap: 2px;
+}
+.practice .back-to-match {
+  margin-top: 18px;
+}
+@media (max-width: 970px) {
+  .topic-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .topic-heading {
+    gap: 12px;
+    padding: 14px;
+  }
+  .topic-heading h1 {
+    font-size: clamp(26px, 6.8vw, 34px);
+  }
+  .topic-heading span {
+    font-size: 11px;
+  }
+  .topic-heading .quiz-art {
+    width: clamp(50px, 14vw, 72px);
+  }
+  .topic-heading .lucide-swords {
+    width: 38px;
+    height: 38px;
+  }
+  .topic-intro {
+    margin-bottom: 16px;
+  }
+  .topic-intro p,
+  .daily-about p,
+  .guide p,
+  .practice summary {
+    font-size: 15px;
+  }
+  .explore h2,
+  .guide h2 {
+    font-size: 25px;
+  }
+  .invite-steps {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .topic-links {
+    gap: 12px;
+  }
+  .topic-links a {
+    padding: 13px;
+    font-size: 16px;
+  }
+  .topic-links .quiz-art {
+    width: 48px;
+  }
+  .topic-links small {
+    font-size: 13px;
+  }
+  .topic-links .lucide {
+    width: 17px;
+    top: 12px;
+    right: 10px;
+  }
+  .practice summary {
+    gap: 10px;
+  }
+  .practice details p {
+    padding-left: 40px;
+  }
+}
+@media (max-width: 575px) {
+  .crumbs {
+    font-size: 12px;
+  }
+  .nav a.brand {
+    gap: 5px;
+  }
+  .topic-links:has(a:last-child:nth-child(3)) {
+    grid-template-columns: 1fr;
+  }
+  .topic-links:has(a:last-child:nth-child(3)) a {
+    flex-direction: row;
+    align-items: center;
+    padding-right: 32px;
+  }
+  .explore .row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

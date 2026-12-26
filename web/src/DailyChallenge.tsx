@@ -24,7 +24,6 @@ import { ShareCard } from './ShareCard'
 import { trackEvent } from './analytics'
 import { gameAnalytics } from './gameAnalytics'
 import { track } from './useGame'
-import './daily.css'
 
 type Props = {
   saveProfile?: () => void
@@ -219,7 +218,7 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
           <div className="daily-kicker">
             <span>
               <CalendarDays />
-              {l('Daily quiz', 'डेली क्विज़')}
+              {l('Daily GK quiz', 'डेली जीके क्विज़')}
             </span>
             {date && <time dateTime={data?.day}>{date}</time>}
           </div>
@@ -258,7 +257,7 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
                     : l('Play daily quiz', 'आज का क्विज़ खेलें')}
               {!busy && <ArrowRight />}
             </button>
-            <div className="daily-meta">
+            <div className="daily-meta" data-nosnippet="">
               {data && streak}
               {timer}
             </div>

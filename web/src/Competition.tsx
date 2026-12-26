@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   Bot,
@@ -44,6 +44,8 @@ export function joinLabel(quiz: Quiz, lang: Lang) {
 }
 const groups = { trivia: ['gk', 'bollywood'], maths: ['maths', 'sprint'] } as const
 export function MatchSetup({
+  intro,
+  friendsOnly,
   lang,
   quiz,
   select,
@@ -53,6 +55,8 @@ export function MatchSetup({
   challenge,
   unavailable,
 }: {
+  intro?: ReactNode
+  friendsOnly?: boolean
   lang: Lang
   quiz: ActiveQuiz
   select: (quiz: ActiveQuiz) => void
@@ -67,76 +71,84 @@ export function MatchSetup({
   const available = openings.some((o) => o.quiz === quiz)
   return (
     <section id="matches" className="box match-options" aria-labelledby="match-title">
-      <div className="row">
-        <h2 id="match-title">
-          <Swords />
-          {l('Play a match', 'मैच खेलें')}
-        </h2>
-        <span className="versus">
-          1 <span>v</span> 1
-        </span>
-      </div>
-      <div className="categories" role="group" aria-label={l('Category', 'श्रेणी')}>
-        {(['trivia', 'maths'] as const).map((key) => {
-          const Icon = key === 'trivia' ? Brain : Calculator
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={category === key}
-              onClick={() => category !== key && select(groups[key][0])}
-            >
-              <Icon />
-              {key === 'trivia' ? l('Trivia', 'ट्रिविया') : l('Maths', 'गणित')}
-              {category !== key && openings.some((o) => groups[key].some((q) => q === o.quiz)) && (
-                <i className="waiting-dot" title={l('Player waiting', 'खिलाड़ी इंतज़ार में')} />
-              )}
-            </button>
-          )
-        })}
-      </div>
-      <div className="quizzes" role="group" aria-label={l('Quiz', 'क्विज़')}>
-        {groups[category].map((q) => {
-          const waiting = openings.find((o) => o.quiz === q)?.waiting
-          return (
-            <button
-              key={q}
-              aria-pressed={quiz === q}
-              aria-label={quizName(q, lang)}
-              aria-describedby={'format-' + q}
-              onClick={() => select(q)}
-            >
-              <QuizArt quiz={q} />
-              <span>
-                {quizName(q, lang)}
-                <small id={'format-' + q} className={waiting ? 'waiting-count' : undefined}>
-                  {waiting
-                    ? l(waiting + ' waiting', waiting + ' इंतज़ार में')
-                    : q === 'sprint'
-                      ? l('60s • Unlimited', '60 सेकंड • असीमित')
-                      : l(
-                          '5 questions · ' + (q === 'maths' ? 25 : 20) + 's each',
-                          '5 सवाल · ' + (q === 'maths' ? 25 : 20) + ' सेकंड हरेक',
-                        )}
-                </small>
-              </span>
-              <i>{q === quiz && <Check />}</i>
-            </button>
-          )
-        })}
-      </div>
-      <div className="match-buttons">
-        <button className="primary" disabled={disabled} onClick={() => play('live')}>
-          <UsersRound />
-          {available ? joinLabel(quiz, lang) : l('Play live', 'लाइव खेलें')}
-        </button>
-        <button className="secondary solo-action" disabled={disabled} onClick={() => play('bot')}>
-          <Bot />
-          {l('Play a bot', 'बॉट से खेलें')}
-        </button>
-      </div>
+      {intro ?? (
+        <div className="row">
+          <h2 id="match-title">
+            <Swords />
+            {l('Play a match', 'मैच खेलें')}
+          </h2>
+          <span className="versus">
+            1 <span>v</span> 1
+          </span>
+        </div>
+      )}
+      {(!intro || friendsOnly) && (
+        <>
+          <div className="categories" role="group" aria-label={l('Category', 'श्रेणी')}>
+            {(['trivia', 'maths'] as const).map((key) => {
+              const Icon = key === 'trivia' ? Brain : Calculator
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={category === key}
+                  onClick={() => category !== key && select(groups[key][0])}
+                >
+                  <Icon />
+                  {key === 'trivia' ? l('Trivia', 'ट्रिविया') : l('Maths', 'गणित')}
+                  {category !== key && openings.some((o) => groups[key].some((q) => q === o.quiz)) && (
+                    <i className="waiting-dot" title={l('Player waiting', 'खिलाड़ी इंतज़ार में')} />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+          <div className="quizzes" role="group" aria-label={l('Quiz', 'क्विज़')}>
+            {groups[category].map((q) => {
+              const waiting = openings.find((o) => o.quiz === q)?.waiting
+              return (
+                <button
+                  key={q}
+                  aria-pressed={quiz === q}
+                  aria-label={quizName(q, lang)}
+                  aria-describedby={'format-' + q}
+                  onClick={() => select(q)}
+                >
+                  <QuizArt quiz={q} />
+                  <span>
+                    {quizName(q, lang)}
+                    <small id={'format-' + q} className={waiting ? 'waiting-count' : undefined}>
+                      {waiting
+                        ? l(waiting + ' waiting', waiting + ' इंतज़ार में')
+                        : q === 'sprint'
+                          ? l('60s • Unlimited', '60 सेकंड • असीमित')
+                          : l(
+                              '5 questions · ' + (q === 'maths' ? 25 : 20) + 's each',
+                              '5 सवाल · ' + (q === 'maths' ? 25 : 20) + ' सेकंड हरेक',
+                            )}
+                    </small>
+                  </span>
+                  <i>{q === quiz && <Check />}</i>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+      {!friendsOnly && (
+        <div className="match-buttons">
+          <button className="primary" disabled={disabled} onClick={() => play('live')}>
+            <UsersRound />
+            {available ? joinLabel(quiz, lang) : l('Play live', 'लाइव खेलें')}
+          </button>
+          <button className="secondary solo-action" disabled={disabled} onClick={() => play('bot')}>
+            <Bot />
+            {l('Play a bot', 'बॉट से खेलें')}
+          </button>
+        </div>
+      )}
       <button
-        className="secondary friend-action"
+        className={friendsOnly ? 'primary invite-action' : 'secondary friend-action'}
         aria-haspopup="dialog"
         disabled={disabled}
         onClick={challenge}
@@ -151,6 +163,8 @@ export function MatchSetup({
             'गेम सर्वर जुड़ने के बाद खेल सकेंगे।',
           )}
         </p>
+      ) : friendsOnly ? (
+        <p className="fine">{l('Private link · Expires in 10 minutes', 'निजी लिंक · 10 मिनट तक मान्य')}</p>
       ) : (
         <p className="fine">
           {l(
@@ -207,7 +221,7 @@ export function PlayerCard({
 }) {
   const l = labels(lang)
   return (
-    <section className="box player-card" aria-label={l('Your profile', 'आपकी प्रोफ़ाइल')}>
+    <section className="box player-card" data-nosnippet="" aria-label={l('Your profile', 'आपकी प्रोफ़ाइल')}>
       <div className="row">
         <div className="profile-name">
           <Avatar name={p?.name ?? ''} />
@@ -284,7 +298,7 @@ export function Standings({ lang, more, ready }: { lang: Lang; more?: () => void
   if (board?.me && board.me.rank > rows.length) rows.push(board.me)
   const mine = board?.me
   return (
-    <section className={more ? 'box standings preview' : 'box standings full'}>
+    <section className={more ? 'box standings preview' : 'box standings full'} data-nosnippet="">
       <div className="row boardhead">
         <h2>
           <Trophy />

@@ -1,0 +1,25 @@
+import { createRoot, hydrateRoot } from 'react-dom/client'
+import { isQuiz } from '../../shared/game'
+import { App } from './main'
+import { topicAt } from './pages'
+import '@fontsource-variable/fraunces'
+import '@fontsource-variable/dm-sans'
+import './account.css'
+import './daily.css'
+import './friend.css'
+import './style.css'
+import './explore.css'
+
+const root = document.getElementById('root')!
+const topic = topicAt(location.pathname)
+const linked = new URLSearchParams(location.search).get('quiz')
+const saved = localStorage.getItem('quiz')
+const quiz = isQuiz(topic) ? topic : isQuiz(linked) ? linked : isQuiz(saved) ? saved : 'gk'
+const lang = localStorage.getItem('lang') === 'hi' ? 'hi' : 'en'
+const invite = sessionStorage.getItem('friend-room') ?? undefined
+const app = <App topic={topic} initialQuiz={quiz} initialLang={lang} initialInvite={invite} />
+
+// The static document represents a fresh guest. Render saved preferences and
+// private invitations directly when they differ from that public snapshot.
+if (lang === 'en' && quiz === (isQuiz(topic) ? topic : 'gk') && invite === undefined) hydrateRoot(root, app)
+else createRoot(root).render(app)

@@ -3,7 +3,6 @@ import { Check, Copy, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, Trash2, UserR
 import type { Lang, Profile } from '../../shared/game'
 import { labels } from './Competition'
 import { Dialog } from './Dialog'
-import './account.css'
 
 type Screen = 'register' | 'login' | 'recover' | 'password' | 'manage' | 'delete'
 type Failure = 'invalid' | 'taken' | 'credentials' | 'active' | 'slow' | 'session' | 'retry'

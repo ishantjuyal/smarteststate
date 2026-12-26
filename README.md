@@ -97,4 +97,4 @@ The [Mixpanel guide](docs/mixpanel.md) covers acquisition, quiz selection, searc
 
 The pilot is for adults aged 18 and over. Deleting a profile removes the cookie, player row, login credentials, sessions, invitations, reports, private client events and public ranking. Account deletion requires the current password. It rotates the analytics identity. Historical match records (including names at match time), results and prior Mixpanel events remain. Operators can [void a reviewed ranked match](deploy/void-match.sql) to remove its contributions from profiles, leaderboards and caps.
 
-See the [launch plan](docs/launch.md) and [artwork notes](docs/artwork.md) for the rollout and brand materials.
+See the [launch plan](docs/launch.md), [organic search guide](docs/seo.md) and [artwork notes](docs/artwork.md) for the rollout and brand materials.

@@ -51,7 +51,7 @@ export function SiteActivity({ lang }: { lang: Lang }) {
       ? `पिछले ${onlineWindowSeconds} सेकंड में पूरी साइट पर सक्रिय ब्राउज़र, आपका भी।`
       : `Browsers active across the site in the last ${onlineWindowSeconds} seconds, including yours.`
   return (
-    <div className="site-activity">
+    <div className="site-activity" data-nosnippet="">
       {hasOnline && (
         <span className="online-count" title={hint}>
           <b>{online.toLocaleString(locale)}</b> {lang === 'hi' ? 'ऑनलाइन' : 'online'}

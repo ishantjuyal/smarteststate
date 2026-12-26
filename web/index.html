@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8">
   <script>
     // Clear the private invitation before any third-party script sees the address.
     if (location.hash.startsWith('#friend=')) {
@@ -15,30 +16,26 @@
     function gtag() { dataLayer.push(arguments); }
     gtag('js', new Date());
   </script>
-  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf8f2">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-  <meta name="description" content="Take The Big Ten daily India quiz. Challenge a player or a bot in India Trivia, Bollywood or Maths and earn points on the weekly leaderboard.">
-  <link rel="canonical" href="https://www.bigheadquiz.com/">
+  <!--page-head-->
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://www.bigheadquiz.com/">
   <meta property="og:site_name" content="Big Head Club">
-  <meta property="og:title" content="Big Head Club — Let it go to your head.">
-  <meta property="og:description" content="Play The Big Ten daily quiz, then go head-to-head in Trivia or Maths. Can you top the weekly leaderboard?">
   <meta property="og:image" content="https://www.bigheadquiz.com/big-head-club.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Big Head Club’s yellow mascot races to answer a question. Let it go to your head.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Big Head Club — Let it go to your head.">
-  <meta name="twitter:description" content="Play The Big Ten daily quiz, then go head-to-head in Trivia or Maths. Can you top the weekly leaderboard?">
   <meta name="twitter:image" content="https://www.bigheadquiz.com/big-head-club.png">
   <meta name="twitter:image:alt" content="Big Head Club’s yellow mascot races to answer a question. Let it go to your head.">
-  <title>Big Head Club — Daily Quiz & 1v1 Matches</title>
 </head>
-<body style="margin:0"><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+<body style="margin:0">
+  <noscript>Enable JavaScript to play matches and the daily quiz. Practice questions and answers work without it.</noscript>
+  <div id="root"><!--page-body--></div>
+  <script type="module" src="/src/client.tsx"></script>
+</body>
 </html>

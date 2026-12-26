@@ -14,7 +14,7 @@ Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and 
 
 | Event | Parameters and interpretation |
 | --- | --- |
-| `site_visited` | `quiz`, `language`. The default landing selection is `gk`. |
+| `site_visited` | `quiz`, `language`. The daily homepage reports `gk`. A match link, topic page or friend setup page reports the selected match quiz. |
 | `quiz_selected` | `previous_quiz`, `quiz`, `language`. Counts manual changes. |
 | `play_clicked` | Play fields. `entry_point` is `home`, `queue`, `friend` or `replay`. The Big Ten starts at home with `mode=daily`, `quiz=gk` and `is_open_match=false`. |
 | `search_started` | Search fields plus `is_queued`. Only public live searches. |
@@ -42,6 +42,8 @@ Start with unique browsers that fired `site_visited`. Break down by `referring_d
 For links you distribute, append campaign labels such as `?utm_source=whatsapp&utm_medium=group&utm_campaign=winter_quiz`. Never put personal information in these labels. The app accepts up to 80 letters, combining marks, digits, spaces, dots, dashes and underscores per label. It ignores unrecognized URL parameters.
 
 The same fields accompany play and result events for that page load. Use `initial_source` and `initial_referring_domain` for the first visit from that browser. `is_match_link` flags shared-result links even if a campaign takes precedence. A reload produces another visit. Use unique counts to compare audiences.
+
+Each public quiz page loads its own document. Following an internal link can record a new visit with `direct_or_unknown` as the current source. Filter the **first step** of the visitor funnel for the search referral. The practice questions have no analytics events. See the [organic search guide](seo.md) for how to compare search and play.
 
 For Indian traffic, filter **Country** to **India**, then break down by **Region** for the state or union territory and **City** for the city. These are [Mixpanel's IP-based estimates](https://docs.mixpanel.com/docs/data-structure/property-reference/default-properties). Mobile carriers and VPNs can make them inaccurate or unavailable.
 

@@ -22,7 +22,7 @@ UI events originate in [main.tsx](web/src/main.tsx), [DailyChallenge.tsx](web/sr
 
 | Event | Trigger | Key properties |
 | --- | --- | --- |
-| `site_visited` | App mounts once per document | `quiz`, `language`, acquisition fields |
+| `site_visited` | App mounts once per document, including public quiz pages | `quiz` (selected match quiz on a quiz page or match link, otherwise `gk`), `language`, acquisition fields |
 | `quiz_selected` | Play quiz changes in the picker | `quiz`, `previous_quiz`, `language` |
 | `rankings_viewed` | Full board opens | `entry_point` (header or home_preview), `language` |
 | `rules_viewed` | Rules open | `entry_point` (header or footer), `language` |
@@ -34,7 +34,7 @@ UI events originate in [main.tsx](web/src/main.tsx), [DailyChallenge.tsx](web/sr
 | `match_aborted` | Server reports early termination | Match fields, `had_started`, `leave_requested`, `round` |
 | `share_clicked` | Share result tapped | `quiz`, `mode`, `language` |
 
-Private matches use `mode = live`, `entry_point = friend` and `is_open_match = false`. The invitee taps Accept challenge and the host taps Start match. Both go directly from `play_clicked` to confirmed match events, without search events or `wait_ms`. Opening an invitation, sharing it, waiting, registering and authenticating add no events.
+Private matches use `mode = live`, `entry_point = friend` and `is_open_match = false`. The invitee taps Accept challenge and the host taps Start match. Both go directly from `play_clicked` to confirmed match events, without search events or `wait_ms`. Opening an invitation, sharing it, waiting, registering and authenticating add no events. Visiting a public topic page or revealing a warm-up answer never counts as a quiz selection or play.
 
 The Big Ten uses `quiz = gk` with `mode = daily` and keeps its attempt separate from matches. Count only the server's first start and finish for an edition. Reopening a result or resuming the daily never counts as a fresh play. Trivia offers `gk` and `bollywood`. Maths offers `maths` and `sprint`.
 

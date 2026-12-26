@@ -1,5 +1,4 @@
 import { useCallback, useState, useEffect, useRef, type ReactNode } from 'react'
-import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
   ChevronDown,
@@ -47,9 +46,8 @@ import { Account } from './Account'
 import { FriendChallenge } from './FriendChallenge'
 import { Dialog } from './Dialog'
 import { labels, quizName, joinLabel, PlayerCard, MatchSetup, Standings, Avatar } from './Competition'
-import '@fontsource-variable/fraunces'
-import '@fontsource-variable/dm-sans'
-import './style.css'
+import { Explore, TopicGuide, TopicIntro, Breadcrumb } from './Explore'
+import type { Topic } from './pages'
 
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
 function Clock({ time, children }: { time: () => number; children: (t: number) => ReactNode }) {
@@ -477,14 +475,20 @@ function OpenOffer({
     </div>
   )
 }
-function App() {
+export function App({
+  topic,
+  initialQuiz = isQuiz(topic) ? topic : 'gk',
+  initialLang = 'en',
+  initialInvite,
+}: {
+  topic?: Topic
+  initialQuiz?: ActiveQuiz
+  initialLang?: Lang
+  initialInvite?: string
+}) {
   const { view: v, send, error, pending, offline, unconfigured, time } = useGame()
-  const [lang, language] = useState<Lang>(localStorage.getItem('lang') === 'hi' ? 'hi' : 'en')
-  const [quiz, selectQuiz] = useState<ActiveQuiz>(() => {
-    const linked = new URLSearchParams(location.search).get('quiz')
-    const saved = localStorage.getItem('quiz')
-    return isQuiz(linked) ? linked : isQuiz(saved) ? saved : 'gk'
-  })
+  const [lang, language] = useState(initialLang)
+  const [quiz, selectQuiz] = useState(initialQuiz)
   // A one-off switch during a live search must leave the preferred quiz alone.
   useEffect(() => {
     localStorage.setItem('quiz', quiz)
@@ -494,9 +498,7 @@ function App() {
     setPage(active ? 'daily' : 'play')
     window.scrollTo(0, 0)
   }, [])
-  const [invite, setInvite] = useState<string | undefined>(
-    () => sessionStorage.getItem('friend-room') ?? undefined,
-  )
+  const [invite, setInvite] = useState(initialInvite)
   const [modal, show] = useState(invite !== undefined ? 'friend' : '')
   function clearInvite() {
     sessionStorage.removeItem('friend-room')
@@ -541,8 +543,8 @@ function App() {
   useEffect(() => {
     const linked = new URLSearchParams(location.search)
     const match = !linked.has('daily') && isQuiz(linked.get('quiz'))
-    trackEvent('site_visited', { quiz: match ? quiz : 'gk', language: lang })
-    if (match) document.getElementById('matches')?.scrollIntoView()
+    trackEvent('site_visited', { quiz: topic || match ? quiz : 'gk', language: lang })
+    if (match && !topic) document.getElementById('matches')?.scrollIntoView()
   }, [])
   useEffect(() => {
     if (v && home && !landed.current) {
@@ -556,7 +558,7 @@ function App() {
   const searching = v?.phase === 'queue'
   const searchingQuiz = (searching && v.quiz) || quiz
   const openings = useOpenMatches(
-    !offline && !modal && (searching || (v?.phase === 'home' && page === 'play')),
+    !offline && !modal && (searching || (v?.phase === 'home' && page === 'play' && topic !== 'friends')),
     searching ? v.since! : 0,
     error === 'filled',
   )
@@ -668,10 +670,17 @@ function App() {
     <>
       <header>
         <div className="wrap nav">
-          <button className="brand" disabled={!home} onClick={() => setDaily(false)}>
-            <img alt="" src="/favicon.svg" width="46" height="46" />
-            Big Head Club
-          </button>
+          {topic && home ? (
+            <a className="brand" href="/">
+              <img alt="" src="/favicon.svg" width="46" height="46" />
+              Big Head Club
+            </a>
+          ) : (
+            <button className="brand" disabled={!home} onClick={() => setDaily(false)}>
+              <img alt="" src="/favicon.svg" width="46" height="46" />
+              Big Head Club
+            </button>
+          )}
           {home && (
             <nav>
               <button className={page !== 'board' ? 'active' : ''} onClick={() => setDaily(false)}>
@@ -718,45 +727,55 @@ function App() {
             </>
           ) : (
             <>
-              <DailyChallenge
-                lang={lang}
-                ready={ready && !pending}
-                saveProfile={profile && !profile.username ? () => show('account') : undefined}
-                active={page === 'daily'}
-                onActive={setDaily}
-              />
+              {topic ? (
+                <Breadcrumb topic={topic} lang={lang} />
+              ) : (
+                <DailyChallenge
+                  lang={lang}
+                  ready={ready && !pending}
+                  saveProfile={profile && !profile.username ? () => show('account') : undefined}
+                  active={page === 'daily'}
+                  onActive={setDaily}
+                />
+              )}
               {page !== 'daily' && (
-                <div className="lobby">
-                  <MatchSetup
-                    lang={lang}
-                    quiz={quiz}
-                    select={(q) => {
-                      if (q !== quiz) {
-                        selectQuiz(q)
-                        trackEvent('quiz_selected', { previous_quiz: quiz, quiz: q, language: lang })
-                      }
-                    }}
-                    challenge={() => {
-                      setInvite(undefined)
-                      show('friend')
-                    }}
-                    openings={openings}
-                    disabled={!ready || pending}
-                    unavailable={unconfigured}
-                    play={(mode) =>
-                      mode === 'live' && openings.some((o) => o.quiz === quiz) ? joinOpen(quiz) : join(mode)
-                    }
-                  />
-                  <aside>
-                    <PlayerCard
-                      account={() => show('account')}
-                      profile={profile}
+                <>
+                  <div className="lobby">
+                    <MatchSetup
+                      intro={topic && <TopicIntro topic={topic} lang={lang} />}
+                      friendsOnly={topic === 'friends'}
                       lang={lang}
-                      details={() => show('profile')}
+                      quiz={quiz}
+                      select={(q) => {
+                        if (q !== quiz) {
+                          selectQuiz(q)
+                          trackEvent('quiz_selected', { previous_quiz: quiz, quiz: q, language: lang })
+                        }
+                      }}
+                      challenge={() => {
+                        setInvite(undefined)
+                        show('friend')
+                      }}
+                      openings={openings}
+                      disabled={!ready || pending}
+                      unavailable={unconfigured}
+                      play={(mode) =>
+                        mode === 'live' && openings.some((o) => o.quiz === quiz) ? joinOpen(quiz) : join(mode)
+                      }
                     />
-                    <Standings lang={lang} ready={ready} more={() => openBoard('home_preview')} />
-                  </aside>
-                </div>
+                    {topic && <TopicGuide topic={topic} lang={lang} />}
+                    <aside>
+                      <PlayerCard
+                        account={() => show('account')}
+                        profile={profile}
+                        lang={lang}
+                        details={() => show('profile')}
+                      />
+                      <Standings lang={lang} ready={ready} more={() => openBoard('home_preview')} />
+                    </aside>
+                  </div>
+                  <Explore topic={topic} lang={lang} />
+                </>
               )}
             </>
           )
@@ -979,7 +998,6 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
 
 function PointRules({ lang }: { lang: Lang }) {
   const l = labels(lang)

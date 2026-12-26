@@ -82,16 +82,16 @@ async function serve(page: Page, deployment: string) {
       return route.fulfill({ json: { now: 1100, view } })
     }
     if (path.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
-    const file = output.find((item) => item.fileName === (path === '/' ? 'index.html' : path.slice(1)))
+    const filename = path === '/' ? 'index.html' : path.slice(1)
+    const file = output.find((item) => item.fileName === filename || item.fileName === filename + '.html')
     if (!file) return route.abort()
-    const contentType =
-      path === '/'
-        ? 'text/html'
-        : path.endsWith('.js')
-          ? 'text/javascript'
-          : path.endsWith('.css')
-            ? 'text/css'
-            : 'application/octet-stream'
+    const contentType = file.fileName.endsWith('.html')
+      ? 'text/html'
+      : path.endsWith('.js')
+        ? 'text/javascript'
+        : path.endsWith('.css')
+          ? 'text/css'
+          : 'application/octet-stream'
     return route.fulfill({ contentType, body: file.type === 'chunk' ? file.code : Buffer.from(file.source) })
   })
   await page.goto(
@@ -202,6 +202,17 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     assert.equal(events.at(-1)?.event, 'site_visited')
     assert.ok(events.at(-1)?.properties.distinct_id)
     assert.notEqual(events.at(-1)?.properties.distinct_id, first.distinct_id)
+    const visit = sent('site_visited')
+    await page.goto(origin + '/mental-maths-quiz', {
+      referer: 'https://www.google.co.in/search?q=private-query',
+    })
+    await page.getByRole('heading', { name: 'Mental maths quiz', exact: true }).waitFor()
+    await page.locator('#practice summary').first().click()
+    await visit
+    assert.equal(events.at(-1)?.properties.quiz, 'maths')
+    assert.equal(events.at(-1)?.properties.referring_domain, 'www.google.co.in')
+    assert.equal(events.filter((e) => e.event === 'site_visited').length, 3)
+    assert.doesNotMatch(JSON.stringify(events.at(-1)), /private-|mental-maths-quiz|https?:/)
     assert.deepEqual(errors, [])
 
     for (const deployment of ['preview', 'production']) {
