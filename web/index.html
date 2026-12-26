@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <script>
+    // Clear the private invitation before any third-party script sees the address.
+    if (location.hash.startsWith('#friend=')) {
+      const token = location.hash.slice(8);
+      history.replaceState(null, '', location.pathname + location.search);
+      sessionStorage.setItem('friend-room', token);
+    }
+  </script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-W44ZDPQD"></script>
   <script>
     window.dataLayer = window.dataLayer || [];

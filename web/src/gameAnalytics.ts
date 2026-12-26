@@ -83,7 +83,7 @@ export function createGameAnalytics(
       ? request?.mode === 'live'
       : 'mode' in view && view.mode === request?.mode && view.phase !== 'done' && view.phase !== 'aborted'
     if (request && request.entry_point !== 'queue' && accepted) {
-      const live = request.mode === 'live'
+      const live = request.mode === 'live' && request.entry_point !== 'friend'
       save({ first: request, since: live ? (queued ? (view.since ?? now) : now) : undefined, started: false })
       if (live) track('search_started', { ...properties(request), is_queued: queued })
     }
@@ -156,6 +156,9 @@ export function createGameAnalytics(
       track('match_completed', { ...attempt, duration_ms: response.duration })
     }
   }
+  function cancelFriend() {
+    if (click?.entry_point === 'friend') click = undefined
+  }
   function clear() {
     save()
     daily = undefined
@@ -165,7 +168,7 @@ export function createGameAnalytics(
       /* memory only */
     }
   }
-  return { play, sent, receive, dailyEvent, clear }
+  return { play, sent, receive, dailyEvent, cancelFriend, clear }
 }
 
 function properties(first: Click) {

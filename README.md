@@ -4,6 +4,14 @@ Pick **Trivia** or **Maths**, face another player or challenge Chip, and earn po
 
 **The Big Ten** is a separate daily India quiz. Everyone gets the same ten questions in the same order. Play once a day, take as long as you like and finish by midnight in India to keep your streak. Each answer is saved, so you can close the quiz and resume that day's edition. Share your score to invite friends to play the same questions. The daily quiz keeps its own streak and has no effect on match points.
 
+## Save a profile
+
+You can play everything as a guest. Choose **Save profile or log in** on your player card to register with a username and password. A new account keeps your guest record, streak and daily answers. Save the single-use recovery code somewhere private. If you lose both password and code, there is no email recovery. Signing in to an existing account replaces the current guest session without merging records. Use **Manage account** to sign out, change your password or delete your account.
+
+## Challenge a friend
+
+Choose a quiz, then **Challenge a friend**. Share on WhatsApp or copy the private link. The link expires after ten minutes. Keep the page open and return from WhatsApp so your friend can accept. Either player can be a guest. The host sees who accepted and taps **Start match**. Friend matches use the usual live scores and daily limits. No public pairing or automatic bot can take the invited place. To keep a room private, send the link only to the intended player.
+
 ## Play a match
 
 | Category | Quiz | Format | Link for local play |
@@ -65,10 +73,10 @@ For an optional load test, run `npm run load -- 1000` or `npm run load -- 10000`
 
 ## How it works
 
-- **Web app.** React, TypeScript and Vite power the [match screens](web/src/main.tsx), [quiz picker and leaderboard](web/src/Competition.tsx) and [daily challenge](web/src/DailyChallenge.tsx). A signed, HTTP-only guest cookie lasts 30 days and renews on a session visit. Clearing cookies, changing browsers or switching devices starts a new profile.
+- **Web app.** React, TypeScript and Vite power the [match screens](web/src/main.tsx), [quiz picker and leaderboard](web/src/Competition.tsx) and [daily challenge](web/src/DailyChallenge.tsx). A signed, HTTP-only guest cookie lasts 30 days and renews on a session visit. Members can log in again after clearing cookies, changing devices or reaching the 30-day account session expiry.
 - **Gateway.** Vercel hosts the web app and [HTTP handlers](api/). The [gateway](gateway/proxy.ts) forwards only the game cookie and approved request fields to Railway. For real-time play, the browser uses a 30-second ticket to open a WebSocket directly to Railway. The cookie stays on the site. If the socket stalls, [useGame](web/src/useGame.ts) resumes through `POST /api/action` and reads back uncertain answers.
 - **Game service.** The [Node server](server/src/main.ts) owns match state and deadlines. [Matchmaking](server/src/matchmaking.ts) batches availability reads for `POST /api/open` separately from game heartbeats. At 15 seconds the server checks for a recent heartbeat and locks the guest row before assigning Chip. A cancelled search or completed pairing clears that row's queue entry. A disconnected search expires after 25 seconds without a heartbeat.
-- **Persistence.** Supabase Postgres stores guest profiles, matches, results, daily editions, reports and events in the private `championship` schema. Row locks and `SKIP LOCKED` coordinate workers. Each server has a bounded pool and a dedicated `LISTEN` connection. Committed notifications supply each player with a separate view. Reconnects on any replica use the saved questions and answer order.
+- **Persistence.** Supabase Postgres stores player profiles, optional accounts, revocable sessions, private invitations, matches, results, daily editions, reports and events in the private `championship` schema. Row locks and `SKIP LOCKED` coordinate workers. Each server has a bounded pool and a dedicated `LISTEN` connection. Committed notifications supply each player with a separate view. Reconnects on any replica use the saved questions and answer order.
 - **Scoring.** The [engine](server/src/engine.ts) decides each match. [Rankings](server/src/rankings.ts) writes one result per human in the same transaction as the finish. The profile and board read from that ledger. Historical team results, practice games and recordings earn no personal points. `GET /api/rankings` includes a private `me` row when available, so keep it out of shared caches.
 
 ### Question banks and Chip
@@ -87,6 +95,6 @@ The site activity counter uses `POST /api/online` every 15 seconds while the tab
 
 The [Mixpanel guide](docs/mixpanel.md) covers acquisition, quiz selection, searches and completed matches. Configure `VITE_MIXPANEL_TOKEN` only in Vercel Production. The anonymous browser SDK respects Do Not Track and Global Privacy Control. Google Tag Manager and [private game metrics](deploy/metrics.sql) stay separate.
 
-The pilot is for adults aged 18 and over. Deleting a guest profile removes the cookie, guest row, reports, private client events and public ranking. It rotates the analytics identity. Historical match records, results and prior Mixpanel events remain. Operators can [void a reviewed ranked match](deploy/void-match.sql) to remove its contributions from profiles, leaderboards and caps.
+The pilot is for adults aged 18 and over. Deleting a profile removes the cookie, player row, login credentials, sessions, invitations, reports, private client events and public ranking. Account deletion requires the current password. It rotates the analytics identity. Historical match records (including names at match time), results and prior Mixpanel events remain. Operators can [void a reviewed ranked match](deploy/void-match.sql) to remove its contributions from profiles, leaderboards and caps.
 
 See the [launch plan](docs/launch.md) and [artwork notes](docs/artwork.md) for the rollout and brand materials.

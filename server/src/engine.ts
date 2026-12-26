@@ -33,6 +33,7 @@ export type Picked = { option: number; ms: number }
 export type Game = {
   id: string
   mode: Mode
+  friend?: boolean
   quiz: Quiz
   season: string
   players: Player[]
@@ -225,6 +226,7 @@ export function view(g: Game, cards: Card[], side: number): MatchView {
   const result: MatchView = {
     id,
     mode,
+    ...(g.friend && { friend: true }),
     season,
     phase,
     lang,

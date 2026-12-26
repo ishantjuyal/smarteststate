@@ -6,6 +6,8 @@ import { randomBytes } from 'node:crypto'
 import { matchAwards } from '../shared/game.js'
 import { fixture } from './fixture.js'
 import { testGateway } from './gateway.js'
+import { accountFlow } from './accounts.flow.js'
+import { friendFlow } from './friend.flow.js'
 import { checkDeployment } from '../scripts/check-deployment.js'
 
 test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboard, sprint and daily', async () => {
@@ -622,6 +624,8 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
       ).rowCount,
       1,
     )
+    await accountFlow(browser, base)
+    await friendFlow(browser, base)
     assert.deepEqual(issues, [])
   } finally {
     await browser?.close()

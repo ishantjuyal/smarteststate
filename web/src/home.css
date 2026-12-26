@@ -791,3 +791,34 @@ footer > span {
     font-size: 10px;
   }
 }
+
+.account-access {
+  width: 100%;
+  margin-top: 16px;
+  padding: 10px 8px;
+  min-height: 42px;
+  border-radius: 12px;
+  color: var(--purple);
+  background: #f0ebff;
+  font-size: 14px;
+  font-weight: 800;
+  gap: 7px;
+}
+.account-access:hover {
+  background: #e8deff;
+}
+.account-access svg {
+  width: 17px;
+}
+.profile-name span,
+.player {
+  min-width: 0;
+}
+.matchup strong,
+.player,
+.profile-name span {
+  overflow-wrap: anywhere;
+}
+.player {
+  white-space: normal;
+}

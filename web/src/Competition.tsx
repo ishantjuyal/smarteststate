@@ -10,6 +10,7 @@ import {
   Swords,
   Trophy,
   UsersRound,
+  UserRound,
   Star,
 } from 'lucide-react'
 import {
@@ -49,6 +50,7 @@ export function MatchSetup({
   openings,
   disabled,
   play,
+  challenge,
   unavailable,
 }: {
   lang: Lang
@@ -57,6 +59,7 @@ export function MatchSetup({
   openings: Opening[]
   disabled: boolean
   play: (mode: 'live' | 'bot') => void
+  challenge: () => void
   unavailable: boolean
 }) {
   const l = labels(lang)
@@ -132,6 +135,15 @@ export function MatchSetup({
           {l('Play a bot', 'बॉट से खेलें')}
         </button>
       </div>
+      <button
+        className="secondary friend-action"
+        aria-haspopup="dialog"
+        disabled={disabled}
+        onClick={challenge}
+      >
+        <Swords aria-hidden="true" />
+        {l('Challenge a friend', 'दोस्त को चुनौती दें')}
+      </button>
       {unavailable ? (
         <p className="fine" role="status">
           {l(
@@ -186,10 +198,12 @@ export function PlayerCard({
   profile: p,
   lang,
   details,
+  account,
 }: {
   profile?: Profile
   lang: Lang
   details: () => void
+  account: () => void
 }) {
   const l = labels(lang)
   return (
@@ -227,6 +241,13 @@ export function PlayerCard({
           <dd>{p?.played ? Math.round((100 * p.wins) / p.played) + '%' : '—'}</dd>
         </div>
       </dl>
+      <button className="account-access" aria-haspopup="dialog" disabled={!p} onClick={account}>
+        <UserRound />
+        {p?.username
+          ? l('Manage account', 'खाता प्रबंधित करें')
+          : l('Save profile or log in', 'प्रोफ़ाइल सहेजें या लॉग इन करें')}
+        <ArrowRight />
+      </button>
     </section>
   )
 }

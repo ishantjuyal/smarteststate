@@ -16,8 +16,8 @@ Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and 
 | --- | --- |
 | `site_visited` | `quiz`, `language`. The default landing selection is `gk`. |
 | `quiz_selected` | `previous_quiz`, `quiz`, `language`. Counts manual changes. |
-| `play_clicked` | Play fields. `entry_point` is `home`, `queue` or `replay`. The Big Ten starts at home with `mode=daily`, `quiz=gk` and `is_open_match=false`. |
-| `search_started` | Search fields plus `is_queued`. Only live searches. |
+| `play_clicked` | Play fields. `entry_point` is `home`, `queue`, `friend` or `replay`. The Big Ten starts at home with `mode=daily`, `quiz=gk` and `is_open_match=false`. |
+| `search_started` | Search fields plus `is_queued`. Only public live searches. |
 | `search_cancelled` | Search fields plus `wait_ms`. |
 | `match_started` | Match fields. A live search adds `wait_ms`, including the automatic switch to `mode=bot` and `entry_point=queue`. |
 | `match_completed` | Same as start plus `duration_ms` and, where available, `verdict` (`win`, `loss`, `draw`). Daily completions omit the verdict. |
@@ -25,6 +25,10 @@ Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and 
 | `share_clicked` | `quiz`, `mode`, `language`. Counts the tap, independent of whether someone sent the result. |
 | `rankings_viewed` | `language` and `entry_point` (`header` or `home_preview`). |
 | `rules_viewed` | `language` and `entry_point` (`header` or `footer`). |
+
+### Friend matches
+
+Filter for `entry_point=friend` and `mode=live`. An invitee tapping Accept challenge or the host tapping Start match sends `play_clicked`. Both players count their own `match_started` and `match_completed` when confirmed. Neither enters the public queue, so exclude `search_started` and `wait_ms` from this funnel. Invite creation and WhatsApp delivery are untracked. `share_clicked` continues to mean sharing a score. Never send invite tokens, usernames or credentials to analytics.
 
 ## Where players came from
 
@@ -68,6 +72,6 @@ Drop-off is an estimate. Closing a tab, losing connectivity or blocking analytic
 ## Configuration and verification
 
 - The [browser SDK](https://docs.mixpanel.com/docs/tracking-methods/sdks/javascript) uses the US endpoint. The project token is public and belongs only in Vercel Production as `VITE_MIXPANEL_TOKEN`. Keep [Vercel's framework environment variables](https://vercel.com/docs/environment-variables/framework-environment-variables) enabled so `VITE_VERCEL_ENV` resolves to `production`. No Railway secret, database change or GTM forwarding is required.
-- This guest-only implementation uses a random browser identity, with no account identification or People profile. It honors Do Not Track and Global Privacy Control. Deleting a guest profile rotates the analytics identity. Past Mixpanel events remain in the project.
+- Both guests and signed-in players use anonymous browser identities. Signing in never identifies anyone to Mixpanel or creates a People profile. The same player using two browsers will count twice. It honors Do Not Track and Global Privacy Control. Deleting a guest profile rotates the analytics identity. Past Mixpanel events remain in the project.
 - `npm run test:ui` checks the bundled SDK with a fake token and intercepted requests. Keep local and preview traffic out of the production project.
 - Before launch, confirm the project region, time zone and identity settings. After deployment, inspect an ordinary visit and completed match in Mixpanel Events. Check the acquisition fields and the same `attempt_id` from Play through completion. Confirm a refresh during play does not create another start. Check the same date range in Insights.

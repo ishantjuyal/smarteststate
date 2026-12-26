@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { calendar } from '../server/src/engine.js'
 import { dailyCount, type DailyView } from '../shared/daily.js'
+import type { FriendAction, FriendResponse } from '../shared/friends.js'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fixture, login, connect, origin } from './fixture.js'
@@ -229,6 +230,7 @@ test('Former teammates can pair, reconnect, reject duplicate picks and earn inde
     const other = await b.match('paired')
     assert.equal(other.id, id)
     assert.equal(quiz, 'gk')
+    assert.ok(!('friend' in other))
     assert.equal(players[0], name)
     assert.ok(players[1] && players[1] !== name)
     assert.deepEqual(other.players, [players[1], players[0]])
@@ -989,6 +991,249 @@ test('The 15-second deadline gives each remaining search one bot and closes it t
     a.close()
     b.close()
     returning?.close()
+    await stop()
+  }
+})
+
+test('Private links reserve one opponent, require a present pair and start one live match across replicas', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  try {
+    const host = await login(one)
+    const guests = [await login(two), await login(one)]
+    const send = async (port: number, cookie: string, action: FriendAction) => {
+      const response = await fetch('http://127.0.0.1:' + port + '/api/friend', {
+        method: 'POST',
+        headers: { cookie, origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify(action),
+      })
+      assert.equal(response.status, 200)
+      assert.match(response.headers.get('cache-control')!, /no-store/)
+      const data = await response.json()
+      for (const owner of [host, ...guests]) assert.ok(!JSON.stringify(data).includes(guestId(owner)))
+      return data as FriendResponse
+    }
+    const create = { type: 'create', quiz: 'bollywood', lang: 'hi' } as const
+    const room = (await send(one, host, create)).friend!
+    const { token } = room
+    assert.match(token, /^[a-zA-Z0-9_-]{32}$/)
+    assert.equal(room.role, 'host')
+    assert.equal(room.phase, 'waiting')
+    assert.equal((await send(two, host, create)).friend?.token, token)
+    const status = { type: 'status', token } as const
+    const accept = { type: 'accept', token, lang: 'en' } as const
+    assert.equal((await send(two, guests[0], status)).friend?.role, 'visitor')
+    assert.equal((await send(one, host, accept)).error, 'forbidden')
+    assert.equal((await send(one, host, { type: 'start', token, revision: 0 })).error, 'stale')
+    await db.query('update championship.friend_rooms set host_seen=0')
+    assert.equal((await send(two, guests[0], accept)).error, 'offline')
+    await send(one, host, status)
+    const claims = await Promise.all(guests.map((cookie, i) => send(i ? one : two, cookie, accept)))
+    const claimed = claims.findIndex((c) => c.friend?.role === 'guest')
+    assert.notEqual(claimed, -1)
+    const guest = guests[claimed],
+      other = guests[1 - claimed]
+    assert.equal(claims[1 - claimed].error, 'full')
+    const first = claims[claimed].friend!
+    assert.equal(first.phase, 'ready')
+    assert.equal((await send(two, guest, { type: 'cancel', token })).error, 'forbidden')
+    assert.equal(
+      (await send(two, guest, { type: 'start', token, revision: first.revision })).error,
+      'forbidden',
+    )
+    assert.equal((await send(two, guest, { type: 'leave', token })).friend, undefined)
+    assert.equal((await send(one, host, status)).friend?.phase, 'waiting')
+    const second = (await send(two, other, accept)).friend!
+    assert.notEqual(second.revision, first.revision)
+    assert.equal((await send(one, host, { type: 'start', token, revision: first.revision })).error, 'stale')
+    const start = { type: 'start', token, revision: second.revision } as const
+    await db.query('update championship.friend_rooms set guest_seen=0')
+    assert.equal((await send(one, host, start)).error, 'offline')
+    assert.equal((await send(two, other, status)).friend?.phase, 'ready')
+    assert.equal((await db.query('select id from championship.matches')).rowCount, 0)
+    assert.deepEqual(await openClient(one, guest).openings(), [])
+    assert.equal(
+      (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
+      0,
+    )
+    const starts = await Promise.all([send(one, host, start), send(two, host, start)])
+    assert.ok(starts.every((s) => s.friend?.phase === 'started'))
+    assert.equal((await send(two, other, status)).friend?.phase, 'started')
+    assert.equal((await send(one, guest, status)).error, 'closed')
+    const a = openClient(one, host),
+      b = openClient(two, other)
+    const left = (await a.act({ type: 'sync' })).view
+    const right = (await b.act({ type: 'sync' })).view
+    assert.ok(left?.phase === 'paired' && right?.phase === 'paired')
+    assert.equal(left.mode, 'live')
+    assert.ok(left.friend && right.friend)
+    assert.equal(left.id, right.id)
+    assert.equal(left.quiz, 'bollywood')
+    assert.equal(left.lang, 'hi')
+    assert.equal(right.lang, 'en')
+    assert.deepEqual(left.players, [second.host, second.guest])
+    assert.deepEqual(right.players, [second.guest, second.host])
+    assert.ok(!JSON.stringify(left).includes(token))
+    const matches = await db.query("select state->'friend' as private from championship.matches")
+    assert.deepEqual(matches.rows, [{ private: true }])
+    await a.act({ type: 'ready', id: left.id })
+    assert.equal((await b.act({ type: 'ready', id: left.id })).view?.phase, 'round')
+    await b.act({ type: 'leave', id: left.id })
+  } finally {
+    await stop()
+  }
+})
+
+test('Private rooms expire, cancel and retire when a player chooses another game', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  try {
+    const host = await login(one),
+      guest = await login(two)
+    const send = async (cookie: string, action: unknown, expected = 200, port = one) => {
+      const res = await fetch('http://127.0.0.1:' + port + '/api/friend', {
+        method: 'POST',
+        headers: { cookie, origin },
+        body: JSON.stringify(action),
+      })
+      assert.equal(res.status, expected)
+      return res.json()
+    }
+    const create = { type: 'create', quiz: 'maths', lang: 'en' }
+    await send('', create, 403)
+    await send(host, { ...create, quiz: 'mixed' }, 400)
+    await send(host, { type: 'status', token: 'abc' }, 400)
+    const expired = (await send(host, create)).friend
+    await db.query('update championship.friend_rooms set expires_at=0')
+    assert.equal((await send(guest, { type: 'status', token: expired.token })).error, 'closed')
+    const cancelled = (await send(host, create)).friend
+    assert.notEqual(cancelled.token, expired.token)
+    await send(host, { type: 'cancel', token: cancelled.token })
+    assert.equal((await send(guest, { type: 'status', token: cancelled.token })).error, 'closed')
+    const { token } = (await send(host, create)).friend
+    const { revision } = (await send(guest, { type: 'accept', token, lang: 'en' })).friend
+    const b = openClient(two, guest)
+    assert.equal(
+      (await b.act({ type: 'join', mode: 'live', quiz: 'maths', lang: 'en' })).view?.phase,
+      'queue',
+    )
+    assert.equal((await send(guest, create)).error, 'busy')
+    await b.act({ type: 'cancel' })
+    assert.equal((await send(host, { type: 'start', token, revision })).error, 'closed')
+    assert.equal((await db.query('select id from championship.matches')).rowCount, 0)
+
+    // If a host starts just as somebody leaves, both replicas must agree
+    // whether the match began. The loser of the race learns the final state.
+    for (const close of ['cancel', 'leave'] as const) {
+      const inviter = await login(one)
+      const visitor = await login(two)
+      const { token } = (await send(inviter, create)).friend
+      const { revision } = (await send(visitor, { type: 'accept', token, lang: 'en' })).friend
+      const [started, ended] = await Promise.all([
+        send(inviter, { type: 'start', token, revision }),
+        send(close === 'cancel' ? inviter : visitor, { type: close, token }, 200, two),
+      ])
+      const left = (await openClient(one, inviter).act({ type: 'sync' })).view
+      const right = (await openClient(two, visitor).act({ type: 'sync' })).view
+      if (started.friend) {
+        assert.equal(started.friend.phase, 'started')
+        assert.equal(ended.friend?.phase, 'started')
+        assert.ok(left?.phase === 'paired' && right?.phase === 'paired' && left.id === right.id)
+        await openClient(one, inviter).act({ type: 'leave', id: left.id })
+      } else {
+        assert.equal(started.error, close === 'cancel' ? 'closed' : 'stale')
+        assert.ok(!ended.error && !ended.friend)
+        assert.equal(left?.phase, 'home')
+        assert.equal(right?.phase, 'home')
+      }
+    }
+  } finally {
+    await stop()
+  }
+})
+
+test('Claiming a guest preserves the daily attempt and rotates access across devices and replicas', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  try {
+    const guest = await login(one)
+    const other = await login(two)
+    const user = guestId(guest)
+    const username = 'Orbit_' + randomUUID().slice(0, 8)
+    const password = randomUUID()
+    const api = async (port: number, cookie: string, path: string, data: unknown, method = 'POST') => {
+      const r = await fetch('http://127.0.0.1:' + port + '/api/' + path, {
+        method,
+        headers: { origin, cookie, 'content-type': 'application/json' },
+        body: method === 'POST' ? JSON.stringify(data) : undefined,
+      })
+      return {
+        status: r.status,
+        body: await r.json(),
+        cookie: r.headers.get('set-cookie')?.split(';')[0] ?? '',
+      }
+    }
+    const session = (port: number, cookie: string) => api(port, cookie, 'session', null, 'GET')
+    const account = (port: number, cookie: string, data: unknown) => api(port, cookie, 'account', data)
+    const day = (await api(one, guest, 'daily', { type: 'status' })).body.daily.day
+    const daily = await api(two, guest, 'daily', { type: 'start', day })
+    assert.equal(daily.body.daily.phase, 'playing')
+    const register = { type: 'register', username, password }
+    assert.equal((await account(one, guest, { ...register, username: 'Chip' })).body.error, 'taken')
+    assert.equal((await account(one, guest, { ...register, username: 'guest name' })).body.error, 'invalid')
+    const claimed = await account(one, guest, register)
+    assert.equal(claimed.body.ok, true)
+    assert.notEqual(claimed.cookie, guest)
+    assert.ok(claimed.body.code)
+    assert.equal((await api(two, guest, 'ticket', {})).status, 403)
+    assert.equal((await api(two, guest, 'session', null, 'DELETE')).status, 403)
+    assert.equal((await api(two, claimed.cookie, 'session', null, 'DELETE')).status, 403)
+    const stored = (await db.query('select * from championship.accounts where player=$1', [user])).rows[0]
+    assert.ok(
+      stored &&
+        !JSON.stringify(stored).includes(password) &&
+        !JSON.stringify(stored).includes(claimed.body.code),
+    )
+    assert.equal(
+      (await account(two, other, { ...register, username: username.toUpperCase() })).body.error,
+      'taken',
+    )
+    const second = await account(two, other, { type: 'login', username: username.toUpperCase(), password })
+    assert.ok(second.body.ok)
+    const profile = (await session(one, second.cookie)).body.view.profile
+    assert.equal(profile.name, username)
+    assert.equal(profile.username, username)
+    assert.equal((await api(one, second.cookie, 'daily', { type: 'status' })).body.daily.phase, 'playing')
+    assert.equal((await account(two, second.cookie, { type: 'logout' })).status, 200)
+    assert.equal((await api(one, second.cookie, 'ticket', {})).status, 403)
+    assert.equal((await api(two, claimed.cookie, 'ticket', {})).status, 200)
+    const recover = { type: 'recover', username, password: randomUUID(), code: claimed.body.code }
+    const attempts = await Promise.all([account(one, other, recover), account(two, other, recover)])
+    assert.equal(attempts.filter((r) => r.body.ok).length, 1)
+    assert.equal(attempts.filter((r) => r.body.error === 'credentials').length, 1)
+    assert.equal((await api(two, claimed.cookie, 'ticket', {})).status, 403)
+    const active = attempts.find((r) => r.body.ok)!.cookie
+    assert.equal(
+      (await account(one, active, { type: 'delete', current: password })).body.error,
+      'credentials',
+    )
+    assert.equal((await account(two, active, { type: 'delete', current: recover.password })).body.ok, true)
+    assert.equal((await api(one, active, 'ticket', {})).status, 403)
+    assert.equal((await db.query('select 1 from championship.accounts where player=$1', [user])).rowCount, 0)
+    assert.equal(
+      (await db.query('select 1 from championship.account_sessions where player=$1', [user])).rowCount,
+      0,
+    )
+  } finally {
     await stop()
   }
 })

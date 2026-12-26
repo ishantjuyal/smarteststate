@@ -43,6 +43,8 @@ import { gameAnalytics } from './gameAnalytics'
 import { SiteActivity } from './SiteActivity'
 import { ShareCard } from './ShareCard'
 import { DailyChallenge } from './DailyChallenge'
+import { Account } from './Account'
+import { FriendChallenge } from './FriendChallenge'
 import { Dialog } from './Dialog'
 import { labels, quizName, joinLabel, PlayerCard, MatchSetup, Standings, Avatar } from './Competition'
 import '@fontsource-variable/fraunces'
@@ -64,12 +66,14 @@ function Game({
   time,
   busy,
   report,
+  saveProfile,
 }: {
   v: MatchView
   send: (a: Action) => void
   time: () => number
   busy: boolean
   report: () => void
+  saveProfile: () => void
 }) {
   const { lang, question, solution, players: ids, scores } = v
   const l = labels(lang)
@@ -226,6 +230,11 @@ function Game({
               <Share2 />
               {l('Share result', 'नतीजा शेयर करें')}
             </button>
+            {!v.profile?.username && (
+              <button className="text" onClick={saveProfile}>
+                {l('Save my points', 'मेरे अंक सहेजें')}
+              </button>
+            )}
             {sharing && (
               <Dialog title={l('Share your score', 'अपना स्कोर शेयर करें')} onClose={() => setSharing(false)}>
                 <ShareCard
@@ -262,7 +271,11 @@ function Game({
           }}
         >
           <RotateCcw />
-          {bot || practice ? l('Play bot again', 'फिर बॉट से खेलें') : l('Play again', 'फिर खेलें')}
+          {bot || practice
+            ? l('Play bot again', 'फिर बॉट से खेलें')
+            : v.friend
+              ? l('Find a new opponent', 'नया प्रतिद्वंद्वी खोजें')
+              : l('Play again', 'फिर खेलें')}
         </button>
         <button className="text" onClick={() => send({ type: 'cancel' })}>
           {l('Back home', 'होम')}
@@ -283,7 +296,9 @@ function Game({
               ? l('Practice', 'अभ्यास')
               : v.mode === 'recorded'
                 ? l('Recorded challenge', 'रिकॉर्ड मुकाबला')
-                : l('Live match', 'लाइव मैच')}
+                : v.friend
+                  ? l('Friend match', 'दोस्त के साथ मैच')
+                  : l('Live match', 'लाइव मैच')}
         </span>
         <button className="icon" aria-label="Leave match" onClick={leave}>
           <X />
@@ -479,7 +494,47 @@ function App() {
     setPage(active ? 'daily' : 'play')
     window.scrollTo(0, 0)
   }, [])
-  const [modal, show] = useState('')
+  const [invite, setInvite] = useState<string | undefined>(
+    () => sessionStorage.getItem('friend-room') ?? undefined,
+  )
+  const [modal, show] = useState(invite !== undefined ? 'friend' : '')
+  function clearInvite() {
+    sessionStorage.removeItem('friend-room')
+    setInvite(undefined)
+    show('')
+  }
+  useEffect(() => {
+    function visit() {
+      if (!location.hash.startsWith('#friend=')) return
+      const token = location.hash.slice(8)
+      history.replaceState(null, '', location.pathname + location.search)
+      sessionStorage.setItem('friend-room', token)
+      setInvite(token)
+      setPage('play')
+      show('friend')
+    }
+    const changed = (e: StorageEvent) => {
+      if (e.key === 'profile-updated') location.reload()
+    }
+    window.addEventListener('hashchange', visit)
+    window.addEventListener('storage', changed)
+    return () => {
+      window.removeEventListener('hashchange', visit)
+      window.removeEventListener('storage', changed)
+    }
+  }, [])
+  function changedProfile() {
+    gameAnalytics?.clear()
+    sessionStorage.removeItem('friend-room')
+    localStorage.setItem('profile-updated', String(Date.now()))
+    location.reload()
+  }
+  async function deletedProfile() {
+    localStorage.removeItem('lang')
+    localStorage.removeItem('quiz')
+    await resetAnalytics()
+    changedProfile()
+  }
   const [round, setRound] = useState<number>()
   const [notice, notify] = useState('')
   const landed = useRef(false)
@@ -537,6 +592,7 @@ function App() {
   useEffect(() => {
     if (!home) {
       setPage('play')
+      if ('id' in v && v.friend) sessionStorage.removeItem('friend-room')
       if (modal !== 'report') show('')
     }
   }, [v?.phase])
@@ -583,11 +639,7 @@ function App() {
       return
     const res = await fetch('/api/session', { method: 'DELETE' }).catch(() => null)
     if (res?.ok) {
-      localStorage.removeItem('lang')
-      localStorage.removeItem('quiz')
-      gameAnalytics?.clear()
-      await resetAnalytics()
-      location.reload()
+      await deletedProfile()
     } else notify(l('Finish your match first.', 'पहले मैच पूरा करें।'))
   }
   const ready = v?.phase === 'home' && !offline && !unconfigured
@@ -669,6 +721,7 @@ function App() {
               <DailyChallenge
                 lang={lang}
                 ready={ready && !pending}
+                saveProfile={profile && !profile.username ? () => show('account') : undefined}
                 active={page === 'daily'}
                 onActive={setDaily}
               />
@@ -683,6 +736,10 @@ function App() {
                         trackEvent('quiz_selected', { previous_quiz: quiz, quiz: q, language: lang })
                       }
                     }}
+                    challenge={() => {
+                      setInvite(undefined)
+                      show('friend')
+                    }}
                     openings={openings}
                     disabled={!ready || pending}
                     unavailable={unconfigured}
@@ -691,7 +748,12 @@ function App() {
                     }
                   />
                   <aside>
-                    <PlayerCard profile={profile} lang={lang} details={() => show('profile')} />
+                    <PlayerCard
+                      account={() => show('account')}
+                      profile={profile}
+                      lang={lang}
+                      details={() => show('profile')}
+                    />
                     <Standings lang={lang} ready={ready} more={() => openBoard('home_preview')} />
                   </aside>
                 </div>
@@ -744,7 +806,14 @@ function App() {
             </button>
           </div>
         ) : 'id' in v ? (
-          <Game v={v} time={time} busy={pending || offline} send={send} report={report} />
+          <Game
+            saveProfile={() => show('account')}
+            v={v}
+            time={time}
+            busy={pending || offline}
+            send={send}
+            report={report}
+          />
         ) : null}
       </main>
       {home && (
@@ -761,6 +830,31 @@ function App() {
             : notice || messages[error] || l('Try again in a moment.', 'फिर कोशिश करें।')}
         </div>
       )}
+      {modal === 'friend' && ready && (
+        <FriendChallenge
+          key={invite}
+          quiz={quiz}
+          lang={lang}
+          token={invite}
+          onClose={() => {
+            gameAnalytics?.cancelFriend()
+            clearInvite()
+          }}
+          onStart={() => {
+            clearInvite()
+            send({ type: 'sync' })
+          }}
+        />
+      )}
+      {modal === 'account' && profile && (
+        <Account
+          lang={lang}
+          profile={profile}
+          onClose={() => show('')}
+          onChanged={changedProfile}
+          onDeleted={deletedProfile}
+        />
+      )}
       {modal === 'profile' && profile && (
         <Dialog title={profile.name} onClose={() => show('')}>
           <div className="rules">
@@ -775,8 +869,12 @@ function App() {
             </p>
             <p>
               {l(
-                'Your name and record belong to this browser. Clearing its cookies or switching devices starts a new profile.',
-                'नाम और रिकॉर्ड इस ब्राउज़र में हैं। कुकी हटाने या उपकरण बदलने पर नई प्रोफ़ाइल बनेगी।',
+                profile.username
+                  ? 'Log in on another device to continue with your username, points and daily streak.'
+                  : 'Save your profile to keep your points and daily streak across devices.',
+                profile.username
+                  ? 'दूसरे डिवाइस पर भी इसी खाते से खेलें।'
+                  : 'अंक और डेली स्ट्रीक रखने के लिए प्रोफ़ाइल सहेजें।',
               )}
             </p>
             <PointRules lang={lang} />
@@ -791,6 +889,13 @@ function App() {
               {l(
                 'One daily India quiz, the same ten questions for everyone. Take your time and finish by midnight IST to build a streak. Daily scores stay separate from the leaderboard.',
                 'रोज़ सभी के लिए भारत से जुड़े वही दस सवाल। बिना टाइमर के खेलें। रात 12 बजे (IST) से पहले पूरा करें और स्ट्रीक बढ़ाएँ। डेली स्कोर लीडरबोर्ड से अलग है।',
+              )}
+            </p>
+            <h3>{l('Challenge a friend', 'दोस्त को चुनौती दें')}</h3>
+            <p>
+              {l(
+                'Share your private link on WhatsApp. It lasts ten minutes. Both players should keep the room open. The host starts the match once a friend accepts. Live points and limits apply.',
+                'WhatsApp पर अपना निजी लिंक भेजें। यह 10 मिनट चलेगा। दोनों खिलाड़ी कमरा खुला रखें। दोस्त के जुड़ने पर होस्ट मैच शुरू करेगा। लाइव अंक और सीमाएँ लागू हैं।',
               )}
             </p>
             <h3>{l('Head-to-head matches', 'आमने-सामने मैच')}</h3>
@@ -822,13 +927,19 @@ function App() {
             <h3>{l('Privacy · Ages 18+', 'गोपनीयता · आयु 18+')}</h3>
             <p>
               {l(
-                'Your public player name is automatic. A 30-day cookie remembers this browser. Clearing cookies or using a different browser starts a new profile. We store gameplay, language, reports and usage events. We use Google Tag Manager and Mixpanel. Mixpanel uses a random browser ID to measure visits, referring sites, campaigns and gameplay, and estimates country, state and city from your IP. Deletion clears the guest cookie, profile, reports and our usage events and resets the analytics ID. Past match records and Mixpanel events remain.',
-                'आपका सार्वजनिक नाम अपने आप बनता है। 30 दिन की कुकी इस ब्राउज़र को पहचानती है। कुकी हटाने या ब्राउज़र बदलने पर नई प्रोफ़ाइल बनेगी। हम खेल, भाषा, रिपोर्ट और उपयोग के आँकड़े रखते हैं। हम Google Tag Manager और Mixpanel का इस्तेमाल करते हैं। Mixpanel रैंडम ब्राउज़र आईडी से विज़िट, रेफ़रल, अभियान और खेल के आँकड़े मापता है। आईपी से देश, राज्य और शहर का अनुमान लगता है। प्रोफ़ाइल हटाने पर अतिथि कुकी, रिपोर्ट और हमारे उपयोग के आँकड़े हटते हैं और ब्राउज़र आईडी बदलती है। पुराने Mixpanel आँकड़े और मैच रिकॉर्ड रहते हैं।',
+                'A 30-day cookie remembers your session. Guests have an automatic name and can lose progress if cookies are cleared. Optional accounts store a public username and hashes of your password and recovery code. Anyone with your private invite link can see the room names. Account deletion removes your login and sessions. Names in past matches can remain. We store gameplay, language, reports and usage events. We use Google Tag Manager and Mixpanel. Mixpanel uses a random browser ID to measure visits, referring sites, campaigns and gameplay, and estimates country, state and city from your IP. Deletion clears the guest cookie, profile, reports and our usage events and resets the analytics ID. Past match records and Mixpanel events remain.',
+                '30 दिन की कुकी इस ब्राउज़र को पहचानती है। कुकी हटाने पर गेस्ट की प्रगति खो सकती है। वैकल्पिक खाते में सार्वजनिक यूज़रनेम, पासवर्ड व रिकवरी कोड के हैश रखे जाते हैं। लिंक पाने वाले कमरे के नाम देख सकते हैं। खाता हटाने पर लॉग इन और सत्र हटते हैं। पुराने मैच में नाम रह सकते हैं। हम खेल, भाषा, रिपोर्ट और उपयोग के आँकड़े रखते हैं। हम Google Tag Manager और Mixpanel का इस्तेमाल करते हैं। Mixpanel रैंडम ब्राउज़र आईडी से विज़िट, रेफ़रल, अभियान और खेल के आँकड़े मापता है। आईपी से देश, राज्य और शहर का अनुमान लगता है। प्रोफ़ाइल हटाने पर अतिथि कुकी, रिपोर्ट और हमारे उपयोग के आँकड़े हटते हैं और ब्राउज़र आईडी बदलती है। पुराने Mixpanel आँकड़े और मैच रिकॉर्ड रहते हैं।',
               )}
             </p>
-            <button className="text" onClick={reset}>
-              {l('Delete guest profile', 'प्रोफ़ाइल हटाएँ')}
-            </button>
+            {profile?.username ? (
+              <button className="text" onClick={() => show('account')}>
+                {l('Manage or delete account', 'खाता प्रबंधित करें या हटाएँ')}
+              </button>
+            ) : (
+              <button className="text" onClick={reset}>
+                {l('Delete guest profile', 'प्रोफ़ाइल हटाएँ')}
+              </button>
+            )}
           </div>
         </Dialog>
       )}

@@ -7,6 +7,8 @@ import * as rankings from '../api/rankings.js'
 import * as event from '../api/event.js'
 import * as report from '../api/report.js'
 import * as action from '../api/action.js'
+import * as account from '../api/account.js'
+import * as friend from '../api/friend.js'
 import * as daily from '../api/daily.js'
 import * as online from '../api/online.js'
 import * as open from '../api/open.js'
@@ -21,6 +23,8 @@ const handlers: Record<string, Record<string, Route>> = {
   '/api/report': report,
   '/api/action': action,
   '/api/daily': daily,
+  '/api/account': account,
+  '/api/friend': friend,
   '/api/online': online,
   '/api/open': open,
 }

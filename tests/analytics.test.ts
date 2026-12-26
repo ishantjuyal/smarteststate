@@ -199,3 +199,22 @@ test('Resuming a daily quiz preserves its own attempt while the player completes
   assert.equal(events[5].props.mode, 'daily')
   assert.doesNotMatch(JSON.stringify(events), /private-|needs_team|earnedPoints|2026-12-26/)
 })
+
+test('Private matches use the play funnel without public search events or private data', () => {
+  const { tracker, names, events } = harness()
+  tracker.play({ ...live, entry_point: 'friend' })
+  tracker.receive({ view: { ...game, friend: true, phase: 'paired' }, now: 1020 })
+  tracker.receive({ view: { ...game, friend: true }, now: 2000 })
+  tracker.receive({
+    view: { ...game, friend: true, phase: 'done', elapsed: 40000, verdict: 'draw' },
+    now: 42000,
+  })
+  assert.deepEqual(names(), ['play_clicked', 'match_started', 'match_completed'])
+  for (const { props } of events) {
+    assert.equal(props.entry_point, 'friend')
+    assert.equal(props.mode, 'live')
+    assert.equal(props.attempt_id, events[0].props.attempt_id)
+    assert.ok(!('wait_ms' in props))
+    assert.doesNotMatch(JSON.stringify(props), /private-|internal-match|token|password|username/)
+  }
+})

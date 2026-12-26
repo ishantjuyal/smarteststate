@@ -4,8 +4,10 @@ import { browserOrigin, equalSecret, sessionAuth } from './auth.js'
 import { WebSocket, WebSocketServer } from 'ws'
 import pg from 'pg'
 import { isRankingScope, type Message, type View } from '../../shared/game.js'
-import { prod, pool, config } from './db.js'
+import { prod, pool, config, tx } from './db.js'
 import { now } from './engine.js'
+import { account, parseAccount, playerFor, deleteGuest } from './accounts.js'
+import { parseFriend, playFriend } from './friends.js'
 import { parseDaily, playDaily } from './daily.js'
 import { board } from './rankings.js'
 import { OnlinePlayers } from './online.js'
@@ -48,11 +50,11 @@ const sessionLimit = Number(process.env.SESSION_LIMIT || 120)
 if (!Number.isInteger(sessionLimit) || sessionLimit <= 0)
   throw Error('SESSION_LIMIT must be a positive integer')
 const windows = new Map<string, { until: number; n: number }>()
-function limited(key: string, cap: number) {
+function limited(key: string, cap: number, ttl = 10000) {
   const t = now()
   let w = windows.get(key)
   if (!w || w.until < t) {
-    w = { until: t + 10000, n: 0 }
+    w = { until: t + ttl, n: 0 }
     windows.set(key, w)
   }
   return ++w.n > cap
@@ -83,10 +85,12 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost')
     const get = req.method === 'GET'
-    if (get && url.pathname === '/api/health') return send(listening ? 200 : 503, { ready: listening, origin })
+    if (get && url.pathname === '/api/health')
+      return send(listening ? 200 : 503, { ready: listening, origin })
     if (gatewayKey && !equalSecret(req.headers['x-game-gateway'], gatewayKey))
       return send(403, { error: 'gateway' })
-    const id = auth.fromCookie(req.headers.cookie)
+    const sessionKey = auth.fromCookie(req.headers.cookie)
+    const id = sessionKey ? await playerFor(sessionKey) : undefined
     if (get && url.pathname === '/api/rankings') {
       if (limited('rankings' + (id ?? address(req)), 30)) return send(429, { error: 'slow' })
       const quiz = url.searchParams.get('quiz')
@@ -105,12 +109,51 @@ const server = createServer(async (req, res) => {
           if (!(e instanceof GameError && e.message === 'session')) throw e
         }
       }
-      const key = id && view ? id : randomUUID()
+      const key = id && view ? sessionKey! : randomUUID()
       view ??= await createGuest(key)
       res.setHeader('Set-Cookie', cookie(auth.signedCookie(key), 60 * 60 * 24 * 30))
       return send(200, { view, now: now() })
     }
-    if (!id || !allowed(req.headers.origin)) return send(403, { error: 'session' })
+    if (!sessionKey || !allowed(req.headers.origin)) return send(403, { error: 'session' })
+    if (!id) {
+      // An open tab may have a correctly signed but revoked session. Let the
+      // game client refresh it without running the requested action.
+      if (req.method === 'POST' && url.pathname === '/api/action')
+        return send(200, { error: 'session', now: now() })
+      return send(403, { error: 'session' })
+    }
+    if (req.method === 'POST' && (url.pathname === '/api/account' || url.pathname === '/api/friend')) {
+      const isAccount = url.pathname === '/api/account'
+      if (limited((isAccount ? 'account' : 'friend') + id, isAccount ? 10 : 24))
+        return send(429, { error: 'slow' })
+      let body = ''
+      req.setEncoding('utf8')
+      for await (const chunk of req) {
+        body += chunk
+        if (body.length > 2048) return send(413, { error: 'invalid' })
+      }
+      if (!isAccount) {
+        const a = parseFriend(body)
+        if (!a) return send(400, { error: 'invalid' })
+        if (a.type === 'create' && limited('friend-create' + id, 6)) return send(429, { error: 'slow' })
+        return send(200, { ...(await playFriend(id, a)), now: now() })
+      }
+      const a = parseAccount(body)
+      if (!a) return send(400, { error: 'invalid' })
+      if (
+        a.type !== 'logout' &&
+        (limited('account-ip' + address(req), 20, 60000) ||
+          ('username' in a && limited('account-user' + a.username.toLowerCase(), 10, 60000)))
+      )
+        return send(429, { error: 'slow' })
+      const result = await account(id, sessionKey, a)
+      if ('error' in result) return send(400, { error: result.error })
+      res.setHeader(
+        'Set-Cookie',
+        result.session ? cookie(auth.signedCookie(result.session), 60 * 60 * 24 * 30) : cookie('', 0),
+      )
+      return send(200, { ok: true, code: result.code })
+    }
     if (req.method === 'POST' && url.pathname === '/api/open') {
       if (!listening) return send(503, { error: 'retry' })
       if (limited('open' + id, 20)) return send(429, { error: 'slow' })
@@ -123,7 +166,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/api/ticket') {
       if (limited('ticket' + id, 12)) return send(429, { error: 'slow' })
-      return send(200, { ticket: auth.ticket(id, req.headers.origin!) })
+      return send(200, { ticket: auth.ticket(sessionKey, req.headers.origin!) })
     }
     // Networks that block the direct WebSocket can use the first-party HTTPS
     // gateway. Both paths share action limits, match locks and server deadlines.
@@ -139,7 +182,8 @@ const server = createServer(async (req, res) => {
         if (!action) return send(400, { error: 'invalid' })
         const daily = await playDaily(id, action)
         // Renew the same guest after a finish so streaks can exceed 30 days.
-        if (daily.completed) res.setHeader('Set-Cookie', cookie(auth.signedCookie(id), 60 * 60 * 24 * 30))
+        if (daily.completed)
+          res.setHeader('Set-Cookie', cookie(auth.signedCookie(sessionKey), 60 * 60 * 24 * 30))
         return send(200, { daily, now: now() })
       }
       try {
@@ -198,20 +242,14 @@ const server = createServer(async (req, res) => {
       return send(200, { ok: true })
     }
     if (req.method === 'DELETE' && url.pathname === '/api/session') {
-      await pool.query(
-        'delete from championship.guests where id=$1 and queued_at is null and (match_id is null or exists(select 1 from championship.matches where id=match_id and next_at is null))',
-        [id],
-      )
-      if ((await pool.query('select 1 from championship.guests where id=$1', [id])).rowCount)
-        return send(409, { error: 'active' })
-      await pool.query('delete from championship.reports where guest=$1', [id])
-      await pool.query('delete from championship.events where guest=$1', [id])
+      if (id !== sessionKey) return send(403, { error: 'credentials' })
+      if (!(await tx((db) => deleteGuest(db, id)))) return send(409, { error: 'active' })
       res.setHeader('Set-Cookie', cookie('', 0))
       return send(200, { ok: true })
     }
     send(404, {})
   } catch (e) {
-    console.error('HTTP failure', e)
+    console.error('HTTP failure', e instanceof Error ? e.name : 'unknown')
     send(503, { error: 'retry' })
   }
 })
@@ -223,18 +261,20 @@ function push(socket: WebSocket, payload: Omit<Message, 'now'>) {
   if (socket.bufferedAmount > 64000) return socket.close(1013)
   socket.send(JSON.stringify({ ...payload, now: now() }))
 }
-server.on('upgrade', (req, stream, head) => {
+server.on('upgrade', async (req, stream, head) => {
   // ws selects the first offered protocol. Never echo the credential as the selected value.
   const protocols = req.headers['sec-websocket-protocol']?.split(',').map((s) => s.trim())
-  const id = protocols
+  const key = protocols
     ? protocols.length === 2 && protocols[0] === 'smartest-state-v1' && protocols[1].startsWith('ticket.')
       ? auth.fromTicket(protocols[1].slice(7), req.headers.origin || '')
       : undefined
     : !gatewayKey
       ? auth.fromCookie(req.headers.cookie)
       : undefined
+  const id = key && allowed(req.headers.origin) ? await playerFor(key).catch(() => undefined) : undefined
   if (
     !id ||
+    !key ||
     !listening ||
     req.url !== '/api/play' ||
     !allowed(req.headers.origin) ||
@@ -261,6 +301,7 @@ server.on('upgrade', (req, stream, head) => {
       if (limited('actions' + id, 30)) return socket.close(1008, 'Too many requests')
       pending = pending
         .then(async () => {
+          if ((await playerFor(key)) !== id) return socket.close(1008, 'Session changed')
           const action = parseAction(data.toString())
           if (action.type === 'sync') {
             const view = await snapshot(id)
@@ -311,6 +352,10 @@ async function listen() {
   listener.on('error', reconnect).on('end', reconnect)
   listener.on('notification', (n) => {
     try {
+      if (n.channel === 'championship_revoked') {
+        for (const s of connections.get(n.payload!) ?? []) s.close(1008, 'Session changed')
+        return
+      }
       if (n.channel === 'championship_online') return online.receive(n.payload!, now())
       if (n.channel === 'championship_daily') {
         gamesChanged = true
@@ -325,7 +370,9 @@ async function listen() {
   })
   try {
     await listener.connect()
-    await listener.query('listen championship_updates; listen championship_online; listen championship_daily')
+    await listener.query(
+      'listen championship_updates; listen championship_online; listen championship_daily; listen championship_revoked',
+    )
     gamesChanged = true
     listening = true
   } catch (e) {
@@ -346,11 +393,18 @@ async function worker(task: () => Promise<unknown>, interval: number) {
 }
 // Fail before accepting traffic if this worker can't read the new game schema.
 await pool.query(`
-  select g.player_number, r.earned_points, m.daily_player, d.deck
+  select g.player_number,g.username, r.earned_points, m.daily_player, d.deck
   from championship.guests g, championship.results r, championship.matches m, championship.daily_editions d
   limit 0
 `)
+await pool.query(
+  'select id from championship.account_sessions limit 0;select player from championship.accounts limit 0;select token from championship.friend_rooms limit 0',
+)
 await listen()
+worker(async () => {
+  await pool.query('delete from championship.account_sessions where expires_at<=now()')
+  await pool.query('delete from championship.friend_rooms where expires_at<=$1', [now()])
+}, 60000)
 worker(tick, 100)
 worker(sweep, 400)
 worker(flushPresence, 500)

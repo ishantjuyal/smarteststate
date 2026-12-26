@@ -23,6 +23,8 @@ import {
   offerDelayMs,
   quizzes,
   type Action,
+  type ActiveQuiz,
+  type Lang,
   type Quiz,
   type Profile,
   type View,
@@ -30,6 +32,7 @@ import {
 
 type Guest = Omit<Player, 'name'> & {
   player_number: string
+  username: string | null
   quiz: Quiz
   season: string | null
   match_id: string | null
@@ -40,7 +43,8 @@ type Guest = Omit<Player, 'name'> & {
   cooldown: string
 }
 type Match = { state: Game; deck: Card[]; extended?: boolean }
-const guestFields = 'id,player_number,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
+const guestFields =
+  'id,player_number,username,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
 const matchmakingFields = guestFields + ',recent'
 const candidateFields = matchmakingFields
   .split(',')
@@ -116,7 +120,7 @@ export async function createGuest(id: string): Promise<View> {
     [id, now()],
   )
   return lobby(guest, {
-    name: playerName(guest.player_number),
+    name: guest.username ?? playerName(guest.player_number),
     totalPoints: 0,
     played: 0,
     wins: 0,
@@ -155,16 +159,21 @@ export async function snapshot(id: string): Promise<View> {
 async function notify(db: PoolClient, id: string, v: View) {
   await db.query("select pg_notify('championship_updates',$1)", [JSON.stringify({ id, view: v })])
 }
-async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot') {
+async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot' | 'friend') {
   const season = calendar(now()).season
-  const players = guests.map(({ id, player_number, lang }) => ({ id, name: playerName(player_number), lang }))
+  const players = guests.map(({ id, username, player_number, lang }) => ({
+    id,
+    name: username ?? playerName(player_number),
+    lang,
+  }))
   const bot = opponent === 'bot'
-  const recorded = opponent === 'bot' ? undefined : opponent
+  const recorded = typeof opponent === 'object' ? opponent : undefined
   const mode = bot ? 'bot' : recorded ? 'recorded' : guests.length === 2 ? 'live' : 'practice'
   const quiz = guests[0].quiz
   const cards = recorded?.deck ?? deck(guests[0].recent, guests[1]?.recent, quiz)
   if (bot || recorded) players.push({ id: '', lang: players[0].lang, name: bot ? 'Chip' : 'Replay' })
   const g = createGame(players, mode, season, now(), quiz)
+  if (opponent === 'friend') g.friend = true
   if (recorded) {
     g.replay = recorded.state.picks.map((r) => r[0])
     g.ready[1] = true
@@ -187,7 +196,29 @@ async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot')
       Object.fromEntries(guests.map((p, side) => [p.id, { id: p.id, view: view(g, cards, side) }])),
     ],
   )
+  return g.id
 }
+
+// Both guest rows and the invitation are locked by the caller. Private duels
+// skip public matchmaking and use the same start, deadlines and result ledger.
+export async function startFriendMatch(
+  db: PoolClient,
+  quiz: ActiveQuiz,
+  host: string,
+  guest: string,
+  hostLang: Lang,
+  guestLang: Lang,
+) {
+  const time = now()
+  const { rows } = await db.query<Guest>(
+    `update championship.guests set quiz=$3,season=$4,seen_at=$5,
+       lang=case when id=$1 then $6 else $7 end
+     where id in ($1,$2) returning ${matchmakingFields}`,
+    [host, guest, quiz, calendar(time).season, time, hostLang, guestLang],
+  )
+  return create(db, [rows.find((r) => r.id === host)!, rows.find((r) => r.id === guest)!], 'friend')
+}
+
 // The caller holds the searcher's row lock. A cancel or live pairing that
 // committed first has already cleared queued_at and cannot become a bot game.
 async function pair(db: PoolClient, p: Guest, time = now()) {
@@ -258,6 +289,9 @@ async function queue(
   }
   const since = queued && p.quiz === quiz ? Number(p.queued_at) : time
   if (mode === 'recorded' && time - since < 8000) throw new GameError('early')
+  // A second tab can choose public play. Retire any invitation atomically so
+  // that it cannot pull a player back into a private duel after a later cancel.
+  await db.query('delete from championship.friend_rooms where host=$1 or guest=$1', [id])
   const {
     rows: [updated],
   } = await db.query<Guest>(
@@ -277,7 +311,7 @@ async function queue(
       const { rows } = await db.query<Match>(
         `select state,deck from championship.matches
         where finished_at is not null and state->>'reason'='ranked' and void_reason is null
-        and state->>'mode'='live' and coalesce(state->>'quiz','mixed')=$2
+        and state->>'mode'='live' and not (state ? 'friend') and coalesce(state->>'quiz','mixed')=$2
         and state#>>'{players,0,id}'<>$1 and state#>>'{players,1,id}'<>$1
         order by finished_at desc limit 1`,
         [id, quiz],
@@ -481,6 +515,12 @@ export async function expireQueue() {
   const time = now()
   const { season } = calendar(time)
   await tx(async (db) => {
+    await db.query(
+      `delete from championship.friend_rooms where token in (
+        select token from championship.friend_rooms where expires_at<=$1 limit 500 for update skip locked
+      )`,
+      [time],
+    )
     const { rows } = await db.query<Guest>(
       `update championship.guests set queued_at=null
       where id in (select id from championship.guests where queued_at is not null

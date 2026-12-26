@@ -36,6 +36,12 @@ Use the migration procedure below before deploying the new server. Include the [
 
 Publish the updated repository to the GitHub branch used by both hosts when you are ready. The default branch here is `main`. Keep the repository root as the project root on both services. Local changes only take effect on those services after deployment. Nothing from `.env`, `web/.env.local`, `.local/` or `supabase/.temp/` should be committed.
 
+### Accounts and private invitations
+
+Apply the [account and invitation migration](../supabase/migrations/20261226090451_championship_accounts_and_friends.sql) after the player migrations. It preserves guest IDs and results. Verify that the private `accounts`, `account_sessions` and `friend_rooms` tables remain inaccessible to the browser roles. The server stores salted scrypt password hashes and digests of random single-use recovery codes. Account credentials, room tokens and request bodies must stay out of logs. Production does not require an SMTP provider or WhatsApp API keys.
+
+A guest claim rotates the signed cookie. The new cookie references a database session with a 30-day expiry. Password changes and recovery revoke all older sessions. Existing browser tabs reload on local account changes. Releasing the earlier guest-only server after accepting signups would allow old guest cookies to bypass the session check. Keep that check in any rollback. A private room expires in ten minutes and is cleared periodically. Its URL uses a fragment removed before GTM loads.
+
 ## 2. Railway
 
 1. In [Railway](https://railway.com/dashboard), create a project from the GitHub repository. Select **EU West Metal (Amsterdam)** under [regions](https://docs.railway.com/deployments/regions), near this Supabase database. Start with one regular, always-on instance. Leave sleeping disabled for live matches.

@@ -12,13 +12,13 @@ The US project's public `VITE_MIXPANEL_TOKEN` is set in Vercel Production. Keep 
 
 ## Identity and privacy
 
-The game has guests, without authenticated accounts. Use Mixpanel's anonymous browser identity. Never identify guests or create People profiles. [main.tsx](web/src/main.tsx) clears the active attempt and calls `resetAnalytics()` after successful profile deletion. A reset rotates the browser ID and leaves historical events intact.
+Both guests and players who choose to register use Mixpanel's anonymous browser identity. Never identify a player or create a People profile, even after sign-in. [main.tsx](web/src/main.tsx) clears the active attempt and calls `resetAnalytics()` after successful profile deletion. A reset rotates the browser ID and leaves historical events intact.
 
-Send only the typed fields in `analytics.ts`. Keep public player names, guest and server match IDs, cookies, tickets, raw IPs, full URLs, answer data and report contents out of Mixpanel properties. Keep automatic click collection and session recording disabled.
+Send only the typed fields in `analytics.ts`. Keep usernames, passwords, recovery codes, private invitation links and tokens, guest and server match IDs, cookies, tickets, raw IPs, full URLs, answer data and report contents out of Mixpanel properties. Keep automatic click collection and session recording disabled.
 
 ## Tracking plan
 
-UI events originate in [main.tsx](web/src/main.tsx) and [DailyChallenge.tsx](web/src/DailyChallenge.tsx). [gameAnalytics.ts](web/src/gameAnalytics.ts) handles attempts and confirmed outcomes using [useGame.ts](web/src/useGame.ts) for both WebSocket and HTTP responses.
+UI events originate in [main.tsx](web/src/main.tsx), [DailyChallenge.tsx](web/src/DailyChallenge.tsx) and [FriendChallenge.tsx](web/src/FriendChallenge.tsx). [gameAnalytics.ts](web/src/gameAnalytics.ts) handles attempts and confirmed outcomes using [useGame.ts](web/src/useGame.ts) for both WebSocket and HTTP responses.
 
 | Event | Trigger | Key properties |
 | --- | --- | --- |
@@ -26,13 +26,15 @@ UI events originate in [main.tsx](web/src/main.tsx) and [DailyChallenge.tsx](web
 | `quiz_selected` | Play quiz changes in the picker | `quiz`, `previous_quiz`, `language` |
 | `rankings_viewed` | Full board opens | `entry_point` (header or home_preview), `language` |
 | `rules_viewed` | Rules open | `entry_point` (header or footer), `language` |
-| `play_clicked` | New daily quiz, live play, bot, Join or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `is_open_match` |
-| `search_started` | Server accepts a new live attempt | `attempt_id`, `starting_quiz`, `is_queued` |
+| `play_clicked` | New daily quiz, live play, bot, Join, Accept challenge, Start match or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `is_open_match` |
+| `search_started` | Server accepts a new public live attempt | `attempt_id`, `starting_quiz`, `is_queued` |
 | `search_cancelled` | Cancel search returns the player home | `attempt_id`, `wait_ms` |
 | `match_started` | First playable round or reveal seen, or a new daily start confirmed. The 15-second fallback keeps the search attempt with `mode = bot` and `entry_point = queue`. | `attempt_id`, `starting_quiz`, `quiz`, `mode`, `entry_point`, `wait_ms` if live search |
 | `match_completed` | Server returns the result | Match fields, `duration_ms`, `verdict` when available |
 | `match_aborted` | Server reports early termination | Match fields, `had_started`, `leave_requested`, `round` |
 | `share_clicked` | Share result tapped | `quiz`, `mode`, `language` |
+
+Private matches use `mode = live`, `entry_point = friend` and `is_open_match = false`. The invitee taps Accept challenge and the host taps Start match. Both go directly from `play_clicked` to confirmed match events, without search events or `wait_ms`. Opening an invitation, sharing it, waiting, registering and authenticating add no events.
 
 The Big Ten uses `quiz = gk` with `mode = daily` and keeps its attempt separate from matches. Count only the server's first start and finish for an edition. Reopening a result or resuming the daily never counts as a fresh play. Trivia offers `gk` and `bollywood`. Maths offers `maths` and `sprint`.
 

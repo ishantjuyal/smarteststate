@@ -36,6 +36,7 @@ export type MatchView = {
   phase: 'paired' | 'round' | 'reveal' | 'done' | 'aborted'
   id: string
   mode: Mode
+  friend?: boolean
   quiz: Quiz
   season: string
   lang: Lang
@@ -64,6 +65,7 @@ export const matchAwards = {
 } as const
 export const onlineWindowSeconds = 35
 export type Profile = {
+  username?: string
   name: string
   played: number
   totalPoints: number

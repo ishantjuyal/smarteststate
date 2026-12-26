@@ -56,6 +56,13 @@ export function playerName(number: string) {
   return adjectives[slot % 16] + animals[(Math.floor(slot / 16) + slot) % 16] + (suffix ? suffix + 1n : '')
 }
 
+export function reservedName(name: string) {
+  const value = name.toLowerCase()
+  if (/^(chip|replay|admin|moderator|support|bigheadclub|bigheadquiz|you|guest)\d*$/.test(value)) return true
+  const stem = value.replace(/\d+$/, '')
+  return adjectives.some((a) => animals.some((b) => (a + b).toLowerCase() === stem))
+}
+
 type Match = { state: Game; deck: Card[] }
 type Previous = { player: string; opponent: string | null; day: string }
 export function eligibility(g: Game, previous: Previous[]): Reason {
@@ -79,22 +86,30 @@ export function earnedPoints(g: Game, side: number) {
   return matchAwards[g.mode][verdict(g.scores[side], g.scores[1 - side])]
 }
 
-type Totals = Omit<Profile, 'name'> & { player: string; player_number: string }
+type Totals = Omit<Profile, 'name'> & { player: string; player_number: string; username: string | null }
 const totals = `count(*)::int played,
   count(*) filter(where outcome=2)::int wins,
   count(*) filter(where outcome=1)::int draws,
   count(*) filter(where outcome=0)::int losses,
   sum(earned_points)::int as "totalPoints"`
 
-function profile({ played, wins, draws, losses, totalPoints, player_number }: Totals): Profile {
-  return { name: playerName(player_number), played, wins, draws, losses, totalPoints }
+function profile({ played, wins, draws, losses, totalPoints, player_number, username }: Totals): Profile {
+  return {
+    name: username ?? playerName(player_number),
+    ...(username && { username }),
+    played,
+    wins,
+    draws,
+    losses,
+    totalPoints,
+  }
 }
 
 // Derive every total from the same ledger. Voiding a match needs no separate
 // counter adjustment, and the transaction finishing a match sees its own write.
 export async function profiles(db: PoolClient | typeof pool, ids: string[]) {
   const { rows } = await db.query<Totals>(
-    `select g.id as player,g.player_number,
+    `select g.id as player,g.player_number,g.username,
       coalesce(t.played,0) played,coalesce(t.wins,0) wins,coalesce(t.draws,0) draws,
       coalesce(t.losses,0) losses,coalesce(t."totalPoints",0) as "totalPoints"
     from championship.guests g left join (
@@ -175,7 +190,7 @@ export async function board(previous: boolean, quiz: RankingScope = 'overall', i
       where season=$1 and ranked and earned_points is not null and ($2::text is null or quiz=$2)
       group by player
     ), standings as (
-      select r.*,g.player_number,
+      select r.*,g.player_number,g.username,
         (row_number() over(order by "totalPoints" desc,wins desc,losses,g.player_number))::int as rank
       from records r join championship.guests g on g.id=r.player
     )

@@ -26,7 +26,13 @@ import { gameAnalytics } from './gameAnalytics'
 import { track } from './useGame'
 import './daily.css'
 
-type Props = { lang: Lang; ready: boolean; active: boolean; onActive: (visible: boolean) => void }
+type Props = {
+  saveProfile?: () => void
+  lang: Lang
+  ready: boolean
+  active: boolean
+  onActive: (visible: boolean) => void
+}
 
 function Countdown({ deadline }: { deadline: number }) {
   const [time, setTime] = useState(Date.now)
@@ -59,7 +65,7 @@ function Progress({ results, step }: { results: boolean[]; step?: number }) {
   )
 }
 
-export function DailyChallenge({ lang, ready, active, onActive }: Props) {
+export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: Props) {
   const [data, setData] = useState<DailyView>()
   const [previous, setPrevious] = useState<Question>()
   const [deadline, setDeadline] = useState(0)
@@ -291,6 +297,11 @@ export function DailyChallenge({ lang, ready, active, onActive }: Props) {
         >
           {l('Play a match', 'मैच खेलें')} <ArrowRight />
         </button>
+        {saveProfile && (
+          <button className="text" onClick={saveProfile}>
+            {l('Save my streak', 'मेरी स्ट्रीक सहेजें')}
+          </button>
+        )}
         <button className="text" onClick={leave}>
           {l('Back home', 'होम')}
         </button>
