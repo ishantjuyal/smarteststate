@@ -4,10 +4,18 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { GET as rankings } from '../api/rankings.js'
 import { POST as issueTicket } from '../api/ticket.js'
 import { GET as session } from '../api/session.js'
-import { sessionAuth } from '../server/src/auth.js'
+import { browserOrigin, sessionAuth } from '../server/src/auth.js'
 import { databaseConfig } from '../server/src/db.js'
 
 const site = 'https://example.test'
+test('Production settings follow the canonical quiz host while keeping unrelated deployments isolated', () => {
+  const canonical = 'https://www.bigheadquiz.com'
+  for (const value of ['https://smartest-state-navy.vercel.app', 'https://bigheadquiz.com', canonical])
+    assert.equal(browserOrigin(value, true), canonical)
+  assert.equal(browserOrigin(site, true), site)
+  assert.equal(browserOrigin(undefined, true), '')
+  assert.equal(browserOrigin(undefined, false), 'http://127.0.0.1:5173')
+})
 test('WebSocket credentials expire in 30 seconds and only authenticate the intended origin', () => {
   const guest = randomUUID()
   const auth = sessionAuth(randomBytes(32).toString('hex'))

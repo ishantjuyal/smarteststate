@@ -6,6 +6,12 @@
   "regions": ["fra1"],
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "smartest-state-navy.vercel.app" }],
+      "destination": "https://www.bigheadquiz.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "smartest-state-navy.vercel.app" }],
       "destination": "https://www.bigheadquiz.com/:path*",

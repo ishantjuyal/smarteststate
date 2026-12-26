@@ -35,7 +35,9 @@ export async function checkDeployment(site: string) {
     }
     return { data, headers: res.headers }
   }
-  if (!(await api('health')).data.ready) throw Error('Railway is not ready')
+  const health = (await api('health')).data
+  if (!health.ready) throw Error('Railway is not ready')
+  if (health.origin !== base.origin) throw Error('Railway browser origin does not match the site')
   for (const quiz of rankingScopes) {
     const board: Board = (await api('rankings?quiz=' + quiz)).data
     if (board.quiz !== quiz || !Array.isArray(board.rows) || board.me || board.rows.length > 100)

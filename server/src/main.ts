@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage } from 'node:http'
 import { randomUUID } from 'node:crypto'
-import { equalSecret, sessionAuth } from './auth.js'
+import { browserOrigin, equalSecret, sessionAuth } from './auth.js'
 import { WebSocket, WebSocketServer } from 'ws'
 import pg from 'pg'
 import { isRankingScope, type Message, type View } from '../../shared/game.js'
@@ -24,7 +24,7 @@ import {
 
 const secret =
   process.env.SESSION_SECRET || (prod ? '' : 'local-development-secret-do-not-use-outside-localhost')
-const origin = process.env.APP_ORIGIN || (prod ? '' : 'http://127.0.0.1:5173')
+const origin = browserOrigin(process.env.APP_ORIGIN, prod)
 if (secret.length < 32 || (prod && !origin.startsWith('https://')))
   throw Error('Provide SESSION_SECRET (32+ characters) and HTTPS APP_ORIGIN')
 const allowed = (o?: string) => o === origin || (!prod && o === 'http://localhost:5173')
@@ -83,7 +83,7 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost')
     const get = req.method === 'GET'
-    if (get && url.pathname === '/api/health') return send(listening ? 200 : 503, { ready: listening })
+    if (get && url.pathname === '/api/health') return send(listening ? 200 : 503, { ready: listening, origin })
     if (gatewayKey && !equalSecret(req.headers['x-game-gateway'], gatewayKey))
       return send(403, { error: 'gateway' })
     const id = auth.fromCookie(req.headers.cookie)

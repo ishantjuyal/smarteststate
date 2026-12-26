@@ -4,7 +4,7 @@ import { onlineWindowSeconds, type Lang } from '../../shared/game'
 // The counter has its own lifecycle. An unavailable count must never disable
 // Play, start a game socket, or trigger the game's reconnect flow.
 export function SiteActivity({ lang }: { lang: Lang }) {
-  const [stats, setStats] = useState<{ online: number; gamesPlayed?: number }>()
+  const [stats, setStats] = useState<{ online?: number; gamesPlayed?: number }>()
   useEffect(() => {
     let timer = 0
     let request = 0
@@ -23,8 +23,7 @@ export function SiteActivity({ lang }: { lang: Lang }) {
           signal: AbortSignal.timeout(5000),
         })
         const data = res.ok ? await res.json() : undefined
-        if (token === request)
-          setStats(Number.isSafeInteger(data?.online) && data.online > 0 ? data : undefined)
+        if (token === request) setStats(data)
       } catch {
         if (token === request) setStats(undefined)
       }
@@ -42,18 +41,23 @@ export function SiteActivity({ lang }: { lang: Lang }) {
     }
   }, [])
 
-  if (!stats) return null
-  const { online, gamesPlayed } = stats
+  const { online, gamesPlayed } = stats ?? {}
+  const hasOnline = online != null && Number.isSafeInteger(online) && online > 0
+  const hasTotal = gamesPlayed != null && Number.isSafeInteger(gamesPlayed) && gamesPlayed >= 0
+  if (!hasOnline && !hasTotal) return null
+  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN'
   const hint =
     lang === 'hi'
       ? `पिछले ${onlineWindowSeconds} सेकंड में पूरी साइट पर सक्रिय ब्राउज़र, आपका भी।`
       : `Browsers active across the site in the last ${onlineWindowSeconds} seconds, including yours.`
   return (
     <div className="site-activity">
-      <span className="online-count" title={hint}>
-        <b>{online.toLocaleString('en-IN')}</b> {lang === 'hi' ? 'ऑनलाइन' : 'online'}
-      </span>
-      {gamesPlayed != null && Number.isSafeInteger(gamesPlayed) && gamesPlayed >= 0 && (
+      {hasOnline && (
+        <span className="online-count" title={hint}>
+          <b>{online.toLocaleString(locale)}</b> {lang === 'hi' ? 'ऑनलाइन' : 'online'}
+        </span>
+      )}
+      {hasTotal && (
         <span
           className="games-played"
           title={
@@ -62,8 +66,8 @@ export function SiteActivity({ lang }: { lang: Lang }) {
               : 'All completed daily, live and bot games since launch'
           }
         >
-          <b>{gamesPlayed.toLocaleString('en-IN')}</b>{' '}
-          {lang === 'hi' ? 'मैच पूरे' : gamesPlayed === 1 ? 'game played' : 'games played'}
+          <b>{gamesPlayed.toLocaleString(locale)}</b>{' '}
+          {lang === 'hi' ? 'गेम पूरे' : gamesPlayed === 1 ? 'game completed' : 'games completed'}
         </span>
       )}
     </div>

@@ -24,7 +24,7 @@ A completed live game contributes two player results. Matches against Chip and d
 
 The Overall board combines India Trivia, Bollywood, Mental Maths and Maths Sprint. Each quiz also has its own board. The weekly ranking uses personal points, then more wins, fewer losses and earlier profile creation to break ties. Each leaderboard response includes the public top 100 and, where available, the guest browser’s own row under `me`. Keep all responses private and uncached. A profile’s lifetime record includes completed live and bot games even after award limits are reached.
 
-To check the public **games played** counter, compare it with **Games finished** in the **All time** row. Allow about 30 seconds for the server and browser to refresh. **Online** counts guest browsers active in the past 35 seconds across the site, including the viewer. Bots have no guest sessions.
+To check the public **games completed** counter, compare it with **Games finished** in the **All time** row. Allow about 30 seconds for the server and browser to refresh. **Online** counts guest browsers active in the past 35 seconds across the site, including the viewer. Bots have no guest sessions.
 
 The report is private to the database administrator and reads existing records on demand. Leave the schema off the public Data API.
 
@@ -49,9 +49,9 @@ Publish the updated repository to the GitHub branch used by both hosts when you 
 | `SESSION_SECRET` | First random string, used only on Railway |
 | `GATEWAY_SECRET` | Second random string, also used on Vercel |
 
-4. Apply the changes. Under **Settings → Networking → Public Networking**, generate an HTTPS domain for the service. Copy the origin, such as `https://example.up.railway.app`. Open its `/api/health` path. A ready service returns `{"ready":true}`. Public calls directly to Railway's other HTTP routes should return 403.
+4. Apply the changes. Under **Settings → Networking → Public Networking**, generate an HTTPS domain for the service. Copy the origin, such as `https://example.up.railway.app`. Open its `/api/health` path. A ready service returns `{"ready":true,"origin":"https://www.bigheadquiz.com"}`. Public calls directly to Railway's other HTTP routes should return 403.
 
-The [production command](../railway.json) sets the single allowed browser origin at startup, overriding any older `APP_ORIGIN` in Railway's dashboard. For a future domain change, edit the command together with Vercel redirects and page metadata. Other environments continue to use their own service variables.
+The [production command](../railway.json) sets the single allowed browser origin at startup. The [server](../server/src/auth.ts) also resolves the old Vercel and bare-domain settings to www for older deployments. Only the canonical browser origin is accepted. For a future domain change, edit the command together with Vercel redirects and page metadata. Other environments continue to use their own service variables.
 5. Start with the default eight database connections plus one persistent listener per replica. Check available session pool capacity before adding replicas. Leave room for restarts and administration.
 
 ## 3. Vercel

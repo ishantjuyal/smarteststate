@@ -1,5 +1,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
+// Vercel permanently redirects both previous entry points to www. Normalize
+// older deployment settings, never the Origin header sent by the browser.
+export function browserOrigin(configured: string | undefined, production: boolean) {
+  if (!production) return configured || 'http://127.0.0.1:5173'
+  if (configured === 'https://smartest-state-navy.vercel.app' || configured === 'https://bigheadquiz.com')
+    return 'https://www.bigheadquiz.com'
+  return configured || ''
+}
+
 export const validId = (v: unknown): v is string =>
   typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)
 

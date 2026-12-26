@@ -50,10 +50,18 @@ nav .active:after {
   gap: 24px;
 }
 .site-activity {
-  flex-direction: column;
-  align-items: flex-start;
+  gap: 12px;
   font-size: 14px;
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.site-activity b {
+  color: var(--ink);
+  font-weight: 850;
+}
+.online-count + .games-played {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
 }
 .online-count:before,
 .waiting-dot {
@@ -68,9 +76,7 @@ nav .active:after {
   vertical-align: 1px;
 }
 .games-played {
-  font-size: 11px;
   color: var(--muted);
-  font-weight: 550;
 }
 .dropdown {
   position: relative;
@@ -490,6 +496,18 @@ footer.wrap {
 footer > span {
   margin-right: auto;
 }
+@media (min-width: 531px) and (max-width: 1149px) {
+  .site-activity {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    font-size: 13px;
+  }
+  .online-count + .games-played {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
 @media (max-width: 1060px) {
   .lobby {
     gap: 18px;
@@ -537,9 +555,6 @@ footer > span {
   }
   .tools {
     gap: 12px;
-  }
-  .games-played {
-    display: none;
   }
   .quizzes button {
     flex-direction: column;
@@ -681,6 +696,20 @@ footer > span {
     flex-wrap: wrap;
   }
 }
+@media (max-width: 530px) {
+  .tools {
+    display: contents;
+  }
+  .site-activity {
+    order: 2;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-top: 4px;
+    font-size: 13px;
+  }
+}
 @media (max-width: 500px) {
   .nav .brand {
     font-size: 21px;
@@ -696,12 +725,6 @@ footer > span {
   }
   nav button {
     font-size: 13px;
-  }
-  .tools {
-    gap: 10px;
-  }
-  .site-activity {
-    font-size: 12px;
   }
   .online-count:before {
     margin-right: 4px;
@@ -748,15 +771,12 @@ footer > span {
   .nav .brand {
     font-size: 19px;
   }
-  .tools {
-    gap: 6px;
-  }
   .points {
     font-size: 13px;
     padding: 4px 8px;
   }
   .site-activity {
-    display: none;
+    font-size: 12px;
   }
   .lobby .box,
   .standings.full {
