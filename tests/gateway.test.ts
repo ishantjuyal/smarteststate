@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { GET as detect } from '../api/geo.js'
+import { GET as rankings } from '../api/rankings.js'
 import { POST as issueTicket } from '../api/ticket.js'
 import { GET as session } from '../api/session.js'
 import { sessionAuth } from '../server/src/auth.js'
@@ -23,25 +23,29 @@ test('WebSocket credentials expire in 30 seconds and only authenticate the inten
   assert.equal(auth.fromTicket(ticket + '.extra', site, 2000), undefined)
 })
 
-test('Location hints are private and independent of the Railway connection', async () => {
-  for (const [country, region, suggestion] of [
-    ['IN', 'IN-DL', 'DL'],
-    ['IN', 'TG', 'TS'],
-    ['US', 'IN', null],
-    ['IN', '', null],
-  ] as const) {
-    const response = detect(
-      new Request(site + '/api/geo', {
-        headers: {
-          'x-vercel-ip-country': country,
-          'x-vercel-ip-country-region': region,
-          'x-real-ip': '192.0.2.12',
-        },
-      }),
-    )
-    assert.deepEqual(await response.json(), { suggestion })
-    assert.equal(response.headers.get('cache-control'), 'private, no-store')
-  }
+test('Rankings forward only the guest cookie and keep the personal row out of shared caches', async (t) => {
+  const host = 'https://game.example.test'
+  const before = { ...process.env }
+  t.after(() => {
+    for (const name of ['GAME_SERVER_URL', 'GATEWAY_SECRET']) {
+      if (before[name] === undefined) delete process.env[name]
+      else process.env[name] = before[name]
+    }
+  })
+  process.env.GAME_SERVER_URL = host
+  process.env.GATEWAY_SECRET = randomBytes(32).toString('hex')
+  t.mock.method(globalThis, 'fetch', async (url: URL, options: RequestInit) => {
+    assert.equal(url.href, host + '/api/rankings?season=previous&quiz=bollywood')
+    assert.equal(new Headers(options.headers).get('cookie'), 'state_guest=first')
+    return Response.json({ rows: [] }, { headers: { 'cache-control': 'public, max-age=5' } })
+  })
+  const response = await rankings(
+    new Request(site + '/api/rankings?season=previous&quiz=bollywood&team=GA', {
+      headers: { cookie: 'other=private; state_guest=first' },
+    }),
+  )
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
 })
 
 test('Gateway limits credentials to the server and requires same-origin writes', async (t) => {

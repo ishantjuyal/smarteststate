@@ -15,52 +15,42 @@ import {
 } from '../server/src/engine.js'
 import { validId } from '../server/src/auth.js'
 import { parseAction } from '../server/src/service.js'
-import { indianTeam, locationHint } from '../shared/location.js'
-import { rank, adjusted } from '../server/src/rankings.js'
-import { teams, type TeamRecord } from '../shared/game.js'
+import { earnedPoints, eligibility, playerName } from '../server/src/rankings.js'
+import { quizzes } from '../shared/game.js'
 import { facts } from '../server/src/india.js'
 import { families } from '../server/src/problems.js'
 import { factCard, problemCard, recentLimit, type Card } from '../server/src/questions.js'
 import bank from '../server/content/questions.json' with { type: 'json' }
 
-test('All 36 teams map to an Indian IP hint, including legacy codes', () => {
-  assert.equal(Object.keys(teams).length, 36)
-  for (const key of Object.keys(teams)) {
-    assert.equal(indianTeam('IN', key), key)
-    assert.equal(indianTeam('in', 'IN-' + key), key)
-    assert.equal(indianTeam('IN', null, teams[key][0]), key)
-    assert.equal(indianTeam('US', key), undefined)
+test('Distinct public aliases stay stable across blocks without exposing guest IDs', () => {
+  const aliases = new Set<string>()
+  for (let number = 1; number <= 10000; number++) {
+    const alias = playerName(String(number))
+    assert.match(alias, /^[A-Z][a-z]+[A-Z][a-z]+[0-9]*$/)
+    assert.ok(!aliases.has(alias))
+    aliases.add(alias)
   }
-  for (const [region, team] of Object.entries({
-    TG: 'TS',
-    UT: 'UK',
-    CT: 'CG',
-    OR: 'OD',
-    DH: 'DN',
-    DD: 'DN',
-  })) {
-    assert.equal(locationHint({ 'cf-ipcountry': 'IN', 'cf-region-code': region }, 'cloudflare'), team)
-  }
-  assert.equal(
-    locationHint({ 'x-vercel-ip-country': 'IN', 'x-vercel-ip-country-region': 'IN-KA' }, 'vercel'),
-    'KA',
-  )
-  assert.equal(locationHint({ 'cf-ipcountry': 'IN', 'cf-region-code': 'KA' }, 'off'), undefined)
-  assert.equal(indianTeam('IN', 'XX'), undefined)
-  assert.equal(indianTeam('IN', 'constructor'), undefined)
-  assert.equal(indianTeam(undefined, 'KA'), undefined)
-  assert.equal(indianTeam('IN', ['KA', 'TN']), undefined)
+  assert.equal(playerName('1'), 'SwiftFox')
+  assert.equal(playerName('257'), 'SwiftFox2')
 })
-test('Sessions and messages accept only valid guest IDs, teams and answers', () => {
+test('Join requires no location and starts only playable quizzes', () => {
+  assert.deepEqual(quizzes, ['gk', 'bollywood', 'maths', 'sprint'])
+  for (const quiz of quizzes) {
+    const join = { type: 'join', mode: 'live', lang: 'en', quiz }
+    assert.deepEqual(parseAction(JSON.stringify(join)), join)
+  }
+})
+test('Sessions and messages accept only valid guest IDs, quizzes and answers', () => {
   for (let i = 0; i < 100; i++) assert.ok(validId(randomUUID()))
   for (const a of [
     null,
     42,
     {},
     { type: 'answer', id: randomUUID(), round: 0, choice: -1 },
-    { type: 'join', mode: 'live', lang: 'en', team: '__proto__' },
-    { type: 'join', mode: 'live', lang: 'en', team: 'KL', quiz: 'other' },
-    { type: 'join', mode: 'live', lang: 'en', team: 'KL', quiz: 'overall' },
+    { type: 'switchTeam', team: 'KA', from: 'DL', season: '2026-12-21' },
+    { type: 'join', mode: 'live', lang: 'en', quiz: 'mixed' },
+    { type: 'join', mode: 'live', lang: 'en', quiz: 'other' },
+    { type: 'join', mode: 'live', lang: 'en', quiz: 'overall' },
     { type: 'answer', id: 'invalid', round: 0, choice: 0 },
   ]) {
     assert.throws(() => parseAction(JSON.stringify(a)))
@@ -135,8 +125,8 @@ test('Players get the same extended window for every category, with server-enfor
   const cards = deck([])
   const game = createGame(
     [
-      { id: 'a', team: 'KA', lang: 'en' },
-      { id: 'b', team: 'DL', lang: 'hi' },
+      { id: 'a', name: 'KA', lang: 'en' },
+      { id: 'b', name: 'DL', lang: 'hi' },
     ],
     'live',
     '2026-12-14',
@@ -185,8 +175,8 @@ test('Both picks at five seconds immediately reveal the answer, including on the
   const cards = deck([])
   const g = createGame(
     [
-      { id: 'one', team: 'KL', lang: 'en' },
-      { id: 'two', team: 'TN', lang: 'hi' },
+      { id: 'one', name: 'KL', lang: 'en' },
+      { id: 'two', name: 'TN', lang: 'hi' },
     ],
     'live',
     '2026-12-14',
@@ -214,8 +204,8 @@ test('Solo hides the bot pick until the player answers or times out, without wai
   const cards = deck([], [], 'maths')
   const game = createGame(
     [
-      { id: 'human', team: 'MP', lang: 'en' },
-      { id: '', team: 'KA', lang: 'en' },
+      { id: 'human', name: 'MP', lang: 'en' },
+      { id: '', name: 'KA', lang: 'en' },
     ],
     'bot',
     '2026-12-14',
@@ -251,8 +241,8 @@ test('Both clients must be ready, stale picks are rejected, timeout reveals once
   const cards = deck([])
   const game = createGame(
     [
-      { id: 'A', team: 'KA', lang: 'hi' },
-      { id: 'B', team: 'TN', lang: 'en' },
+      { id: 'A', name: 'KA', lang: 'hi' },
+      { id: 'B', name: 'TN', lang: 'en' },
     ],
     'live',
     '2026-12-14',
@@ -292,73 +282,56 @@ test('Higher accuracy wins first. Zero or a 500ms gap is a draw', () => {
   assert.equal(verdict(score(4, 30501), score(4, 30000)), 'loss')
   assert.equal(verdict(score(0, 1000), score(0, 0)), 'draw')
 })
-const record = (team: string, players: number, played: number, wins: number, draws = 0): TeamRecord => ({
-  team,
-  players,
-  played,
-  totalPoints: 0,
-  wins,
-  draws,
-  accuracy: { maths: 0, gk: 0, logic: 0 },
-})
-test('A first counted match gives both teams a number and keeps inactive teams off the board', () => {
-  const table = rank([record('KL', 1, 1, 0), record('KA', 1, 1, 1), record('GA', 0, 0, 0)])
-  assert.deepEqual(
-    table.map((r) => [r.team, r.rank, r.qualified, r.losses, r.winPercentage, r.score.toFixed(1)]),
-    [
-      ['KA', 1, false, 0, 100, '52.4'],
-      ['KL', 2, false, 1, 0, '47.6'],
-    ],
-  )
-  const [draw] = rank([record('KL', 1, 1, 0, 1)])
-  assert.deepEqual([draw.wins, draw.losses, draw.draws, draw.winPercentage, draw.score], [0, 0, 1, 0, 50])
-})
-test('Five players AND ten matches qualify a team. Each group sorts by adjusted score, players, then name', () => {
-  assert.equal(adjusted(60, 10, 100), 62.5)
-  const table = rank([
-    record('KL', 5, 10, 5),
-    record('BR', 4, 10, 9),
-    record('GA', 5, 9, 7),
-    record('TN', 6, 10, 5),
-    record('KA', 5, 10, 5),
-    record('AP', 5, 10, 5, 2),
-  ])
-  assert.deepEqual(
-    table.map((r) => [r.team, r.rank, r.qualified]),
-    [
-      ['AP', 1, true],
-      ['TN', 2, true],
-      ['KA', 3, true],
-      ['KL', 4, true],
-      ['BR', 5, false],
-      ['GA', 6, false],
-    ],
-  )
-  const leader = table[0]
-  assert.deepEqual([leader.wins, leader.losses, leader.draws, leader.winPercentage], [5, 3, 2, 50])
-  assert.equal(leader.score.toFixed(1), '53.3')
+test('Live and bot awards depend on verdict, a correct answer and rank eligibility', () => {
+  const players = [
+    { id: 'human', name: 'SwiftFox', lang: 'en' as const },
+    { id: 'other', name: 'BoldKoala', lang: 'en' as const },
+  ]
+  for (const mode of ['live', 'bot'] as const) {
+    const game = createGame(players, mode, '2026-12-21', 0)
+    game.reason = 'ranked'
+    const [win, draw, loss] = mode === 'live' ? [30, 15, 5] : [15, 8, 3]
+    game.scores = [
+      { correct: 5, ms: 100 },
+      { correct: 1, ms: 200 },
+    ]
+    assert.equal(earnedPoints(game, 0), win)
+    assert.equal(earnedPoints(game, 1), loss)
+    game.scores[1].correct = 5
+    assert.equal(earnedPoints(game, 0), draw)
+    game.scores[0].correct = 0
+    assert.equal(earnedPoints(game, 0), 0)
+    game.reason = 'daily'
+    assert.equal(earnedPoints(game, 1), 0)
+    game.mode = 'practice'
+    assert.equal(earnedPoints(game, 0), null)
+  }
 })
 
-test('More accumulated points do not outrank better combined results', () => {
-  const rows = rank([
-    { ...record('MP', 8, 20, 10), totalPoints: 15000 },
-    { ...record('KA', 5, 10, 6, 1), totalPoints: 4150 },
-  ])
-  assert.deepEqual(
-    rows.map((r) => [r.team, r.score]),
+test('Bots count toward the individual daily limit, never the live opponent cap', () => {
+  const game = createGame(
     [
-      ['KA', 55],
-      ['MP', 50],
+      { id: 'human', name: 'SwiftFox', lang: 'en' },
+      { id: '', name: 'Chip', lang: 'en' },
     ],
+    'bot',
+    '2026-12-21',
+    0,
   )
+  game.begin = Date.parse('2026-12-21T15:00:00Z')
+  game.picks = [[null, { option: 1, ms: 1000 }]]
+  assert.equal(eligibility(game, []), 'incomplete')
+  game.picks[0][0] = { option: 0, ms: 1000 }
+  const previous = Array.from({ length: 25 }, () => ({ player: 'human', opponent: null, day: '2026-12-21' }))
+  assert.equal(eligibility(game, previous.slice(0, 24)), 'ranked')
+  assert.equal(eligibility(game, previous), 'daily')
 })
 
 test('Rank up to 5 matches per pair and 25 per player each IST day', async () => {
-  const { eligibility } = await import('../server/src/rankings.js')
   const game = createGame(
     [
-      { id: 'first', team: 'KA', lang: 'en' },
-      { id: 'second', team: 'UP', lang: 'hi' },
+      { id: 'first', name: 'KA', lang: 'en' },
+      { id: 'second', name: 'UP', lang: 'hi' },
     ],
     'live',
     '2026-12-14',

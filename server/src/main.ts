@@ -3,15 +3,16 @@ import { randomUUID } from 'node:crypto'
 import { equalSecret, sessionAuth } from './auth.js'
 import { WebSocket, WebSocketServer } from 'ws'
 import pg from 'pg'
-import { isRankingScope, teams, type Message, type View } from '../../shared/game.js'
+import { isRankingScope, type Message, type View } from '../../shared/game.js'
 import { prod, pool, config } from './db.js'
-import { now, calendar } from './engine.js'
-import { locationHint } from '../../shared/location.js'
+import { now } from './engine.js'
+import { parseDaily, playDaily } from './daily.js'
 import { board } from './rankings.js'
 import { OnlinePlayers } from './online.js'
 import { openMatches } from './matchmaking.js'
 import {
   command,
+  createGuest,
   tick,
   sweep,
   expireQueue,
@@ -83,36 +84,37 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost')
     const get = req.method === 'GET'
     if (get && url.pathname === '/api/health') return send(listening ? 200 : 503, { ready: listening })
-    if (!gatewayKey && get && url.pathname === '/api/geo')
-      return send(200, { suggestion: locationHint(req.headers) ?? null })
     if (gatewayKey && !equalSecret(req.headers['x-game-gateway'], gatewayKey))
       return send(403, { error: 'gateway' })
+    const id = auth.fromCookie(req.headers.cookie)
     if (get && url.pathname === '/api/rankings') {
+      if (limited('rankings' + (id ?? address(req)), 30)) return send(429, { error: 'slow' })
       const quiz = url.searchParams.get('quiz')
       if (quiz !== null && !isRankingScope(quiz)) return send(400, { error: 'invalid' })
-      const data = await board(url.searchParams.get('season') === 'previous', quiz ?? 'mixed')
-      res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10')
-      return send(200, data)
+      // The authenticated player's own row can fall outside the public top 100.
+      return send(200, await board(url.searchParams.get('season') === 'previous', quiz ?? 'overall', id))
     }
-    const id = auth.fromCookie(req.headers.cookie)
     if (get && url.pathname === '/api/session') {
       if (limited('session' + address(req), sessionLimit)) return send(429, { error: 'slow' })
-      if (!id) {
-        const key = randomUUID()
-        res.setHeader('Set-Cookie', cookie(auth.signedCookie(key), 60 * 60 * 24 * 30))
+      // A deleted profile cannot be recreated with an old cookie or open tab.
+      let view: View | undefined
+      if (id) {
+        try {
+          view = await snapshot(id)
+        } catch (e) {
+          if (!(e instanceof GameError && e.message === 'session')) throw e
+        }
       }
-      const view = id ? await snapshot(id) : { phase: 'home', season: calendar(now()).season, team: null }
-      const suggestion =
-        !gatewayKey && view.phase === 'home' && !view.team ? locationHint(req.headers) : undefined
-      return send(200, { view, now: now(), suggestion })
+      const key = id && view ? id : randomUUID()
+      view ??= await createGuest(key)
+      res.setHeader('Set-Cookie', cookie(auth.signedCookie(key), 60 * 60 * 24 * 30))
+      return send(200, { view, now: now() })
     }
     if (!id || !allowed(req.headers.origin)) return send(403, { error: 'session' })
     if (req.method === 'POST' && url.pathname === '/api/open') {
       if (!listening) return send(503, { error: 'retry' })
       if (limited('open' + id, 20)) return send(429, { error: 'slow' })
-      const team = url.searchParams.get('team') ?? ''
-      if (!Object.hasOwn(teams, team)) return send(400, { error: 'invalid' })
-      return send(200, { open: await openMatches(id, team) })
+      return send(200, { open: await openMatches(id) })
     }
     if (req.method === 'POST' && url.pathname === '/api/online') {
       if (!listening) return send(503, { error: 'retry' })
@@ -125,12 +127,20 @@ const server = createServer(async (req, res) => {
     }
     // Networks that block the direct WebSocket can use the first-party HTTPS
     // gateway. Both paths share action limits, match locks and server deadlines.
-    if (req.method === 'POST' && url.pathname === '/api/action') {
+    if (req.method === 'POST' && (url.pathname === '/api/action' || url.pathname === '/api/daily')) {
       if (limited('actions' + id, 30)) return send(429, { error: 'slow' })
       let body = ''
       for await (const chunk of req) {
         body += chunk
         if (body.length > 2048) return send(413, { error: 'invalid' })
+      }
+      if (url.pathname === '/api/daily') {
+        const action = parseDaily(body)
+        if (!action) return send(400, { error: 'invalid' })
+        const daily = await playDaily(id, action)
+        // Renew the same guest after a finish so streaks can exceed 30 days.
+        if (daily.completed) res.setHeader('Set-Cookie', cookie(auth.signedCookie(id), 60 * 60 * 24 * 30))
+        return send(200, { daily, now: now() })
       }
       try {
         const action = parseAction(body)
@@ -148,25 +158,16 @@ const server = createServer(async (req, res) => {
       if (limited('event' + id, 16)) return send(429, {})
       const kind = url.searchParams.get('kind') || ''
       if (
-        ![
-          'landing_view',
-          'referred_visit',
-          'team_selected',
-          'queue_started',
-          'share_clicked',
-          'replay_started',
-        ].includes(kind)
+        !['landing_view', 'referred_visit', 'queue_started', 'share_clicked', 'replay_started'].includes(kind)
       )
         return send(400, {})
-      const team = url.searchParams.get('team') || ''
       const lang = url.searchParams.get('lang') === 'hi' ? 'hi' : 'en'
       const mode = url.searchParams.get('mode') || ''
-      await pool.query('insert into championship.events(kind,guest,team,lang,mode) values($1,$2,$3,$4,$5)', [
+      await pool.query('insert into championship.events(kind,guest,lang,mode) values($1,$2,$3,$4)', [
         kind,
         id,
-        Object.hasOwn(teams, team) ? team : null,
         lang,
-        ['live', 'recorded', 'practice', 'bot'].includes(mode) ? mode : null,
+        ['live', 'recorded', 'practice', 'bot', 'daily'].includes(mode) ? mode : null,
       ])
       return send(200, { ok: true })
     }
@@ -311,6 +312,10 @@ async function listen() {
   listener.on('notification', (n) => {
     try {
       if (n.channel === 'championship_online') return online.receive(n.payload!, now())
+      if (n.channel === 'championship_daily') {
+        gamesChanged = true
+        return
+      }
       const msg = JSON.parse(n.payload!) as { id: string; view: View }
       if (msg.view.phase === 'done') gamesChanged = true
       for (const s of connections.get(msg.id) ?? []) push(s, { view: msg.view })
@@ -320,7 +325,7 @@ async function listen() {
   })
   try {
     await listener.connect()
-    await listener.query('listen championship_updates; listen championship_online')
+    await listener.query('listen championship_updates; listen championship_online; listen championship_daily')
     gamesChanged = true
     listening = true
   } catch (e) {
@@ -339,7 +344,12 @@ async function worker(task: () => Promise<unknown>, interval: number) {
   }
   setTimeout(() => worker(task, interval), delay).unref()
 }
-await pool.query('select 1 from championship.matches limit 0')
+// Fail before accepting traffic if this worker can't read the new game schema.
+await pool.query(`
+  select g.player_number, r.earned_points, m.daily_player, d.deck
+  from championship.guests g, championship.results r, championship.matches m, championship.daily_editions d
+  limit 0
+`)
 await listen()
 worker(tick, 100)
 worker(sweep, 400)

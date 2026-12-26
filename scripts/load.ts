@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { once } from 'node:events'
 import type { WebSocket } from 'ws'
-import { quizzes, teams, type Action, type Message } from '../shared/game.js'
+import { quizzes, type Action, type Message } from '../shared/game.js'
 import { fixture, login, connect } from '../tests/fixture.js'
 
 const count = Number(process.argv[2] || 1000)
@@ -9,7 +9,6 @@ if (!Number.isInteger(count) || count < 2 || count > 10000 || count % 2)
   throw Error('Pass an even number between 2 and 10000')
 const { ports, stop, db } = await fixture()
 const sockets: WebSocket[] = []
-const teamIds = Object.keys(teams)
 const latency: number[] = [],
   queue: number[] = [],
   lag: number[] = []
@@ -36,7 +35,7 @@ const active = new Set<WebSocket>()
 const go: (() => void)[] = []
 const timers = new Set<NodeJS.Timeout>()
 async function spawnPlayer(i: number) {
-  const quiz = quizzes[(Math.floor(i / 2) + Math.floor(i / 36)) % quizzes.length]
+  const quiz = quizzes[Math.floor(i / 2) % quizzes.length]
   const port = ports[i % ports.length]
   const socket = connect(port, await login(port))
   sockets.push(socket)
@@ -58,7 +57,7 @@ async function spawnPlayer(i: number) {
     const { view: v, error: e } = JSON.parse(data.toString()) as Message
     if (e) return error(e)
     if (!v || !('id' in v)) return
-    if (v.quiz !== quiz || (quiz !== 'mixed' && v.category !== (quiz === 'sprint' ? 'maths' : quiz)))
+    if (v.quiz !== quiz || v.category !== (quiz === 'sprint' || quiz === 'maths' ? 'maths' : 'gk'))
       return error('wrong quiz')
     if (v.sprint && sent && (v.round > current || v.sprint.paused || v.phase === 'done')) {
       latency.push(Date.now() - sent)
@@ -83,6 +82,8 @@ async function spawnPlayer(i: number) {
     } else if (v.phase === 'aborted') error('aborted')
     else if (v.phase === 'done') {
       if (v.reason !== 'ranked') error('unexpected reason ' + v.reason)
+      else if (!v.profile || v.profile.played !== 1 || v.profile.totalPoints !== v.earnedPoints)
+        error('unexpected profile')
       else {
         ended = true
         played++
@@ -98,7 +99,7 @@ async function spawnPlayer(i: number) {
   go[i] = () => {
     enqueued = Date.now()
     active.add(socket)
-    send({ type: 'join', team: teamIds[i % 36], lang: i % 2 ? 'hi' : 'en', mode: 'live', quiz })
+    send({ type: 'join', lang: i % 2 ? 'hi' : 'en', mode: 'live', quiz })
   }
 }
 try {

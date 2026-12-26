@@ -25,7 +25,11 @@ async function serve(page: Page, deployment: string) {
   const events: Event[] = []
   const requests: string[] = []
   const errors: string[] = []
-  const home = { phase: 'home', team: null, season: 'week' }
+  const home = {
+    phase: 'home',
+    profile: { name: 'private-alias', played: 0, totalPoints: 0, wins: 0, losses: 0, draws: 0 },
+    season: 'week',
+  }
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(12000)
   await page.route('**/*', async (route) => {
@@ -54,7 +58,7 @@ async function serve(page: Page, deployment: string) {
         lang: 'en',
         round: 0,
         choice: null,
-        teams: ['KL', 'DL'],
+        players: ['private-alias', 'private-rival'],
         scores: [
           { correct: 1, ms: 3000 },
           { correct: 0, ms: 0 },
@@ -73,7 +77,7 @@ async function serve(page: Page, deployment: string) {
         action.type === 'cancel'
           ? home
           : action.mode === 'live'
-            ? { ...home, phase: 'queue', since: 1000, quiz: 'gk', team: 'KL' }
+            ? { ...home, phase: 'queue', since: 1000, quiz: 'gk' }
             : match
       return route.fulfill({ json: { now: 1100, view } })
     }
@@ -97,7 +101,7 @@ async function serve(page: Page, deployment: string) {
       referer: 'https://news.example.org/private-article?q=private-query',
     },
   )
-  await page.getByText('Select your state or UT').waitFor()
+  await page.getByText('private-alias').waitFor()
   return { events, requests, errors }
 }
 
@@ -107,11 +111,10 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     const page = await browser.newPage()
     const { events, requests, errors } = await serve(page, 'production')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await button('Rankings').click()
+    await button('Leaderboard').click()
     await button('Play').click()
+    await button('Bollywood').click()
     await button('India Trivia').click()
-    await page.locator('.selectteam').click()
-    await button('Kerala').click()
     await button('Play live').click()
     await button('Cancel search').click()
     await page.locator('.solo-action').click()
@@ -130,7 +133,7 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     })
     await button('Share result').click()
     const card = page.getByRole('dialog', { name: 'Share your score' })
-    const preview = card.getByRole('img', { name: 'Smartest State · India Trivia · 1/5' })
+    const preview = card.getByRole('img', { name: 'Big Head Club · India Trivia · 1/5' })
     await preview.waitFor()
     assert.deepEqual(
       await preview.evaluate(async (el: HTMLImageElement) => {
@@ -143,12 +146,12 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
       page.waitForEvent('download'),
       card.getByRole('link', { name: 'Save image' }).click(),
     ])
-    assert.equal(download.suggestedFilename(), 'smartest-state-gk.png')
+    assert.equal(download.suggestedFilename(), 'big-head-club-gk.png')
     await button('Copy score & link').click()
     await button('Copied').waitFor()
     assert.equal(
       await page.locator('body').getAttribute('data-copied'),
-      'Smartest State · India Trivia · 1/5\n🟩⬜⬜⬜⬜\n\nCan you beat it?\nhttps://quiz.test/?ref=match&quiz=gk',
+      'Big Head Club · India Trivia · 1/5\n🟩⬜⬜⬜⬜\n\nCan you beat it?\nhttps://quiz.test/?ref=match&quiz=gk',
     )
     await card.getByRole('button', { name: 'Close' }).click()
     await button('Back home').click()
@@ -165,7 +168,7 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
         'site_visited',
         'rankings_viewed',
         'quiz_selected',
-        'team_selected',
+        'quiz_selected',
         'play_clicked',
         'search_started',
         'search_cancelled',
@@ -185,7 +188,10 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     assert.equal(first.is_match_link, true)
     assert.ok(first.distinct_id)
     assert.ok(events.every(({ properties: p }) => p.token === token && p.distinct_id === first.distinct_id))
-    assert.doesNotMatch(JSON.stringify(events), /private-|\$current_url|\$referrer|\$user_id|gclid|https?:/)
+    assert.doesNotMatch(
+      JSON.stringify(events),
+      /private-|needs_team|team_selected|\$current_url|\$referrer|\$user_id|gclid|https?:/,
+    )
     assert.ok(
       requests.every(
         (url) =>
@@ -205,7 +211,7 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
           Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }),
         )
       const offline = await serve(other, deployment)
-      await other.getByRole('button', { name: 'Rankings' }).click()
+      await other.getByRole('button', { name: 'Leaderboard' }).click()
       assert.deepEqual(
         await other.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('mp_'))),
         [],

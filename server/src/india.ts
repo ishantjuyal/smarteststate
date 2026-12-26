@@ -1,4 +1,4 @@
-import { teams } from '../../shared/game.js'
+import { states as subdivisions } from './states.js'
 import type { Level } from './problems.js'
 
 // Each prompt has a permanent topic and key. Only the three distractors vary.
@@ -13,8 +13,10 @@ export type Fact = {
   source: string
 }
 export const facts: Fact[] = []
-const states = Object.keys(teams).filter((k) => !['AN', 'CH', 'DN', 'DL', 'JK', 'LA', 'LD', 'PY'].includes(k))
-const state = (key: string) => teams[key][0]
+const states = Object.keys(subdivisions).filter(
+  (k) => !['AN', 'CH', 'DN', 'DL', 'JK', 'LA', 'LD', 'PY'].includes(k),
+)
+const state = (key: string) => subdivisions[key][0]
 
 const airports: Record<string, string> = {
   BLR: 'Bengaluru',

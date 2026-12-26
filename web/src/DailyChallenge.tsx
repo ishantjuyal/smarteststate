@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  CircleCheck,
+  Clock3,
+  Flame,
+  LoaderCircle,
+  Share2,
+  X,
+} from 'lucide-react'
+import {
+  dailyCount,
+  dailyTitle,
+  dailyStreak,
+  editionDate,
+  type DailyAction,
+  type DailyView,
+} from '../../shared/daily'
+import type { Lang, Question } from '../../shared/game'
+import { Dialog } from './Dialog'
+import { ShareCard } from './ShareCard'
+import { trackEvent } from './analytics'
+import { gameAnalytics } from './gameAnalytics'
+import { track } from './useGame'
+import './daily.css'
+
+type Props = { lang: Lang; ready: boolean; active: boolean; onActive: (visible: boolean) => void }
+
+function Countdown({ deadline }: { deadline: number }) {
+  const [time, setTime] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setTime(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.ceil((deadline - time) / 1000))
+  return (
+    <time>
+      {[Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map((n) => String(n).padStart(2, '0'))
+        .join(':')}
+    </time>
+  )
+}
+
+function Progress({ results, step }: { results: boolean[]; step?: number }) {
+  return (
+    <div className="daily-progress" aria-hidden="true">
+      {Array.from({ length: dailyCount }, (_, i) => (
+        <span
+          key={i}
+          className={i < results.length ? (results[i] ? 'hit' : 'miss') : i === step ? 'current' : ''}
+        >
+          {i < results.length ? results[i] ? <Check /> : <X /> : i + 1}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export function DailyChallenge({ lang, ready, active, onActive }: Props) {
+  const [data, setData] = useState<DailyView>()
+  const [previous, setPrevious] = useState<Question>()
+  const [deadline, setDeadline] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const [rolled, setRolled] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const request = useRef<AbortController | null>(null)
+  const l = (en: string, hi: string) => (lang === 'hi' ? hi : en)
+  const label = l('The Big Ten', 'द बिग टेन')
+  const correct = data?.results.filter(Boolean).length ?? 0
+  const done = data?.phase === 'done'
+  const date = data && editionDate(data.day, lang)
+  const expired = data && new URLSearchParams(location.search).get('daily')
+  const reveal = previous && data?.reveal
+  const question = previous ?? data?.question
+  const index = (data?.results.length ?? 0) - (reveal ? 1 : 0)
+
+  const load = useCallback(
+    async (action: DailyAction, answered?: Question) => {
+      request.current?.abort()
+      const controller = new AbortController()
+      request.current = controller
+      setBusy(true)
+      setError(false)
+      try {
+        const res = await fetch('/api/daily', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(action),
+          cache: 'no-store',
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+        })
+        if (!res.ok) throw Error('Daily unavailable')
+        const { daily, now }: { daily: DailyView; now: number } = await res.json()
+        if (controller.signal.aborted) return
+        const midnight = Date.parse(daily.day + 'T00:00:00+05:30') + 86400000
+        setDeadline(Date.now() + Math.max(0, midnight - now))
+        setData(daily)
+        setPrevious(daily.reveal ? answered : undefined)
+        if (action.type !== 'status') {
+          if (daily.day !== action.day || daily.phase === 'new') {
+            setRolled(true)
+            onActive(false)
+            return
+          }
+          gameAnalytics?.dailyEvent(daily.day, lang, daily)
+          if (action.type === 'start') onActive(true)
+        }
+      } catch {
+        if (!controller.signal.aborted) setError(true)
+      } finally {
+        if (!controller.signal.aborted) setBusy(false)
+      }
+    },
+    [lang, onActive],
+  )
+
+  useEffect(() => {
+    if (!ready || active) return
+    const refresh = () => {
+      if (!document.hidden) void load({ type: 'status' })
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [ready, active, load])
+  useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => {
+    if (!deadline) return
+    const timer = window.setTimeout(
+      () => {
+        setSharing(false)
+        setRolled(true)
+        if (active) onActive(false)
+        else void load({ type: 'status' })
+      },
+      Math.max(0, deadline - Date.now()) + 250,
+    )
+    return () => clearTimeout(timer)
+  }, [deadline, active, onActive, load])
+
+  function start() {
+    if (!data || error) return void load({ type: 'status' })
+    setRolled(false)
+    setPrevious(undefined)
+    if (done) return onActive(true)
+    if (data.phase === 'new') gameAnalytics?.dailyEvent(data.day, lang)
+    void load({ type: 'start', day: data.day })
+  }
+  function choose(choice: number) {
+    if (!active || !ready || !data?.question || busy || reveal || done) return
+    void load({ type: 'answer', day: data.day, index, choice }, data.question)
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !document.querySelector('dialog[open]') &&
+        /^[1-4]$/.test(e.key)
+      )
+        choose(Number(e.key) - 1)
+    }
+    if (active) window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  function leave() {
+    request.current?.abort()
+    setPrevious(undefined)
+    setBusy(false)
+    onActive(false)
+  }
+  function share() {
+    track('share_clicked', lang, 'daily')
+    trackEvent('share_clicked', { quiz: 'gk', language: lang, mode: 'daily' })
+    setSharing(true)
+  }
+  const streak = (
+    <span className="daily-streak">
+      <Flame aria-hidden="true" />
+      {data?.streak ? dailyStreak(data.streak, lang) : l('Start a streak', 'स्ट्रीक शुरू करें')}
+    </span>
+  )
+  const timer = deadline > 0 && (
+    <span title={l('Midnight in India', 'भारतीय समय रात 12 बजे')}>
+      <Clock3 aria-hidden="true" />
+      {l('New in', 'अगला')} <Countdown deadline={deadline} />
+    </span>
+  )
+  const feedback = error && (
+    <p className="daily-error" role="alert">
+      {l(
+        'Couldn’t connect. Try again to check your progress.',
+        'कनेक्ट नहीं हो पाया। प्रगति देखने के लिए फिर कोशिश करें।',
+      )}
+    </p>
+  )
+
+  if (!active || !data)
+    return (
+      <section className="hero daily-hero" aria-labelledby="today-title">
+        <img className="mascot" alt="" width="1080" height="720" src="/big-head.webp" fetchPriority="high" />
+        <div className="daily-copy">
+          <div className="daily-kicker">
+            <span>
+              <CalendarDays />
+              {l('Daily quiz', 'डेली क्विज़')}
+            </span>
+            {date && <time dateTime={data?.day}>{date}</time>}
+          </div>
+          <h1 id="today-title">
+            {label}
+            <svg viewBox="0 0 42 46" aria-hidden="true">
+              <path d="M4 26 9 1 16 4 8 28ZM13 31 33 10 38 17 16 34ZM18 38 42 32 42 40 19 42Z" />
+            </svg>
+          </h1>
+          <p className="tag">
+            {done
+              ? l(
+                  `You scored ${correct}/10 today. ${dailyTitle(correct, lang)}!`,
+                  `आज आपका स्कोर ${correct}/10 है। ${dailyTitle(correct, lang)}!`,
+                )
+              : l('10 India trivia questions. One shot a day.', 'भारत के बारे में 10 सवाल। रोज़ एक मौका।')}
+          </p>
+          {(rolled || (expired && expired !== data?.day)) && (
+            <p className="daily-rollover" role="status">
+              {l(
+                'That edition has ended. Today’s challenge is ready.',
+                'वह चैलेंज खत्म हो गया। आज का चैलेंज तैयार है।',
+              )}
+            </p>
+          )}
+          {data && data.results.length > 0 && <Progress results={data.results} step={index} />}
+          <div className="daily-actions">
+            <button className="daily-play" disabled={!ready || busy} onClick={start}>
+              {busy ? <LoaderCircle className="spin" /> : done ? <CircleCheck /> : null}
+              {error
+                ? l('Try again', 'फिर कोशिश करें')
+                : done
+                  ? l('View today’s result', 'आज का नतीजा देखें')
+                  : data?.phase === 'playing'
+                    ? l('Resume challenge', 'चैलेंज जारी रखें')
+                    : l('Play daily quiz', 'आज का क्विज़ खेलें')}
+              {!busy && <ArrowRight />}
+            </button>
+            <div className="daily-meta">
+              {data && streak}
+              {timer}
+            </div>
+          </div>
+          {feedback}
+        </div>
+      </section>
+    )
+
+  if (done && !reveal)
+    return (
+      <section className="panel center daily-finish">
+        <div className="eyebrow">
+          {label} · {date}
+        </div>
+        <h2>{dailyTitle(correct, lang)}</h2>
+        <strong className="daily-score">
+          {correct}
+          <span>/{dailyCount}</span>
+        </strong>
+        <Progress results={data.results} />
+        {streak}
+        <p>
+          {l('Come back tomorrow to keep your streak going.', 'अपनी स्ट्रीक जारी रखने के लिए कल फिर खेलें।')}
+        </p>
+        <button className="primary" onClick={share}>
+          <Share2 />
+          {l('Share result', 'नतीजा शेयर करें')}
+        </button>
+        <button
+          className="secondary"
+          onClick={() => {
+            leave()
+            requestAnimationFrame(() => document.getElementById('matches')?.scrollIntoView())
+          }}
+        >
+          {l('Play a match', 'मैच खेलें')} <ArrowRight />
+        </button>
+        <button className="text" onClick={leave}>
+          {l('Back home', 'होम')}
+        </button>
+        <div className="daily-meta">{timer}</div>
+        {sharing && (
+          <Dialog title={l('Share your score', 'अपना स्कोर शेयर करें')} onClose={() => setSharing(false)}>
+            <ShareCard quiz="gk" lang={lang} label={label} correct={correct} daily={data} />
+          </Dialog>
+        )}
+      </section>
+    )
+
+  return (
+    <section className="panel daily-game" aria-label={label}>
+      <div className="row">
+        <strong>{label}</strong>
+        <button className="text" onClick={leave}>
+          {l('Back home', 'होम')} <X />
+        </button>
+      </div>
+      <Progress results={data.results} step={index} />
+      <div className="daily-topic">
+        {l('Question', 'सवाल')} {index + 1}/{dailyCount} {question?.topic && ' · ' + question.topic}
+      </div>
+      <h3 lang="en" aria-live="polite">
+        {question?.stem}
+      </h3>
+      <div className="answers" lang="en" key={index}>
+        {question?.options.map((option, i) => {
+          const right = reveal?.answer === i
+          const wrong = !right && reveal?.choice === i
+          return (
+            <button
+              key={i}
+              className={right ? 'right' : wrong ? 'wrong' : ''}
+              disabled={!ready || busy || !!reveal}
+              onClick={() => choose(i)}
+            >
+              <b>{i + 1}</b> {option} {right ? <Check /> : wrong ? <X /> : null}
+            </button>
+          )
+        })}
+      </div>
+      {feedback}
+      {reveal ? (
+        <>
+          <div className="feedback" role="status">
+            <strong>
+              {reveal.choice === reveal.answer
+                ? l('Correct!', 'सही!')
+                : l('Answer: ', 'सही जवाब: ') + question?.options[reveal.answer]}
+            </strong>
+            <p lang="en">{reveal.explanation}</p>
+          </div>
+          <button className="primary" onClick={() => setPrevious(undefined)}>
+            {done ? l('See results', 'नतीजा देखें') : l('Next question', 'अगला सवाल')}
+            <ArrowRight />
+          </button>
+        </>
+      ) : (
+        <p className="daily-hint" role="status">
+          {busy
+            ? l('Saving…', 'सेव हो रहा है…')
+            : l(
+                'Take your time. Progress is saved after each answer.',
+                'हर जवाब के बाद आपकी प्रगति सेव होती है।',
+              )}
+        </p>
+      )}
+    </section>
+  )
+}

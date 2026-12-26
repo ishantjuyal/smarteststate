@@ -24,7 +24,6 @@ export async function fixture(browserOrigin = origin, gatewaySecret = '') {
     NODE_ENV: 'test',
     GATEWAY_SECRET: gatewaySecret,
     RAILWAY_ENVIRONMENT_ID: gatewaySecret ? 'test' : '',
-    GEO_PROVIDER: 'cloudflare',
     SESSION_LIMIT: '50000',
     DATABASE_URL: url,
     MIGRATION_URL: 'postgresql://quiz@localhost:55438/' + database + '?host=' + encodeURIComponent(host),

@@ -6,5 +6,12 @@
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE",
     "restartPolicyMaxRetries": 5
+  },
+  "environments": {
+    "production": {
+      "deploy": {
+        "startCommand": "env APP_ORIGIN=https://www.bigheadquiz.com node server/dist/server/src/main.js"
+      }
+    }
   }
 }

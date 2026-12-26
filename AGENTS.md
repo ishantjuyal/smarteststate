@@ -6,7 +6,7 @@ Read the event list below and [the reporting guide](docs/mixpanel.md). Tell the 
 
 ## Platform and initialization
 
-Smartest State uses React, TypeScript and Vite. The browser loads the core build of `mixpanel-browser` 2.88.0 in [analytics.ts](web/src/analytics.ts). Use that single client through `trackEvent`. No CDP is configured. Keep the existing private game metrics and Google Tag Manager separate. Do not also forward the same events through GTM.
+Big Head Club uses React, TypeScript and Vite. The browser loads the core build of `mixpanel-browser` 2.88.0 in [analytics.ts](web/src/analytics.ts). Use that single client through `trackEvent`. No CDP is configured. Keep the existing private game metrics and Google Tag Manager separate. Do not also forward the same events through GTM.
 
 The US project's public `VITE_MIXPANEL_TOKEN` is set in Vercel Production. Keep local runs, previews and tests off the real project. The owner confirmed that the current audience and policy permit analytics without an opt-in prompt. Respect Do Not Track and Global Privacy Control. If consent becomes necessary, gate initialization and storage on consent.
 
@@ -14,26 +14,27 @@ The US project's public `VITE_MIXPANEL_TOKEN` is set in Vercel Production. Keep 
 
 The game has guests, without authenticated accounts. Use Mixpanel's anonymous browser identity. Never identify guests or create People profiles. [main.tsx](web/src/main.tsx) clears the active attempt and calls `resetAnalytics()` after successful profile deletion. A reset rotates the browser ID and leaves historical events intact.
 
-Send only the typed fields in `analytics.ts`. Keep guest and server match IDs, cookies, tickets, raw IPs, full URLs, answer data and report contents out of Mixpanel properties. Keep automatic click collection and session recording disabled.
+Send only the typed fields in `analytics.ts`. Keep public player names, guest and server match IDs, cookies, tickets, raw IPs, full URLs, answer data and report contents out of Mixpanel properties. Keep automatic click collection and session recording disabled.
 
 ## Tracking plan
 
-UI events originate in [main.tsx](web/src/main.tsx). [gameAnalytics.ts](web/src/gameAnalytics.ts) handles attempts and confirmed outcomes using [useGame.ts](web/src/useGame.ts) for both WebSocket and HTTP responses.
+UI events originate in [main.tsx](web/src/main.tsx) and [DailyChallenge.tsx](web/src/DailyChallenge.tsx). [gameAnalytics.ts](web/src/gameAnalytics.ts) handles attempts and confirmed outcomes using [useGame.ts](web/src/useGame.ts) for both WebSocket and HTTP responses.
 
 | Event | Trigger | Key properties |
 | --- | --- | --- |
 | `site_visited` | App mounts once per document | `quiz`, `language`, acquisition fields |
 | `quiz_selected` | Play quiz changes in the picker | `quiz`, `previous_quiz`, `language` |
-| `team_selected` | Manual selection or server-confirmed weekly change | `team`, `is_switch` |
 | `rankings_viewed` | Full board opens | `entry_point` (header or home_preview), `language` |
 | `rules_viewed` | Rules open | `entry_point` (header or footer), `language` |
-| `play_clicked` | Play, Join, Solo or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `needs_team`, `is_open_match` |
+| `play_clicked` | New daily quiz, live play, bot, Join or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `is_open_match` |
 | `search_started` | Server accepts a new live attempt | `attempt_id`, `starting_quiz`, `is_queued` |
 | `search_cancelled` | Cancel search returns the player home | `attempt_id`, `wait_ms` |
-| `match_started` | First playable round or reveal seen. The 15-second fallback keeps the search attempt with `mode = bot` and `entry_point = queue`. | `attempt_id`, `starting_quiz`, `quiz`, `mode`, `entry_point`, `wait_ms` if live search |
+| `match_started` | First playable round or reveal seen, or a new daily start confirmed. The 15-second fallback keeps the search attempt with `mode = bot` and `entry_point = queue`. | `attempt_id`, `starting_quiz`, `quiz`, `mode`, `entry_point`, `wait_ms` if live search |
 | `match_completed` | Server returns the result | Match fields, `duration_ms`, `verdict` when available |
 | `match_aborted` | Server reports early termination | Match fields, `had_started`, `leave_requested`, `round` |
 | `share_clicked` | Share result tapped | `quiz`, `mode`, `language` |
+
+The Big Ten uses `quiz = gk` with `mode = daily` and keeps its attempt separate from matches. Count only the server's first start and finish for an edition. Reopening a result or resuming the daily never counts as a fresh play. Trivia offers `gk` and `bollywood`. Maths offers `maths` and `sprint`.
 
 ## Adding or modifying an event
 

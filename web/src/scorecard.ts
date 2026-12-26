@@ -1,29 +1,50 @@
 import { sprintMs, type Lang, type Quiz } from '../../shared/game'
+import { dailyCount, dailyTitle, dailyStreak, editionDate, type DailySummary } from '../../shared/daily'
 
 // Only the player's public score goes on the card. Five squares show a total,
 // since finished matches don't expose the sequence of correct answers.
-export type Result = { quiz: Quiz; label: string; lang: Lang; correct: number }
+export type Result = { quiz: Quiz; label: string; lang: Lang; correct: number; daily?: DailySummary }
 
-export function scorecard({ quiz, label, lang, correct }: Result, origin: string) {
+export function scorecard({ quiz, label, lang, correct, daily }: Result, origin: string) {
   const hi = lang === 'hi'
   const sprint = quiz === 'sprint'
   const duration = sprintMs / 1000
   const unit = hi ? duration + ' सेकंड में सही जवाब' : 'correct in ' + duration + ' seconds'
-  const mark = sprint ? String(correct) : correct + '/5'
+  const total = daily ? dailyCount : 5
+  const mark = sprint ? String(correct) : correct + '/' + total
   const score = !sprint ? mark : hi ? unit + ' · ' + mark : mark + ' ' + unit
   const invitation =
-    !sprint && correct === 5
+    !sprint && correct === total
       ? hi
-        ? 'आप भी 5/5 ला सकते हैं?'
+        ? 'आप भी ' + mark + ' ला सकते हैं?'
         : 'Can you match it?'
       : hi
         ? 'क्या आप इससे ज़्यादा ला सकते हैं?'
         : 'Can you beat it?'
-  const summary = 'Smartest State · ' + label + ' · ' + score
-  const tiles = sprint ? '' : '\n' + '🟩'.repeat(correct) + '⬜'.repeat(5 - correct)
+  const date = daily && editionDate(daily.day, lang)
+  const streak = daily && dailyStreak(daily.streak, lang)
+  const summary = ['Big Head Club', label, date, score, daily && dailyTitle(correct, lang), streak]
+    .filter(Boolean)
+    .join(' · ')
+  const marks = sprint ? [] : (daily?.results ?? Array.from({ length: total }, (_, i) => i < correct))
+  const tiles = marks.map((ok, i) => (i % 5 === 0 ? '\n' : '') + (ok ? '🟩' : '⬜')).join('')
   const text = summary + tiles + '\n\n' + invitation
-  const url = origin + '/?ref=match&quiz=' + quiz
-  return { summary, text, url, invitation, label, correct, mark, sprint, unit, hi }
+  const url = origin + '/?ref=match&quiz=' + quiz + (daily ? '&daily=' + daily.day : '')
+  return {
+    title: daily && dailyTitle(correct, lang),
+    summary,
+    text,
+    url,
+    invitation,
+    label,
+    marks,
+    mark,
+    sprint,
+    unit,
+    hi,
+    date,
+    streak,
+  }
 }
 
 export async function drawScorecard(card: ReturnType<typeof scorecard>) {
@@ -32,89 +53,72 @@ export async function drawScorecard(card: ReturnType<typeof scorecard>) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw Error('Canvas unavailable')
   await document.fonts?.ready
-  const navy = '#0b1330'
-  const gold = '#ffb337'
-  const mint = '#65e3ca'
-  const cream = '#fffdf6'
-  const font = '"Nunito Variable", "Noto Sans Devanagari", system-ui, sans-serif'
-  const text = (value: string, y: number, size: number, color: string, weight = 950) => {
-    ctx.font = weight + ' ' + size + 'px ' + font
-    ctx.fillStyle = color
-    ctx.fillText(value, 600, y, 1070)
+  const ink = '#201b29',
+    purple = '#643ce5',
+    yellow = '#ffda52'
+  const sans = '"DM Sans Variable", "Noto Sans Devanagari", system-ui, sans-serif'
+  const serif = '"Fraunces Variable", ' + sans
+  function text(value: string, x: number, y: number, size: number, font = sans, color = ink, weight = 850) {
+    ctx!.font = weight + ' ' + size + 'px ' + font
+    ctx!.fillStyle = color
+    ctx!.fillText(value, x, y, 1040)
   }
-  const bg = ctx.createRadialGradient(600, 455, 50, 600, 455, 795)
-  bg.addColorStop(0, '#203876')
-  bg.addColorStop(0.5, '#142655')
-  bg.addColorStop(1, navy)
-  ctx.fillStyle = bg
+  function rect(x: number, y: number, w: number, h: number, r: number, fill: string) {
+    ctx!.beginPath()
+    ctx!.roundRect(x, y, w, h, r)
+    ctx!.fillStyle = fill
+    ctx!.fill()
+    ctx!.lineWidth = 5
+    ctx!.strokeStyle = ink
+    ctx!.stroke()
+  }
+  ctx.fillStyle = yellow
   ctx.fillRect(0, 0, 1200, 1200)
-  ctx.fillStyle = '#a5c1ff1b'
-  for (let x = 18; x < 1200; x += 36) for (let y = 12; y < 1200; y += 36) ctx.fillRect(x, y, 3, 3)
-  ctx.fillStyle = '#cedbff42'
-  for (const y of [157, 948]) ctx.fillRect(76, y, 1048, 2)
-  // Keep the shield local so the exported canvas never depends on a remote asset.
-  ctx.save()
-  ctx.translate(100, 92)
-  ctx.rotate(-0.14)
-  ctx.fillStyle = gold
-  ctx.fill(new Path2D('M0 -31 Q15 -22 27 -21 V2 Q27 22 0 32 Q-27 22 -27 2 V-21 Q-15 -22 0 -31'))
-  ctx.fillStyle = navy
-  ctx.fill(new Path2D('M6 -21 L-15 3 H-2 L-6 20 L16 -4 H2 Z'))
-  ctx.restore()
-  ctx.font = '950 48px ' + font
-  ctx.fillStyle = cream
-  ctx.fillText('Smartest', 143, 109)
-  ctx.fillStyle = gold
-  ctx.fillText('State', 143 + ctx.measureText('Smartest ').width, 109)
-  ctx.textAlign = 'right'
-  ctx.font = '900 31px ' + font
-  ctx.fillStyle = '#cedbff'
-  ctx.fillText(card.hi ? 'मेरा स्कोर' : 'MY SCORE', 1124, 103)
-  ctx.textAlign = 'center'
-  for (const [x, y, r, color] of [
-    [149, 498, 39, gold],
-    [1027, 676, 35, mint],
-    [263, 716, 17, '#83a3ff'],
-    [211, 384, 16, mint],
-    [1005, 426, 19, '#bd9aff'],
-    [101, 705, 14, '#bd9aff'],
-  ] as const) {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(r, r)
-    ctx.fillStyle = color
-    ctx.fill(new Path2D('M0 -1 Q.1 -.1 1 0 Q.1 .1 0 1 Q-.1 .1 -1 0 Q-.1 -.1 0 -1'))
-    ctx.restore()
-  }
-  text(card.label, 325, 92, cream)
-  text(card.mark, 708, 364, '#a14a17', 1000)
-  text(card.mark, 696, 364, gold, 1000)
-  if (card.sprint) {
-    text(card.unit, 859, 61, cream, 900)
-  } else {
-    for (let i = 0; i < 5; i++) {
-      ctx.save()
-      ctx.translate(344 + 128 * i, 832)
-      ctx.fillStyle = i < card.correct ? mint : '#344a7c'
-      ctx.beginPath()
-      ctx.roundRect(-50, -50, 100, 100, 26)
-      ctx.fill()
-      if (i < card.correct) {
-        ctx.lineJoin = ctx.lineCap = 'round'
-        ctx.strokeStyle = navy
-        ctx.lineWidth = 9
-        ctx.stroke(new Path2D('M-20 0 L-6 14 L21 -15'))
-      } else {
-        ctx.fillStyle = '#8ea3d2'
+  ctx.fillStyle = '#df932a'
+  for (let x = 0; x < 1200; x += 19)
+    for (let y = 0; y < 1200; y += 19) {
+      if (x + y < 350 || x + y > 2050) {
         ctx.beginPath()
-        ctx.arc(0, 0, 7, 0, 2 * Math.PI)
+        ctx.arc(x, y, 3, 0, Math.PI * 2)
         ctx.fill()
       }
-      ctx.restore()
     }
+  rect(69, 76, 1074, 1068, 58, ink)
+  rect(57, 62, 1074, 1068, 58, '#fffcf3')
+  const logo = new Image()
+  logo.src = '/favicon.svg'
+  try {
+    await logo.decode()
+    ctx.drawImage(logo, 107, 95, 90, 90)
+  } catch {
+    /* The text-only wordmark still works if icons are blocked. */
   }
-  text(card.invitation, 1060, 76, cream)
-  text(new URL(card.url).hostname, 1143, 34, '#c7d7ff', 800)
+  text('Big Head Club', 213, 158, 56, serif)
+  ctx.textAlign = 'right'
+  text(card.date ?? (card.hi ? 'मेरा स्कोर' : 'MATCH RESULT'), 1065, 151, 35, sans, ink, 700)
+  ctx.fillStyle = ink
+  ctx.fillRect(120, 210, 955, 4)
+  ctx.textAlign = 'center'
+  text(card.label, 600, 334, 92, serif)
+  const y = card.date ? 558 : 680,
+    size = card.date ? 248 : 354
+  text(card.mark, 607, y + 9, size, serif, ink)
+  text(card.mark, 600, y, size, serif, purple)
+  if (card.title) text(card.title, 600, 661, 61, serif)
+  if (card.streak) text(card.streak, 600, 929, 40, sans, purple)
+  if (card.sprint) text(card.unit, 600, 800, 58)
+  for (const [i, correct] of card.marks.entries()) {
+    ctx.save()
+    ctx.translate(368 + 116 * (i % 5), card.date ? 737 + 94 * Math.floor(i / 5) : 808)
+    rect(-44, -38, 88, 76, 18, correct ? '#8fe3b3' : '#eae8ef')
+    ctx.lineJoin = ctx.lineCap = 'round'
+    ctx.lineWidth = 8
+    ctx.strokeStyle = correct ? ink : '#a09ca9'
+    ctx.stroke(new Path2D(correct ? 'M-19 0 L-5 14 L19 -14' : 'M-11 0H11'))
+    ctx.restore()
+  }
+  text(card.invitation, 600, card.date ? 1018 : 972, 62, serif)
+  text(new URL(card.url).hostname, 600, 1080, 33, sans, ink, 650)
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error('PNG unavailable'))), 'image/png')
   })

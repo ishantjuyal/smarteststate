@@ -30,10 +30,13 @@ const live: Play = {
   language: 'hi',
   mode: 'live',
   entry_point: 'home',
-  needs_team: false,
   is_open_match: false,
 }
-const home: View = { phase: 'home', season: 'week', team: 'OD' }
+const home: View = {
+  phase: 'home',
+  season: 'week',
+  profile: { name: 'private-user', played: 0, totalPoints: 0, wins: 0, losses: 0, draws: 0 },
+}
 const queue: View = { ...home, phase: 'queue', quiz: 'maths', since: 1000 }
 const game: MatchView = {
   id: 'internal-match-id',
@@ -48,7 +51,7 @@ const game: MatchView = {
   duration: 25000,
   lang: 'hi',
   season: 'week',
-  teams: ['OD', 'KL'],
+  players: ['private-user', 'private-opponent'],
   scores: [],
   choice: null,
   question: { stem: 'private', options: [] },
@@ -85,7 +88,7 @@ test('Instant pairing, repeated sync, refresh and Back home count one complete a
   assert.doesNotMatch(JSON.stringify(events), /internal-match-id|private|question|choice/)
 })
 
-test('Failed joins, a stale opening, a confirmed cancellation and a confirmed team change', () => {
+test('Failed joins, a stale opening and a confirmed cancellation', () => {
   const { tracker, load, events, names } = harness()
   tracker.play({ ...live, is_open_match: true })
   tracker.receive({ error: 'filled', view: home, now: 900 })
@@ -98,9 +101,7 @@ test('Failed joins, a stale opening, a confirmed cancellation and a confirmed te
   restored.sent({ type: 'cancel' }, queue)
   assert.deepEqual(names(), ['play_clicked', 'play_clicked', 'search_started', 'play_clicked'])
   restored.receive({ view: home, now: 5700 })
-  restored.sent({ type: 'switchTeam', from: 'OD', team: 'KL', season: 'week' }, home)
-  restored.receive({ view: { ...home, team: 'KL' }, now: 6200 })
-  assert.deepEqual(names().slice(4), ['search_cancelled', 'team_selected'])
+  assert.deepEqual(names().slice(4), ['search_cancelled'])
   assert.equal(events[4].props.wait_ms, 4700)
   assert.equal(events[4].props.attempt_id, events[2].props.attempt_id)
 })
@@ -170,4 +171,31 @@ test('A late cancellation and pairing timeout do not look like a voluntary exit 
   assert.deepEqual(names(), ['play_clicked', 'search_started', 'match_aborted'])
   assert.equal(events[2].props.had_started, false)
   assert.equal(events[2].props.leave_requested, false)
+})
+
+test('Resuming a daily quiz preserves its own attempt while the player completes a bot match', () => {
+  const { tracker, load, events, names } = harness()
+  tracker.dailyEvent('2026-12-26', 'en')
+  tracker.dailyEvent('2026-12-26', 'en', { started: true })
+  tracker.play({ ...live, mode: 'bot', quiz: 'bollywood' })
+  const bot = { ...game, quiz: 'bollywood', mode: 'bot' } as const
+  tracker.receive({ now: 2000, view: bot })
+  tracker.receive({ now: 30000, view: { ...bot, phase: 'done', earnedPoints: 15, verdict: 'win' } })
+  const restored = load()
+  restored.dailyEvent('2026-12-26', 'en', {})
+  restored.dailyEvent('2026-12-26', 'en', { completed: true, duration: 67000 })
+  restored.dailyEvent('2026-12-26', 'en', {})
+  assert.deepEqual(names(), [
+    'play_clicked',
+    'match_started',
+    'play_clicked',
+    'match_started',
+    'match_completed',
+    'match_completed',
+  ])
+  assert.equal(events[0].props.attempt_id, events[5].props.attempt_id)
+  assert.notEqual(events[2].props.attempt_id, events[5].props.attempt_id)
+  assert.equal(events[4].props.quiz, 'bollywood')
+  assert.equal(events[5].props.mode, 'daily')
+  assert.doesNotMatch(JSON.stringify(events), /private-|needs_team|earnedPoints|2026-12-26/)
 })

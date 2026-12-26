@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto'
 import { validId } from './auth.js'
 import type { PoolClient } from 'pg'
 import { pool, tx } from './db.js'
@@ -16,20 +15,21 @@ import {
   type Card,
   type Player,
 } from './engine.js'
-import { record } from './rankings.js'
+import { playerName, profiles, record } from './rankings.js'
 import { compatible, cutoffs, queueTtlMs } from './matchmaking.js'
 import {
   botFallbackMs,
   isQuiz,
   offerDelayMs,
   quizzes,
-  teams,
   type Action,
   type Quiz,
+  type Profile,
   type View,
 } from '../../shared/game.js'
 
-type Guest = Player & {
+type Guest = Omit<Player, 'name'> & {
+  player_number: string
   quiz: Quiz
   season: string | null
   match_id: string | null
@@ -38,11 +38,9 @@ type Guest = Player & {
   rating: number
   recent: string[]
   cooldown: string
-  switched_week: string | null
 }
 type Match = { state: Game; deck: Card[]; extended?: boolean }
-const guestFields =
-  'id,team,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown,switched_week::text'
+const guestFields = 'id,player_number,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
 const matchmakingFields = guestFields + ',recent'
 const candidateFields = matchmakingFields
   .split(',')
@@ -62,22 +60,8 @@ export function parseAction(input: string): Action {
     case 'pulse':
     case 'cancel':
       return a
-    case 'switchTeam':
-      if (
-        typeof a.from === 'string' &&
-        Object.hasOwn(teams, a.from) &&
-        typeof a.team === 'string' &&
-        Object.hasOwn(teams, a.team) &&
-        a.from !== a.team &&
-        typeof a.season === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/.test(a.season)
-      )
-        return a
-      break
     case 'joinOpen':
       if (
-        typeof a.team === 'string' &&
-        Object.hasOwn(teams, a.team) &&
         isQuiz(a.quiz) &&
         ['en', 'hi'].includes(a.lang) &&
         (a.from === undefined ||
@@ -90,8 +74,6 @@ export function parseAction(input: string): Action {
       break
     case 'join':
       if (
-        typeof a.team === 'string' &&
-        Object.hasOwn(teams, a.team) &&
         (a.quiz === undefined || isQuiz(a.quiz)) &&
         ['en', 'hi'].includes(a.lang) &&
         ['practice', 'recorded', 'live', 'bot'].includes(a.mode)
@@ -116,17 +98,39 @@ export function parseAction(input: string): Action {
   }
   throw new GameError('invalid')
 }
-function lobby(p: Guest): View {
+function lobby(p: Guest, profile: Profile): View {
   const season = calendar(now()).season
   return {
     phase: p.queued_at && p.season === season && +p.seen_at > now() - queueTtlMs ? 'queue' : 'home',
-    team: p.season === season ? p.team : null,
-    canSwitch: p.season === season && p.switched_week !== season,
+    profile,
     quiz: p.quiz,
     season,
     since: Number(p.queued_at),
   }
 }
+export async function createGuest(id: string): Promise<View> {
+  const {
+    rows: [guest],
+  } = await pool.query<Guest>(
+    `insert into championship.guests(id,seen_at) values($1,$2) returning ${guestFields}`,
+    [id, now()],
+  )
+  return lobby(guest, {
+    name: playerName(guest.player_number),
+    totalPoints: 0,
+    played: 0,
+    wins: 0,
+    draws: 0,
+    losses: 0,
+  })
+}
+
+async function currentProfile(id: string, db: PoolClient | typeof pool = pool) {
+  const profile = (await profiles(db, [id])).get(id)
+  if (!profile) throw new GameError('session')
+  return profile
+}
+
 export async function snapshot(id: string): Promise<View> {
   const {
     rows: [row],
@@ -138,53 +142,31 @@ export async function snapshot(id: string): Promise<View> {
     from championship.guests p left join championship.matches m on p.match_id=m.id where p.id=$1`,
     [id],
   )
-  if (!row) return { phase: 'home', season: calendar(now()).season, team: null }
-  if (!row.state) return lobby(row)
-  return view(
+  if (!row) throw new GameError('session')
+  if (!row.state) return lobby(row, await currentProfile(id))
+  const result = view(
     row.state,
     row.deck,
     row.state.players.findIndex((p) => p.id === id),
   )
+  if (result.phase === 'done') result.profile = await currentProfile(id)
+  return result
 }
 async function notify(db: PoolClient, id: string, v: View) {
   await db.query("select pg_notify('championship_updates',$1)", [JSON.stringify({ id, view: v })])
 }
-// This must be an explicit, confirmed action. Never spend a switch on an
-// old tab's stale join, a new IP suggestion, a retry, or an in-progress match.
-async function switchTeam(db: PoolClient, id: string, a: Extract<Action, { type: 'switchTeam' }>) {
-  const { season } = calendar(now())
-  if (a.season !== season) throw new GameError('locked')
-  const {
-    rows: [updated],
-  } = await db.query<Guest>(
-    `update championship.guests set team=$2,switched_week=season
-     where id=$1 and season=$3::date and team=$4 and switched_week is distinct from season
-       and queued_at is null and match_id is null
-     returning ${guestFields}`,
-    [id, a.team, season, a.from],
-  )
-  if (!updated) throw new GameError('locked')
-  await notify(db, id, lobby(updated))
-}
 async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot') {
   const season = calendar(now()).season
-  const players = guests.map(({ id, team, lang }) => ({ id, team, lang }))
+  const players = guests.map(({ id, player_number, lang }) => ({ id, name: playerName(player_number), lang }))
   const bot = opponent === 'bot'
   const recorded = opponent === 'bot' ? undefined : opponent
   const mode = bot ? 'bot' : recorded ? 'recorded' : guests.length === 2 ? 'live' : 'practice'
   const quiz = guests[0].quiz
   const cards = recorded?.deck ?? deck(guests[0].recent, guests[1]?.recent, quiz)
-  if (bot) {
-    const others = Object.keys(teams).filter((t) => t !== players[0].team)
-    players.push({ id: '', lang: players[0].lang, team: others[randomInt(others.length)] })
-  } else if (recorded) {
-    const rival = recorded.state.players.find((p) => p.team !== players[0].team)!
-    players.push({ id: '', lang: players[0].lang, team: rival.team })
-  }
+  if (bot || recorded) players.push({ id: '', lang: players[0].lang, name: bot ? 'Chip' : 'Replay' })
   const g = createGame(players, mode, season, now(), quiz)
   if (recorded) {
-    const i = recorded.state.players.findIndex((p) => p.team === players[1].team)
-    g.replay = recorded.state.picks.map((r) => r[i])
+    g.replay = recorded.state.picks.map((r) => r[0])
     g.ready[1] = true
   }
   // Assign and notify both guests in one round trip. NOTIFY is delivered on commit.
@@ -231,13 +213,10 @@ async function queue(
 ) {
   const time = now(),
     { season } = calendar(time)
-  await db.query('insert into championship.guests(id,seen_at) values($1,$2) on conflict do nothing', [
-    id,
-    time,
-  ])
   const {
     rows: [p],
   } = await db.query<Guest>(`select ${guestFields} from championship.guests where id=$1 for update`, [id])
+  if (!p) throw new GameError('session')
   if (p.match_id) {
     const {
       rows: [match],
@@ -258,12 +237,11 @@ async function queue(
   }
   if (a.type === 'cancel') {
     await db.query('update championship.guests set queued_at=null,match_id=null where id=$1', [id])
-    return notify(db, id, lobby({ ...p, queued_at: null }))
+    return notify(db, id, lobby({ ...p, queued_at: null }, await currentProfile(id, db)))
   }
-  if (p.season === season && p.team !== a.team) throw new GameError('locked')
   const mode = a.type === 'joinOpen' ? 'live' : a.mode
   if (mode === 'live' && +p.cooldown > time) throw new GameError('cooldown')
-  const quiz = a.quiz ?? 'mixed'
+  const quiz = a.quiz ?? 'gk'
   const queued = p.season === season && +p.seen_at > time - queueTtlMs && p.queued_at !== null
   if (a.type === 'joinOpen') {
     // A stale tab must never replace a newer search or restart a cancelled one.
@@ -284,24 +262,22 @@ async function queue(
     rows: [updated],
   } = await db.query<Guest>(
     `update championship.guests set
-    team=case when $6 then $2 else team end,season=case when $6 then $3::date else season end,
-    lang=$4,seen_at=$5,queued_at=case when $6 then $7::bigint else null end,match_id=null,quiz=$8
+    season=$2::date,lang=$3,seen_at=$4,queued_at=$5,match_id=null,quiz=$6
     where id=$1 returning ${matchmakingFields}`,
-    [id, a.team, season, a.lang, time, mode === 'live', since, quiz],
+    [id, season, a.lang, time, mode === 'live' ? since : null, quiz],
   )
   if (mode === 'live') {
     if (await pair(db, updated)) return
-    // Roll the entire transaction back, including the original queue time
-    // and any first-time team choice, if the advertised slot disappeared.
+    // Preserve the original queue time if the advertised slot disappeared.
     if (a.type === 'joinOpen') throw new GameError('filled')
-    await notify(db, id, lobby(updated))
+    await notify(db, id, lobby(updated, await currentProfile(id, db)))
   } else {
     let recorded
     if (mode === 'recorded') {
       const { rows } = await db.query<Match>(
         `select state,deck from championship.matches
         where finished_at is not null and state->>'reason'='ranked' and void_reason is null
-        and coalesce(state->>'quiz','mixed')=$2
+        and state->>'mode'='live' and coalesce(state->>'quiz','mixed')=$2
         and state#>>'{players,0,id}'<>$1 and state#>>'{players,1,id}'<>$1
         order by finished_at desc limit 1`,
         [id, quiz],
@@ -309,7 +285,7 @@ async function queue(
       recorded = rows[0]
       if (!recorded) throw new GameError('noRecording')
     }
-    await create(db, [{ ...updated, team: a.team }], mode === 'bot' ? 'bot' : recorded)
+    await create(db, [updated], mode === 'bot' ? 'bot' : recorded)
   }
 }
 async function abandon(db: PoolClient, ids: string[]) {
@@ -325,7 +301,7 @@ async function abandon(db: PoolClient, ids: string[]) {
 // only the public view for its recipient and becomes visible after the transaction commits.
 async function save(db: PoolClient, matches: Match[]) {
   if (!matches.length) return
-  await record(
+  const finished = await record(
     db,
     matches.filter((m) => m.state.phase === 'done'),
   )
@@ -345,7 +321,9 @@ async function save(db: PoolClient, matches: Match[]) {
               (!g.sprint && g.phase === 'round' && g.picks[g.round].some(Boolean) && !g.picks[g.round][i])
             )
               return []
-            return [{ id: p.id, view: view(g, cards, i) }]
+            const result = view(g, cards, i)
+            if (g.phase === 'done') result.profile = finished.get(p.id)
+            return [{ id: p.id, view: result }]
           }),
   }))
   await db.query(
@@ -389,7 +367,6 @@ export async function command(id: string, a: Action, received: number) {
   }
   if (a.type === 'sync') return
   await tx(async (db) => {
-    if (a.type === 'switchTeam') return switchTeam(db, id, a)
     if (a.type === 'join' || a.type === 'joinOpen' || a.type === 'cancel') return queue(db, id, a)
     if (!('id' in a)) return
     const {
@@ -511,6 +488,12 @@ export async function expireQueue() {
       returning ${guestFields}`,
       [time - queueTtlMs, season],
     )
-    for (const p of rows) if (+p.seen_at > time - queueTtlMs) await notify(db, p.id, lobby(p))
+    const active = rows.filter((p) => +p.seen_at > time - queueTtlMs)
+    if (!active.length) return
+    const records = await profiles(
+      db,
+      active.map((p) => p.id),
+    )
+    for (const p of active) await notify(db, p.id, lobby(p, records.get(p.id)!))
   })
 }

@@ -1,0 +1,348 @@
+.daily-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #ffdc60;
+  border: 2px solid var(--ink);
+  box-shadow: 4px 5px 0 var(--ink);
+  border-radius: 26px;
+  padding: 34px 5%;
+}
+.daily-hero:before,
+.daily-hero:after {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  pointer-events: none;
+  inset: 0;
+}
+.daily-hero:before {
+  background: repeating-conic-gradient(from 12deg at 75% 53%, #fff5c030 0 10deg, transparent 10deg 20deg);
+  mask-image: linear-gradient(to right, transparent 21%, #000 77%);
+}
+.daily-hero:after {
+  background: radial-gradient(#b879272e 1.45px, transparent 1.6px) 0 0/8px 8px;
+  mask-image:
+    radial-gradient(ellipse 31% 115% at right bottom, black 10%, transparent 95%),
+    radial-gradient(ellipse 20% 70% at left bottom, black 0%, transparent 85%);
+}
+.daily-copy {
+  position: relative;
+  width: max-content;
+  max-width: 60%;
+}
+.mascot {
+  position: absolute;
+  z-index: -1;
+  right: 6%;
+  width: 40%;
+  height: 85%;
+  top: 7.5%;
+  object-fit: contain;
+  transform: rotate(-3deg);
+}
+.daily-kicker,
+.daily-kicker span,
+.daily-actions,
+.daily-meta,
+.daily-meta span,
+.daily-streak {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.daily-kicker {
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.daily-kicker span {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 850;
+  background: var(--panel);
+  border: 1.5px solid var(--ink);
+  border-radius: 30px;
+  padding: 5px 12px;
+}
+.daily-kicker svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+.daily-hero h1 {
+  margin: 14px 0 10px;
+  font-size: clamp(58px, 7.1vw, 88px);
+  line-height: 1.02;
+  font-weight: 870;
+  letter-spacing: -0.06em;
+  position: relative;
+  width: max-content;
+}
+.daily-hero h1 svg {
+  position: absolute;
+  top: -0.035em;
+  left: 101.5%;
+  fill: var(--ink);
+  width: 0.46em;
+  height: 0.46em;
+}
+.daily-hero .tag {
+  font-size: clamp(16px, 1.65vw, 20px);
+  letter-spacing: -0.025em;
+  font-weight: 590;
+}
+.daily-actions {
+  gap: 25px;
+  margin-top: 23px;
+}
+.daily-actions .daily-play {
+  padding: 12px 23px;
+  font-size: 18px;
+  min-height: 54px;
+  gap: 15px;
+}
+.daily-play svg {
+  stroke-width: 2.6;
+}
+.daily-meta {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+.daily-meta,
+.daily-streak {
+  font-size: 14px;
+  font-weight: 700;
+}
+.daily-streak svg {
+  fill: #ff883a;
+  stroke: #281b21;
+}
+.daily-meta time {
+  font-variant-numeric: tabular-nums;
+  margin-left: -4px;
+}
+.daily-rollover,
+.daily-error {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.daily-progress {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: clamp(3px, 1vw, 8px);
+  margin: 20px 0;
+  width: 100%;
+}
+.daily-hero .daily-progress {
+  width: min(310px, 100%);
+}
+.daily-progress span {
+  display: grid;
+  place-items: center;
+  height: clamp(24px, 6vw, 36px);
+  border-radius: 8px;
+  background: #ebe8ed;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 850;
+}
+.daily-hero .daily-progress span {
+  height: 25px;
+}
+.daily-progress svg {
+  height: 60%;
+  width: 64%;
+  stroke-width: 3;
+}
+.daily-progress .hit {
+  background: #a2eac5;
+  color: #0e5e38;
+}
+.daily-progress .miss {
+  background: #ffd2cb;
+  color: var(--red);
+}
+.daily-progress .current {
+  background: var(--purple);
+  color: white;
+}
+.daily-game .row strong {
+  font-family: var(--title);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.daily-game .row button {
+  flex-shrink: 0;
+}
+.daily-topic {
+  margin: 22px 0 12px;
+}
+.daily-game .feedback {
+  min-height: 0;
+  margin-bottom: 20px;
+}
+.daily-game .primary {
+  width: 100%;
+}
+.daily-game .feedback strong {
+  color: var(--green);
+}
+.daily-hint,
+.daily-finish p {
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 20px;
+}
+.daily-score {
+  font: 900 96px/1 var(--title);
+  letter-spacing: -0.06em;
+  color: var(--purple);
+}
+.daily-score span {
+  font-size: 0.68em;
+}
+.daily-finish .daily-progress {
+  margin: 0;
+}
+.daily-finish .daily-streak {
+  font-size: 18px;
+}
+.daily-finish p {
+  margin: 0;
+}
+@media (max-width: 940px) {
+  .mascot {
+    right: 3%;
+  }
+  .daily-hero {
+    padding: 28px 4%;
+  }
+  .daily-actions {
+    gap: 14px;
+  }
+  .daily-actions .daily-play {
+    font-size: 16px;
+    padding: 10px 16px;
+  }
+  .daily-meta,
+  .daily-streak {
+    font-size: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .daily-hero {
+    padding: 21px 5%;
+    border-radius: 19px;
+    box-shadow: 2px 3px var(--ink);
+  }
+  .daily-copy {
+    width: 100%;
+    max-width: none;
+  }
+  .daily-kicker {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .daily-kicker span {
+    font-size: 10px;
+    padding: 4px 9px;
+    gap: 6px;
+  }
+  .daily-kicker svg {
+    height: 13px;
+    width: 13px;
+  }
+  .daily-hero h1 {
+    font-size: clamp(32px, 9.1vw, 60px);
+    margin: 18px 0 9px;
+  }
+  .daily-hero h1 svg {
+    width: 0.32em;
+    height: 0.32em;
+  }
+  .daily-hero .tag {
+    min-height: 46px;
+    font-size: 15px;
+    max-width: 55%;
+    text-wrap: pretty;
+  }
+  .mascot {
+    width: 39%;
+    right: 1%;
+    top: 23%;
+    height: 51%;
+  }
+  .daily-actions .daily-play {
+    min-height: 45px;
+    gap: 7px;
+    font-size: 15px;
+    padding: 8px 12px;
+  }
+  .daily-actions {
+    margin-top: 24px;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .daily-meta,
+  .daily-streak {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .daily-meta span {
+    gap: 4px;
+  }
+  .daily-meta time {
+    margin-left: -2px;
+  }
+  .daily-meta svg {
+    width: 14px;
+  }
+  .daily-hero .daily-progress {
+    width: 52%;
+    margin: 12px 0;
+  }
+  .daily-hero .daily-progress span {
+    height: 18px;
+    border-radius: 4px;
+    font-size: 10px;
+  }
+  .daily-rollover,
+  .daily-error {
+    max-width: 55%;
+    font-size: 12px;
+  }
+  .daily-game .row strong {
+    font-size: 18px;
+  }
+  .daily-game .row button {
+    font-size: 12px;
+  }
+  .daily-hero:has(.daily-progress) .daily-play {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .daily-hero:has(.daily-progress) .daily-play .lucide-circle-check {
+    display: none;
+  }
+}
+@media (max-width: 375px) {
+  .daily-actions .daily-play {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+  .daily-actions {
+    flex-wrap: wrap;
+  }
+  .daily-meta,
+  .daily-streak {
+    font-size: 10.5px;
+  }
+  .daily-hero .tag {
+    font-size: 13px;
+  }
+}

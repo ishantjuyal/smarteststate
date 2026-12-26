@@ -4,10 +4,10 @@ import { drawScorecard, scorecard, type Result } from './scorecard'
 
 type Image = { file: File; src: string }
 
-export function ShareCard({ quiz, label, lang, correct }: Result) {
+export function ShareCard({ quiz, label, lang, correct, daily }: Result) {
   const card = useMemo(
-    () => scorecard({ quiz, label, lang, correct }, location.origin),
-    [quiz, label, lang, correct],
+    () => scorecard({ quiz, label, lang, correct, daily }, location.origin),
+    [quiz, label, lang, correct, daily],
   )
   const [image, setImage] = useState<Image | null>()
   const [copied, setCopied] = useState(false)
@@ -22,7 +22,9 @@ export function ShareCard({ quiz, label, lang, correct }: Result) {
     drawScorecard(card)
       .then((blob) => {
         if (closed) return
-        const file = new File([blob], 'smartest-state-' + quiz + '.png', { type: blob.type })
+        const file = new File([blob], 'big-head-club-' + (daily ? 'daily-' + daily.day : quiz) + '.png', {
+          type: blob.type,
+        })
         src = URL.createObjectURL(file)
         setImage({ file, src })
       })
@@ -33,14 +35,14 @@ export function ShareCard({ quiz, label, lang, correct }: Result) {
       closed = true
       if (src) URL.revokeObjectURL(src)
     }
-  }, [card, quiz])
+  }, [card, quiz, daily])
 
   const native = typeof navigator.share === 'function'
-  const withImage = image && { title: 'Smartest State', files: [image.file], text: message }
+  const withImage = image && { title: 'Big Head Club', files: [image.file], text: message }
   const payload: ShareData =
     withImage && navigator.canShare?.(withImage)
       ? withImage
-      : { title: 'Smartest State', text: card.text, url: card.url }
+      : { title: 'Big Head Club', text: card.text, url: card.url }
   async function share() {
     setFailed(false)
     try {
@@ -67,7 +69,12 @@ export function ShareCard({ quiz, label, lang, correct }: Result) {
         <p role="status">{image === null ? card.summary : l('Preparing your card…', 'कार्ड बन रहा है…')}</p>
       )}
       <p>
-        {l('The link opens this quiz with new questions.', 'लिंक से यही क्विज़ नए सवालों के साथ खुलेगी।')}
+        {daily
+          ? l(
+              'Friends get the same questions until midnight IST.',
+              'भारतीय समय के अनुसार रात 12 बजे तक दोस्तों को यही सवाल मिलेंगे।',
+            )
+          : l('The link opens this quiz with new questions.', 'लिंक से यही क्विज़ नए सवालों के साथ खुलेगी।')}
       </p>
       {native && (
         <button className="primary" disabled={image === undefined} onClick={share}>

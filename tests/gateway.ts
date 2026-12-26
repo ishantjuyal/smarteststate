@@ -1,6 +1,5 @@
 import type { Plugin } from 'vite'
 import { buffer } from 'node:stream/consumers'
-import * as geo from '../api/geo.js'
 import * as health from '../api/health.js'
 import * as session from '../api/session.js'
 import * as ticket from '../api/ticket.js'
@@ -8,12 +7,12 @@ import * as rankings from '../api/rankings.js'
 import * as event from '../api/event.js'
 import * as report from '../api/report.js'
 import * as action from '../api/action.js'
+import * as daily from '../api/daily.js'
 import * as online from '../api/online.js'
 import * as open from '../api/open.js'
 
 type Route = (request: Request) => Response | Promise<Response>
 const handlers: Record<string, Record<string, Route>> = {
-  '/api/geo': geo,
   '/api/health': health,
   '/api/session': session,
   '/api/ticket': ticket,
@@ -21,6 +20,7 @@ const handlers: Record<string, Record<string, Route>> = {
   '/api/event': event,
   '/api/report': report,
   '/api/action': action,
+  '/api/daily': daily,
   '/api/online': online,
   '/api/open': open,
 }

@@ -1,10 +1,10 @@
-# Connect Smartest State
+# Deploy Big Head Club
 
-The browser loads the game from Vercel. Vercel checks the visitor's region and forwards normal game requests to Railway. Live matches connect directly to Railway. Railway reads and writes game data in Supabase.
+The browser loads the game from Vercel. Vercel forwards game requests to Railway over HTTPS. Live matches connect directly to Railway. Railway reads and writes game data in Supabase.
 
-## What is already on Supabase
+## Supabase and the private schema
 
-The [Smartest State project](https://supabase.com/dashboard/project/guhkbielwfobuotwqrih) is in Frankfurt. The private `championship` schema contains guests, matches, results, reports and events. The setup test created a public, read-only marker, checked it with the browser and removed it. The `state_game` login can use the five game tables without administering the database.
+The [existing Supabase project](https://supabase.com/dashboard/project/guhkbielwfobuotwqrih) is in Frankfurt. The private `championship` schema stores guest profiles, matches, results, daily editions, reports and events. The setup test created a public, read-only marker, checked it with the browser and removed it. The `state_game` login can access game data without administering the database.
 
 Keep the schema out of the exposed Data API schemas. The private server connection uses the [shared session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) on port **5432** so each game server can listen for new match events. The transaction pooler on port 6543 breaks this listener. This is the format for this specific project, with a placeholder for the dedicated login's password.
 
@@ -18,17 +18,21 @@ The migration creates a dedicated login with no password. Set a separate passwor
 
 Open the [Supabase Table Editor](https://supabase.com/dashboard/project/guhkbielwfobuotwqrih/editor?schema=championship). Choose **championship** from the schema list and open **game_stats** under views. Refresh to recalculate today, the last seven calendar days including today, and all time in India time.
 
-Each live game contributes up to two player results. A game that runs to the end still saves both scores if someone answers nothing. It counts under **Missing answers** and stays out of **Ranked**. **Abandoned** counts games that stopped early. **Players** counts distinct guest profiles with results. **Visitor browsers** and **Live searches** use activity events, which can disappear if someone deletes a profile.
+A completed live game contributes two player results. Matches against Chip and daily games contribute one. **Missing answers** counts completed matches where a human submitted no answers. They stay out of **Ranked**. **Abandoned** counts games that stopped early. **Players** counts distinct guest profiles with results. **Visitor browsers** and **Live searches** use activity events, which can disappear if someone deletes a profile.
 
-The weekly Overall board combines all four quizzes. Per-quiz boards count ranked matches only in their category. For Overall, count a profile once for each team it represented during the week, even if the profile played in multiple categories. Points appear in the game and its results. Teams get a provisional rank after their first ranked match and qualify with at least 5 distinct guest profiles and 10 ranked matches in the same week. Qualified teams appear first. Within each group, teams sort by adjusted score, then player count and English team name. Win percentage is wins divided by matches. The adjusted score gives draws half credit and starts each team with the equivalent of 10 wins in 20 matches.
+**Ranked** counts individual live and bot matches eligible for weekly standings. **Personal points** sums the awards to human players. **Bots** and **The Big Ten** separate those modes from **Live**. **Solo** and **Recorded** refer to the older practice and replay modes. The daily challenge contributes to game and streak totals only.
+
+The Overall board combines India Trivia, Bollywood, Mental Maths and Maths Sprint. Each quiz also has its own board. The weekly ranking uses personal points, then more wins, fewer losses and earlier profile creation to break ties. Each leaderboard response includes the public top 100 and, where available, the guest browser’s own row under `me`. Keep all responses private and uncached. A profile’s lifetime record includes completed live and bot games even after award limits are reached.
 
 To check the public **games played** counter, compare it with **Games finished** in the **All time** row. Allow about 30 seconds for the server and browser to refresh. **Online** counts guest browsers active in the past 35 seconds across the site, including the viewer. Bots have no guest sessions.
 
 The report is private to the database administrator and reads existing records on demand. Leave the schema off the public Data API.
 
-The report totals include bot games and the human player’s result. Live and Ranked exclude them. See [metrics.sql](metrics.sql) for a breakdown by mode. Apply the category and [Sprint migrations](../supabase/migrations/20261222073454_championship_maths_sprint.sql) before deploying the server. The first puts games from before categories in Mixed. The second adds a private weekly switch marker and per-result attempts and speed bonuses. Older five-question results default to five attempts and zero bonus. India Trivia keeps the `gk` key. Changing teams never transfers earlier scores.
+See [metrics.sql](metrics.sql) for a breakdown by mode. To void a reviewed ranked match, run [void-match.sql](void-match.sql) as the migration owner. The update removes both awards from profiles, weekly standings and daily limits. Historical game counts remain intact.
 
-## 1. Make the code available
+## 1. Apply migrations and release the code
+
+Use the migration procedure below before deploying the new server. Include the [daily editions](../supabase/migrations/20261224195312_championship_daily_trivia.sql), [individual players](../supabase/migrations/20261226000100_championship_players.sql) and [activity view](../supabase/migrations/20261226000200_championship_player_stats.sql) migrations in that order. Existing guest rows receive public aliases. Older team results remain in the private ledger and contribute no personal points. Retired Mixed searches close. Drain active matches and release the server and frontend together because the new client and older match workers use different player fields.
 
 Publish the updated repository to the GitHub branch used by both hosts when you are ready. The default branch here is `main`. Keep the repository root as the project root on both services. Local changes only take effect on those services after deployment. Nothing from `.env`, `web/.env.local`, `.local/` or `supabase/.temp/` should be committed.
 
@@ -41,11 +45,13 @@ Publish the updated repository to the GitHub branch used by both hosts when you 
 | Railway variable | Value |
 | --- | --- |
 | `DATABASE_URL` | The full private connection for `state_game` |
-| `APP_ORIGIN` | `https://smartest-state-navy.vercel.app` with no trailing slash |
+| `APP_ORIGIN` | The canonical game origin `https://www.bigheadquiz.com`, with no trailing slash. The production start command supplies this value. |
 | `SESSION_SECRET` | First random string, used only on Railway |
 | `GATEWAY_SECRET` | Second random string, also used on Vercel |
 
 4. Apply the changes. Under **Settings → Networking → Public Networking**, generate an HTTPS domain for the service. Copy the origin, such as `https://example.up.railway.app`. Open its `/api/health` path. A ready service returns `{"ready":true}`. Public calls directly to Railway's other HTTP routes should return 403.
+
+The [production command](../railway.json) sets the single allowed browser origin at startup, overriding any older `APP_ORIGIN` in Railway's dashboard. For a future domain change, edit the command together with Vercel redirects and page metadata. Other environments continue to use their own service variables.
 5. Start with the default eight database connections plus one persistent listener per replica. Check available session pool capacity before adding replicas. Leave room for restarts and administration.
 
 ## 3. Vercel
@@ -59,16 +65,18 @@ Open the existing [Vercel project](https://vercel.com/dashboard). Select Vite, k
 
 Keep both variables server-side. Never use a `VITE_` prefix for a secret. Vercel needs neither the database password nor a Supabase service key. The browser's public Supabase client is used for the optional permission check. The app uses its own guest sessions, so no Supabase Auth providers, Storage buckets, Realtime subscriptions or Edge Functions are needed.
 
+Add `bigheadquiz.com` to the Vercel project and apply the DNS records it supplies at the registrar. Keep existing mail and verification records. Confirm HTTPS before switching Railway’s `APP_ORIGIN` to `https://www.bigheadquiz.com`. Keep the Vercel project redirect from `bigheadquiz.com` to `www.bigheadquiz.com`. The [Vercel configuration](../vercel.json) redirects the original public Vercel host to the same destination, preserving quiz, daily and campaign parameters. The [page head](../web/index.html) uses the www domain for canonical and social preview URLs. Guest cookies belong to their original host. Existing guest profiles do not transfer automatically to a new domain.
+
 For [Mixpanel](../docs/mixpanel.md), the public browser token is configured separately as `VITE_MIXPANEL_TOKEN` in Production only. Keep Vercel's framework environment variables enabled. The next production build reads the token and checks `VITE_VERCEL_ENV`. Never put a Mixpanel service credential in the frontend. No Railway changes are needed for analytics.
 
 ## 4. Check the live site
 
-From the project folder run `npm run check:deployment`. It checks the live production hostname, including public rankings, the guest cookie, a short-lived ticket and a WebSocket sync. It never joins a match. For a different deployment, pass the site origin after `--`.
+Run `npm run check:deployment -- https://www.bigheadquiz.com` with the deployed site origin, or export `APP_ORIGIN` in the shell and run `npm run check:deployment`. The check verifies all five leaderboard scopes, creates a temporary guest profile, reads the daily status, tries the HTTPS fallback and WebSocket sync, then removes the guest. It never joins a match.
 
-- [Health](https://smartest-state-navy.vercel.app/api/health) should return `{"ready":true}`.
-- [Region hint](https://smartest-state-navy.vercel.app/api/geo) should return a team code or `null` when Vercel has no supported Indian region. A VPN or carrier gateway can affect the result.
-- [Overall standings](https://smartest-state-navy.vercel.app/api/rankings?quiz=overall) should return a season and rows. A new database can have zero ranked results.
-- Use a regular and private window, choose two different teams and play a match. Refresh mid-round to confirm the selected answer is still present.
+- `GET /api/health` should return `{"ready":true}`.
+- `GET /api/rankings?quiz=overall` should return a season and rows. An empty board is valid on a new database.
+- Use a regular and private window to play the same quiz against one another. Refresh mid-round to confirm the selected answer is still present. Check both point awards against the resulting leaderboard and each player’s profile.
+- Play Chip directly and verify the bot has no leaderboard entry. Complete The Big Ten and confirm the streak updates without affecting personal points.
 
 If the site says the game server is unavailable, compare the gateway secret across the two production environments and check the Railway URL. If only live play fails, check the exact browser domain against `APP_ORIGIN`. Preview URLs need their own matching staging service. If Railway is unhealthy, check service logs, the session pooler address, database permissions and available connections. Never post credentials or full connection URLs in a support message.
 

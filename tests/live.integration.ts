@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { calendar } from '../server/src/engine.js'
+import { dailyCount, type DailyView } from '../shared/daily.js'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fixture, login, connect, origin } from './fixture.js'
@@ -37,6 +38,17 @@ async function client(port: number, cookie?: string) {
     cookie,
   }
 }
+const guestId = (cookie: string) => cookie.split('=')[1].split('.')[0]
+
+async function standings(port: number, cookie = '', query = ''): Promise<Board> {
+  const response = await fetch('http://127.0.0.1:' + port + '/api/rankings' + query, { headers: { cookie } })
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('cache-control')!, /no-store/)
+  const board = await response.json()
+  assert.doesNotMatch(JSON.stringify(board), /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i)
+  return board
+}
+
 const ping = (port: number, cookie: string, site = origin) =>
   fetch('http://127.0.0.1:' + port + '/api/online', { method: 'POST', headers: { cookie, origin: site } })
 
@@ -51,7 +63,7 @@ async function waitForGameTotal(port: number, cookie: string, total: number) {
   assert.fail('Expected ' + total + ' completed games')
 }
 
-test('Online count includes browsing sessions across hosts without creating guest or activity rows', async () => {
+test('Online count includes browsing sessions across hosts without duplicating guests or creating activity rows', async () => {
   const {
     db,
     ports: [one, two],
@@ -71,7 +83,8 @@ test('Online count includes browsing sessions across hosts without creating gues
     assert.deepEqual(await (await ping(two, a)).json(), { online: 2, gamesPlayed: 0 })
     await delay(1500)
     assert.deepEqual(await (await ping(one, a)).json(), { online: 2, gamesPlayed: 0 })
-    for (const table of ['guests', 'events', 'matches']) {
+    assert.equal((await db.query('select 1 from championship.guests')).rowCount, 2)
+    for (const table of ['events', 'matches']) {
       assert.equal((await db.query('select 1 from championship.' + table)).rowCount, 0)
     }
   } finally {
@@ -79,7 +92,112 @@ test('Online count includes browsing sessions across hosts without creating gues
   }
 })
 
-test('Cross-server play, reconnect, duplicate pick, atomic scores and season lock', async () => {
+test('One shared daily edition, resume, duplicate answers, streaks and one unranked finish', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  try {
+    const a = await login(one)
+    const b = await login(two)
+    const post = (port: number, cookie: string, data: unknown) =>
+      fetch('http://127.0.0.1:' + port + '/api/daily', {
+        method: 'POST',
+        headers: { cookie, origin },
+        body: JSON.stringify(data),
+      })
+    async function request(port: number, cookie: string, data: unknown) {
+      const res = await post(port, cookie, data)
+      assert.equal(res.status, 200)
+      assert.match(res.headers.get('cache-control')!, /no-store/)
+      return (await res.json()).daily as DailyView
+    }
+    const status = { type: 'status' }
+    const initial = await request(one, a, status)
+    const { day } = initial
+    assert.deepEqual(initial, { day, phase: 'new', streak: 0, results: [] })
+    assert.equal((await post(one, '', status)).status, 403)
+    assert.equal((await post(one, a, { type: 'answer', day, index: 0, choice: 4 })).status, 400)
+    assert.deepEqual(await request(two, a, { type: 'start', day: '1999-01-01' }), initial)
+    assert.equal((await db.query('select 1 from championship.daily_editions')).rowCount, 0)
+    const start = { type: 'start', day }
+    const [first, second, duplicate] = await Promise.all([
+      request(one, a, start),
+      request(two, b, start),
+      request(two, a, start),
+    ])
+    assert.equal([first, duplicate].filter((r) => r.started).length, 1)
+    assert.equal(second.started, true)
+    assert.deepEqual(first.question, second.question)
+    assert.deepEqual(first.question, duplicate.question)
+    assert.equal((await db.query('select 1 from championship.daily_editions')).rowCount, 1)
+    const deck = (await db.query('select deck from championship.daily_editions')).rows[0].deck
+    assert.equal(deck.length, 10)
+    const player = guestId(a)
+    const other = guestId(b)
+    // Model an existing streak and a missed day without overriding the server clock.
+    await db.query(
+      'insert into championship.daily_editions select day-1,deck from championship.daily_editions',
+    )
+    await db.query(
+      'insert into championship.daily_editions select day-2,deck from championship.daily_editions where day=$1',
+      [day],
+    )
+    await db.query('delete from championship.matches where daily_player is not null')
+    for (const [id, age] of [
+      [player, 1],
+      [other, 2],
+    ]) {
+      await db.query(
+        "insert into championship.matches(id,state,deck,daily_player,daily_day,finished_at) values($1,$2,'[]',$3,$4::date-$5::int,now()-interval '1 day')",
+        [randomUUID(), { mode: 'daily', quiz: 'gk', phase: 'done', streak: 3, results: [] }, id, day, age],
+      )
+    }
+    assert.equal((await request(two, a, status)).streak, 3)
+    assert.equal((await request(one, b, status)).streak, 0)
+    let left = await request(one, a, start)
+    let right = await request(two, b, start)
+    for (let i = 0; i < dailyCount; i++) {
+      assert.ok(left.question)
+      assert.deepEqual(left.question, right.question)
+      assert.equal(left.question.stem, deck[i].en.stem)
+      assert.deepEqual(left.question.options, deck[i].en.options)
+      assert.doesNotMatch(JSON.stringify(left.question), /"(answer|explanation|source|id)":/)
+      const answer = { type: 'answer', day, index: i, choice: deck[i].answer }
+      const results = await Promise.all([request(two, a, answer), request(one, a, answer)])
+      assert.equal(results.filter((v) => v.reveal).length, 1)
+      assert.ok(results.every((v) => v.results.length === i + 1))
+      assert.equal(results.filter((v) => v.completed).length, i === dailyCount - 1 ? 1 : 0)
+      right = await request(two, b, { ...answer, choice: (answer.choice + 1) % 4 })
+      left = await request(one, a, start)
+      assert.equal(left.started, undefined)
+      assert.equal(left.completed, undefined)
+      assert.equal(left.results[i], true)
+      assert.equal(right.results[i], false)
+    }
+    assert.equal(left.streak, 4)
+    assert.equal(right.streak, 1)
+    assert.equal(left.phase, 'done')
+    assert.equal(left.question, undefined)
+    assert.deepEqual(await request(two, a, status), left)
+    const scores = await db.query('select team,ranked,gk,attempts from championship.results order by gk')
+    assert.deepEqual(scores.rows, [
+      { team: null, ranked: false, gk: 0, attempts: 10 },
+      { team: null, ranked: false, gk: 10, attempts: 10 },
+    ])
+    assert.deepEqual((await standings(one, a)).rows, [])
+    const home = (await openClient(one, a).act({ type: 'sync' })).view
+    assert.ok(home?.phase === 'home')
+    assert.equal(home.profile.played, 0)
+    assert.equal(home.profile.totalPoints, 0)
+    await waitForGameTotal(two, b, 4)
+  } finally {
+    await stop()
+  }
+})
+
+test('Former teammates can pair, reconnect, reject duplicate picks and earn independent points across hosts', async () => {
   const {
     db,
     ports: [one, two],
@@ -90,16 +208,31 @@ test('Cross-server play, reconnect, duplicate pick, atomic scores and season loc
     const sessionUrl = 'http://127.0.0.1:' + one + '/api/session'
     const headers = { 'cf-ipcountry': 'IN', 'cf-region-code': 'MH' }
     const session = await fetch(sessionUrl, { headers })
-    assert.equal(((await session.json()) as Message).suggestion, 'MH')
+    const initial: Message = await session.json()
+    assert.ok(initial.view?.phase === 'home')
+    assert.ok(!('suggestion' in initial) && !('team' in initial.view))
+    const { name } = initial.view.profile
+    assert.ok(name)
+    assert.equal(initial.view.profile.played, 0)
+    assert.equal(initial.view.profile.totalPoints, 0)
     assert.match(session.headers.get('Cache-Control')!, /no-store/)
     let a = await client(one, session.headers.get('set-cookie')!.split(';')[0])
     const b = await client(two)
     clients.push(a, b)
-    a.send({ type: 'join', team: 'KL', lang: 'en', mode: 'live' })
+    // Both players picked the same state under the old rules.
+    await db.query("update championship.guests set team='KL', season=$1", [initial.view.season])
+    const join = { type: 'join', lang: 'en', mode: 'live' } as const
+    a.send(join)
     await a.wait('queue')
-    b.send({ type: 'join', team: 'PB', lang: 'hi', mode: 'live' })
-    const { id } = await a.match('paired')
-    assert.equal((await b.match('paired')).id, id)
+    b.send({ ...join, lang: 'hi' })
+    const { id, players, quiz } = await a.match('paired')
+    const other = await b.match('paired')
+    assert.equal(other.id, id)
+    assert.equal(quiz, 'gk')
+    assert.equal(players[0], name)
+    assert.ok(players[1] && players[1] !== name)
+    assert.deepEqual(other.players, [players[1], players[0]])
+    const cards = (await db.query('select deck from championship.matches where id=$1', [id])).rows[0].deck
     a.send({ type: 'ready', id })
     b.send({ type: 'ready', id })
     for (let round = 0; round < 5; round++) {
@@ -109,99 +242,104 @@ test('Cross-server play, reconnect, duplicate pick, atomic scores and season loc
       assert.equal(second.due, first.due)
       assert.deepEqual(second.question, first.question)
       assert.equal(first.question?.options.length, 4)
-      assert.doesNotMatch(JSON.stringify(first), /"(solution|explanation|answer|players|picks|deck)":/)
+      assert.doesNotMatch(JSON.stringify(first), /"(solution|explanation|answer|picks|deck|earnedPoints)":/)
+      assert.ok(!JSON.stringify(first).includes(guestId(b.cookie)))
+      const choice = cards[round].answer
+      const rivalChoice = round === 0 ? choice : (choice + 1) % 4
       await delay(Math.max(0, first.starts - Date.now() + 60))
-      a.send({ type: 'answer', id, round, choice: 1 })
-      assert.equal((await a.match('round')).choice, 1)
+      a.send({ type: 'answer', id, round, choice })
+      assert.equal((await a.match('round')).choice, choice)
       if (round === 0) {
-        a.send({ type: 'answer', id, round, choice: 2 })
+        a.send({ type: 'answer', id, round, choice: (choice + 1) % 4 })
         assert.equal(await a.wait('error'), 'stale')
         a.close()
         a = await client(two, a.cookie)
         clients.push(a)
         a.send({ type: 'sync' })
-        assert.equal((await a.match('round')).choice, 1)
+        assert.equal((await a.match('round')).choice, choice)
       }
-      b.send({ type: 'answer', id, round, choice: 3 })
+      b.send({ type: 'answer', id, round, choice: rivalChoice })
       const left = await a.match('reveal'),
         right = await b.match('reveal')
       assert.equal(left.solution?.option, right.solution?.option)
       assert.equal(left.solution?.explanation, right.solution?.explanation)
-      assert.deepEqual(left.solution?.choices, [1, 3])
+      assert.deepEqual(left.solution?.choices, [choice, rivalChoice])
     }
     const done = await a.match('done')
+    const rival = await b.match('done')
     assert.equal(done.reason, 'ranked')
-    assert.deepEqual(done.scores, (await b.match('done')).scores.reverse())
+    assert.deepEqual(done.scores, rival.scores.reverse())
+    assert.equal(done.earnedPoints, 30)
+    assert.equal(rival.earnedPoints, 5)
+    const me = { name, played: 1, wins: 1, draws: 0, losses: 0, totalPoints: 30 }
+    assert.deepEqual(done.profile, me)
+    const board = await standings(one, a.cookie)
+    assert.equal(board.quiz, 'overall')
+    assert.deepEqual(board.me, { ...me, rank: 1 })
+    assert.deepEqual(board.rows, [
+      board.me,
+      { name: players[1], played: 1, wins: 0, draws: 0, losses: 1, totalPoints: 5, rank: 2 },
+    ])
+    assert.deepEqual((await standings(two, b.cookie)).me, board.rows[1])
+    assert.equal((await standings(two)).me, undefined)
+    const saved: Message = await (
+      await fetch(sessionUrl, { headers: { ...headers, cookie: a.cookie } })
+    ).json()
+    assert.deepEqual(saved.view, done)
     assert.equal((await db.query('select * from championship.results where ranked')).rowCount, 2)
-    const board = (await (await fetch(new URL('/api/rankings', sessionUrl))).json()) as Board
-    assert.deepEqual(board.qualification, { players: 5, matches: 10 })
-    assert.deepEqual(
-      board.rows.map((r) => [r.rank, r.qualified]),
-      [
-        [1, false],
-        [2, false],
-      ],
-    )
-    const kerala = board.rows.find((r) => r.team === 'KL')!
-    assert.deepEqual([kerala.players, kerala.played], [1, 1])
-    assert.deepEqual(
-      [kerala.wins, kerala.losses, kerala.draws, kerala.winPercentage],
-      done.verdict === 'win' ? [1, 0, 0, 100] : done.verdict === 'loss' ? [0, 1, 0, 0] : [0, 0, 1, 0],
-    )
-    const saved = (await fetch(sessionUrl, { headers: { ...headers, cookie: a.cookie } }).then((r) =>
-      r.json(),
-    )) as Message
-    assert.ok(!saved.suggestion && saved.view && 'teams' in saved.view && saved.view.teams[0] === 'KL')
-    a.send({ type: 'join', team: 'HR', lang: 'en', mode: 'live' })
-    assert.equal(await a.wait('error'), 'locked')
     a.send({ type: 'cancel' })
-    await a.wait('home')
-    a.send({ type: 'join', team: 'KL', lang: 'en', mode: 'live' })
-    await a.wait('queue')
+    const home = await a.wait('home')
+    assert.ok(typeof home !== 'string' && home.phase === 'home')
+    assert.deepEqual(home.profile, me)
     const c = await client(one)
     clients.push(c)
-    c.send({ type: 'join', team: 'KL', lang: 'en', mode: 'live' })
+    c.send(join)
     await c.wait('queue')
-    await delay(500)
-    assert.equal(
-      (await db.query('select * from championship.guests where queued_at is not null')).rowCount,
-      2,
-    )
-    a.send({ type: 'cancel' })
-    await a.wait('home')
-    c.send({ type: 'join', team: 'KL', lang: 'en', mode: 'recorded' })
+    c.send({ ...join, mode: 'recorded' })
     assert.equal(await c.wait('error'), 'early')
-    await db.query('update championship.guests set queued_at=queued_at-9000 where queued_at is not null')
+    // Age the whole search. A pulse records its arrival time, not the time of
+    // the next batched database write.
+    const beforePulse = Date.now()
+    await db.query('update championship.guests set queued_at=$1, seen_at=$1 where id=$2', [
+      beforePulse - 9000,
+      guestId(c.cookie),
+    ])
     c.send({ type: 'pulse' })
-    await delay(1100)
-    const pulse = await db.query(
-      'select seen_at-queued_at as elapsed from championship.guests where queued_at is not null',
-    )
-    assert.ok(Number(pulse.rows[0].elapsed) > 9300)
-    c.send({ type: 'join', team: 'KL', lang: 'en', mode: 'recorded' })
+    let seen = 0
+    while (seen < beforePulse && Date.now() < beforePulse + 3000) {
+      await delay(100)
+      const pulse = await db.query('select seen_at from championship.guests where id=$1', [guestId(c.cookie)])
+      seen = Number(pulse.rows[0].seen_at)
+    }
+    assert.ok(seen >= beforePulse)
+    c.send({ ...join, mode: 'recorded' })
     const recording = await c.match('paired')
     assert.equal(recording.mode, 'recorded')
-    assert.deepEqual(recording.teams, ['KL', 'PB'])
     c.send({ type: 'ready', id: recording.id })
     const replay = await c.match('round')
     await delay(Math.max(0, replay.starts - Date.now() + 50))
     c.send({ type: 'answer', id: recording.id, round: 0, choice: 2 })
-    assert.deepEqual((await c.match('reveal')).solution?.choices, [2, 3])
+    assert.deepEqual((await c.match('reveal')).solution?.choices, [2, cards[0].answer])
     c.send({ type: 'leave', id: recording.id })
     await c.match('aborted')
+    assert.equal((await db.query('select * from championship.results')).rowCount, 2)
     await waitForGameTotal(one, a.cookie, 1)
     const sql = readFileSync('deploy/void-match.sql', 'utf8')
       .replace(":'match_id'", '$1')
       .replace(":'reason'", '$2')
     assert.equal((await db.query(sql, [id, 'Test removal'])).rowCount, 2)
     assert.equal((await db.query('select * from championship.results where ranked')).rowCount, 0)
+    assert.deepEqual((await standings(two, a.cookie)).rows, [])
+    const afterVoid = (await openClient(two, a.cookie).act({ type: 'sync' })).view
+    assert.ok(afterVoid?.phase === 'home')
+    assert.deepEqual(afterVoid.profile, initial.view.profile)
   } finally {
     clients.forEach((c) => c.close())
     await stop()
   }
 })
 
-test('Separate live pools, fallback picks, recordings and five-question accuracy', async () => {
+test('Separate live pools, fallback picks, recordings and no free points for all-wrong answers', async () => {
   const {
     db,
     ports: [one, two],
@@ -214,9 +352,9 @@ test('Separate live pools, fallback picks, recordings and five-question accuracy
       b = await client(two),
       c = await client(two)
     clients.push(a, b, c)
-    a.send({ type: 'join', quiz: 'maths', team: 'GA', lang: 'en', mode: 'live' })
+    a.send({ type: 'join', quiz: 'maths', lang: 'en', mode: 'live' })
     await a.wait('queue')
-    b.send({ type: 'join', quiz: 'gk', team: 'KA', lang: 'en', mode: 'live' })
+    b.send({ type: 'join', quiz: 'gk', lang: 'en', mode: 'live' })
     await b.wait('queue')
     await delay(600)
     const waiting = await db.query(
@@ -226,7 +364,7 @@ test('Separate live pools, fallback picks, recordings and five-question accuracy
       waiting.rows.map((r) => r.quiz),
       ['gk', 'maths'],
     )
-    c.send({ type: 'join', quiz: 'maths', team: 'MP', lang: 'en', mode: 'live' })
+    c.send({ type: 'join', quiz: 'maths', lang: 'en', mode: 'live' })
     const { id } = await a.match('paired')
     assert.equal((await c.match('paired')).id, id)
     b.send({ type: 'cancel' })
@@ -260,28 +398,32 @@ test('Separate live pools, fallback picks, recordings and five-question accuracy
       await c.match('reveal')
       assert.equal((await http({ type: 'sync' })).phase, 'reveal')
     }
-    assert.equal((await c.match('done')).reason, 'ranked')
-    for (const quiz of ['maths', 'gk', 'mixed']) {
-      const board: Board = await (await fetch(base + '/api/rankings?quiz=' + quiz)).json()
+    const result = await c.match('done')
+    assert.equal(result.reason, 'ranked')
+    assert.equal(result.earnedPoints, 0)
+    for (const quiz of ['maths', 'gk', 'bollywood']) {
+      const board = await standings(one, a.cookie, '?quiz=' + quiz)
       assert.equal(board.quiz, quiz)
       assert.equal(board.rows.length, quiz === 'maths' ? 2 : 0)
-      if (quiz === 'maths')
+      if (quiz === 'maths') {
         assert.deepEqual(
-          board.rows.map((r) => r.accuracy.maths),
-          [100, 0],
+          board.rows.map((r) => r.totalPoints),
+          [30, 0],
         )
+        assert.deepEqual(board.me, board.rows[0])
+      } else assert.equal(board.me, undefined)
     }
-    b.send({ type: 'join', quiz: 'gk', team: 'KA', lang: 'en', mode: 'live' })
+    b.send({ type: 'join', quiz: 'gk', lang: 'en', mode: 'live' })
     await b.wait('queue')
     await db.query('update championship.guests set queued_at=queued_at-9000 where queued_at is not null')
-    b.send({ type: 'join', quiz: 'gk', mode: 'recorded', team: 'KA', lang: 'en' })
+    b.send({ type: 'join', quiz: 'gk', mode: 'recorded', lang: 'en' })
     assert.equal(await b.wait('error'), 'noRecording')
     b.send({ type: 'cancel' })
     await b.wait('home')
-    b.send({ type: 'join', quiz: 'maths', team: 'KA', lang: 'en', mode: 'live' })
+    b.send({ type: 'join', quiz: 'maths', lang: 'en', mode: 'live' })
     await b.wait('queue')
     await db.query('update championship.guests set queued_at=queued_at-9000 where queued_at is not null')
-    b.send({ type: 'join', quiz: 'maths', team: 'KA', lang: 'en', mode: 'recorded' })
+    b.send({ type: 'join', quiz: 'maths', lang: 'en', mode: 'recorded' })
     assert.equal((await b.match('paired')).quiz, 'maths')
   } finally {
     clients.forEach((c) => c.close())
@@ -289,7 +431,7 @@ test('Separate live pools, fallback picks, recordings and five-question accuracy
   }
 })
 
-test('Solo starts immediately, leaves the team open, stays unranked and never displaces a live match', async () => {
+test('Bollywood bots award only the human, keep the same profile and never displace a live match', async () => {
   const {
     db,
     ports: [one, two],
@@ -300,7 +442,7 @@ test('Solo starts immediately, leaves the team open, stays unranked and never di
     const a = await client(one),
       b = await client(two)
     clients.push(a, b)
-    const join = { type: 'join', quiz: 'gk', team: 'MH', lang: 'en', mode: 'live' } as const
+    const join = { type: 'join', quiz: 'bollywood', lang: 'en', mode: 'live' } as const
     const bot = { ...join, mode: 'bot' } as const
     // Historical live results count once even if unranked. Aborts don't count.
     await db.query(`insert into championship.matches(id,state,deck,finished_at) values
@@ -309,42 +451,81 @@ test('Solo starts immediately, leaves the team open, stays unranked and never di
     a.send(bot)
     const game = await a.match('paired')
     assert.equal(game.mode, 'bot')
-    assert.equal(game.quiz, 'gk')
-    assert.equal(game.teams[0], 'MH')
-    assert.notEqual(game.teams[0], game.teams[1])
-    assert.deepEqual(
-      (await db.query('select team,season,switched_week,queued_at from championship.guests')).rows,
-      [{ team: null, season: null, switched_week: null, queued_at: null }],
-    )
+    assert.equal(game.quiz, 'bollywood')
+    assert.notEqual(game.players[0], game.players[1])
+    const deck = (await db.query('select deck from championship.matches where id=$1', [game.id])).rows[0].deck
+    assert.equal(deck.length, 5)
+    const remove = () =>
+      fetch('http://127.0.0.1:' + two + '/api/session', {
+        method: 'DELETE',
+        headers: { cookie: a.cookie, origin },
+      })
+    assert.equal((await remove()).status, 409)
     a.send({ type: 'ready', id: game.id })
     for (let round = 0; round < 5; round++) {
       const v = await a.match('round')
       assert.equal(v.category, 'gk')
+      assert.equal(v.quiz, 'bollywood')
+      assert.equal(v.duration, 20_000)
+      assert.equal(v.question?.stem, deck[round].en.stem)
       assert(!('botPick' in v))
       await delay(Math.max(0, v.starts - Date.now() + 150))
-      a.send({ type: 'answer', round, id: v.id, choice: 0 })
+      a.send({ type: 'answer', round, id: v.id, choice: deck[round].answer })
       const reveal = await a.match('reveal')
       assert.ok(reveal.due - v.starts < 3500)
       assert.equal(reveal.solution?.choices.length, 2)
       assert.notEqual(reveal.solution?.choices[1], null)
     }
-    assert.equal((await a.match('done')).reason, 'bot')
-    const rows = await db.query('select quiz,ranked,opponent from championship.results')
-    assert.deepEqual(rows.rows, [{ quiz: 'gk', ranked: false, opponent: null }])
-    assert.equal((await db.query('select id from championship.guests')).rowCount, 1)
-    a.send({ ...join, team: 'MP' })
-    await a.wait('queue')
-    b.send({ ...join, team: 'TN' })
+    const result = await a.match('done')
+    assert.equal(result.reason, 'ranked')
+    assert.equal(result.verdict, 'win')
+    assert.equal(result.earnedPoints, 15)
+    const rows = await db.query('select quiz,ranked,opponent,earned_points from championship.results')
+    assert.deepEqual(rows.rows, [{ quiz: 'bollywood', ranked: true, opponent: null, earned_points: 15 }])
+    const board = await standings(two, a.cookie, '?quiz=bollywood')
+    assert.equal(board.rows.length, 1)
+    assert.deepEqual(board.me, {
+      rank: 1,
+      name: game.players[0],
+      played: 1,
+      wins: 1,
+      losses: 0,
+      draws: 0,
+      totalPoints: 15,
+    })
+    assert.deepEqual((await standings(one, a.cookie, '?quiz=gk')).rows, [])
+    a.send(join)
+    const queue = await a.wait('queue')
+    assert.ok(typeof queue !== 'string' && queue.phase === 'queue')
+    assert.deepEqual(queue.profile, result.profile)
+    b.send(join)
     const live = await a.match('paired')
-    a.send({ ...bot, team: 'MP' })
+    assert.equal(live.players[0], game.players[0])
+    a.send(bot)
     assert.equal((await a.match('paired')).id, live.id)
     assert.equal(live.mode, 'live')
     assert.equal(
       (await db.query('select id from championship.matches where next_at is not null')).rowCount,
       1,
     )
-    // The other replica sees the historical game and the finished solo game,
-    // excluding the live match that has just started.
+    a.send({ type: 'leave', id: live.id })
+    await a.match('aborted')
+    assert.deepEqual((await standings(one, a.cookie)).me, board.me)
+    const removed = await remove()
+    assert.equal(removed.status, 200)
+    assert.match(removed.headers.get('set-cookie')!, /Max-Age=0/)
+    assert.deepEqual((await standings(one, b.cookie)).rows, [])
+    // A tab still holding the old session cannot bring back a deleted profile.
+    assert.equal((await openClient(one, a.cookie).act(join)).error, 'session')
+    const renewed = await fetch('http://127.0.0.1:' + one + '/api/session', { headers: { cookie: a.cookie } })
+    assert.equal(renewed.status, 200)
+    const freshCookie = renewed.headers.get('set-cookie')!.split(';')[0]
+    assert.notEqual(guestId(freshCookie), guestId(a.cookie))
+    const fresh = (await openClient(two, freshCookie).act({ type: 'sync' })).view
+    assert.ok(fresh?.phase === 'home')
+    assert.notEqual(fresh.profile.name, game.players[0])
+    assert.equal(fresh.profile.totalPoints, 0)
+    // The game counter still includes the two completed matches, excluding the abort.
     await waitForGameTotal(two, b.cookie, 2)
     assert.equal((await (await ping(two, b.cookie)).json()).online, 1)
   } finally {
@@ -353,82 +534,111 @@ test('Solo starts immediately, leaves the team open, stays unranked and never di
   }
 })
 
-test('Overall pools ranked results by team and week and counts repeat players once across quizzes', async () => {
+test('Weekly rankings split quizzes, lifetime profiles span weeks and players outside the top 100 see their rank', async () => {
   const {
     db,
-    ports: [port],
+    ports: [one, two],
     stop,
   } = await fixture()
   const { season, previous } = calendar(Date.now())
-  const boards = async (query: string): Promise<Board> => {
-    const r = await fetch('http://127.0.0.1:' + port + '/api/rankings?quiz=' + query)
-    assert.equal(r.status, 200)
-    return r.json()
-  }
   try {
-    const players = Array.from({ length: 5 }, () => randomUUID())
-    const opponents = Array.from({ length: 4 }, () => randomUUID())
-    // Ten matches across four queues. One profile plays in every category.
-    const quizzes = ['maths', 'sprint', 'gk', 'mixed', 'gk', 'mixed', 'maths', 'gk', 'sprint', 'maths']
-    for (const [i, quiz] of [...quizzes, 'maths', 'mixed'].entries()) {
-      const match = randomUUID()
-      const week = i === 11 ? previous : season
-      const a = players[i < 4 ? 0 : (i - 3) % 5]
-      const b = opponents[i % 4]
-      const result = i < 6 ? 2 : i === 6 ? 1 : 0
-      const attempts = quiz === 'sprint' ? 12 : 5
-      const correct =
-        quiz === 'sprint' ? [8, 0, 0] : quiz === 'maths' ? [3, 0, 0] : quiz === 'gk' ? [0, 3, 0] : [1, 1, 1]
+    const cookie = await login(one)
+    const api = openClient(two, cookie)
+    const start = (await api.act({ type: 'sync' })).view
+    assert.ok(start?.phase === 'home')
+    const { name } = start.profile
+    const query = (filter: string) => standings(one, cookie, '?quiz=' + filter)
+    const seed = async (
+      quiz: string,
+      week: string,
+      outcome: number,
+      points: number | null,
+      ranked = true,
+    ) => {
       await db.query(
-        "insert into championship.matches(id,state,deck,finished_at) values ($1,'{}','[]',now())",
-        [match],
-      )
-      await db.query(
-        `insert into championship.results(match_id,player,opponent,team,season,day,ranked,quiz,outcome,maths,gk,logic,attempts,speed_bonus)
-         values ($1,$2,$3,'KA',$4,$4,$5,$6,$7,$8,$9,$10,$11,15),
-                ($1,$3,$2,'MP',$4,$4,$5,$6,2-$7,$8,$9,$10,$11,5)`,
-        [match, a, b, week, i !== 10, quiz, result, ...correct, attempts],
+        `with game as (
+          insert into championship.matches(id,state,deck,finished_at)
+          values (gen_random_uuid(),'{"mode":"bot","phase":"done"}','[]',now()) returning id
+        )
+        insert into championship.results(match_id,player,season,day,ranked,quiz,outcome,maths,gk,logic,earned_points)
+          select id,$1,$2,$2,$3,$4,$5,1,1,0,$6 from game`,
+        [guestId(cookie), week, ranked, quiz, outcome, points],
       )
     }
-    const all = await boards('overall')
+    await seed('maths', season, 2, 15)
+    await seed('sprint', season, 1, 8)
+    await seed('gk', season, 0, 3)
+    await seed('bollywood', season, 0, 3)
+    await seed('gk', season, 2, 0, false)
+    await seed('gk', previous, 2, 15)
+    await seed('mixed', previous, 2, null) // Legacy state points
+    const all = await query('overall')
     assert.equal(all.quiz, 'overall')
     assert.equal(all.season, season)
-    assert.equal(all.rows.length, 2)
-    const ka = all.rows.find((r) => r.team === 'KA')!
-    const mp = all.rows.find((r) => r.team === 'MP')!
-    assert.deepEqual(
-      [ka.players, ka.played, ka.wins, ka.draws, ka.losses, ka.qualified],
-      [5, 10, 6, 1, 3, true],
-    )
-    assert.deepEqual([mp.players, mp.played, mp.qualified], [4, 10, false])
-    assert.equal(ka.score, 55)
-    assert.equal(ka.totalPoints, 4150)
-    assert.equal(mp.totalPoints, 4050)
-    assert.deepEqual(ka.accuracy, { maths: 63, gk: 58, logic: 100 })
-    const prior = await boards('overall&season=previous')
+    assert.equal(all.rows.length, 1)
+    assert.deepEqual(all.me, {
+      name,
+      rank: 1,
+      played: 4,
+      totalPoints: 29,
+      wins: 1,
+      losses: 2,
+      draws: 1,
+    })
+    const prior = await query('overall&season=previous')
     assert.equal(prior.season, previous)
+    assert.deepEqual(prior.me, {
+      name,
+      rank: 1,
+      played: 1,
+      totalPoints: 15,
+      wins: 1,
+      losses: 0,
+      draws: 0,
+    })
+    const categories = await Promise.all(['maths', 'sprint', 'gk', 'bollywood'].map(query))
     assert.deepEqual(
-      prior.rows.map((r) => r.played),
-      [1, 1],
+      categories.map((b) => b.me?.totalPoints),
+      [15, 8, 3, 3],
     )
-    assert.equal(prior.rows.find((r) => r.team === 'KA')?.totalPoints, 315)
-    const categories = await Promise.all(['maths', 'sprint', 'gk', 'mixed'].map(boards))
-    const kaByQuiz = categories.map((b) => b.rows.find((r) => r.team === 'KA')!)
-    assert.deepEqual(
-      kaByQuiz.map((r) => r.played),
-      [3, 2, 3, 2],
+    const current = (await api.act({ type: 'sync' })).view
+    assert.ok(current?.phase === 'home')
+    assert.deepEqual(current.profile, {
+      name,
+      played: 6,
+      totalPoints: 44,
+      wins: 3,
+      losses: 2,
+      draws: 1,
+    })
+    // Two bot wins per guest place them ahead of this player on total points.
+    await db.query(
+      `with players as (
+         insert into championship.guests(id,seen_at)
+         select gen_random_uuid(),0 from generate_series(1,100) returning id
+       ), games as (
+         select p.id,gen_random_uuid() match_id from players p cross join generate_series(1,2)
+       ), finished as (
+         insert into championship.matches(id,state,deck,finished_at)
+         select match_id,'{"mode":"bot","phase":"done"}','[]',now() from games
+       )
+       insert into championship.results(match_id,player,season,day,ranked,quiz,outcome,maths,gk,logic,earned_points)
+       select match_id,id,$1,$1,true,'maths',2,4,0,0,15 from games`,
+      [season],
     )
-    assert.equal(
-      kaByQuiz.reduce((n, r) => n + r.totalPoints, 0),
-      ka.totalPoints,
-    )
-    assert.ok(kaByQuiz.every((r) => !r.qualified))
+    const deep = await query('overall')
+    assert.equal(deep.rows.length, 100)
+    assert.equal(new Set(deep.rows.map((r) => r.name)).size, 100)
+    assert.equal(deep.rows.at(-1)?.rank, 100)
+    assert.ok(deep.rows.every((r) => r.name !== name && r.totalPoints === 30))
+    assert.deepEqual(deep.me, { ...all.me, rank: 101 })
+    assert.deepEqual((await standings(two)).rows, deep.rows)
   } finally {
     await stop()
   }
 })
 
-test('Sprint shares a deck across servers, counts attempts and preserves the former state’s results', async () => {
+test('Sprint shares a deck across servers and awards a single win regardless of attempt count', async () => {
   const {
     db,
     ports: [one, two],
@@ -447,13 +657,10 @@ test('Sprint shares a deck across servers, counts attempts and preserves the for
     return (await r.json()) as Message
   }
   try {
-    const join = { type: 'join', quiz: 'sprint', team: 'KA', mode: 'live', lang: 'en' } as const
+    const join = { type: 'join', quiz: 'sprint', mode: 'live', lang: 'en' } as const
     a.send(join)
-    const waiting = await a.wait('queue')
-    assert(typeof waiting !== 'string')
-    const change = { type: 'switchTeam', team: 'MP', from: 'KA', season: waiting.season } as const
-    assert.equal((await action(change)).error, 'locked')
-    b.send({ ...join, team: 'DL' })
+    await a.wait('queue')
+    b.send(join)
     const { id } = await a.match('paired')
     await b.match('paired')
     a.send({ type: 'ready', id })
@@ -463,7 +670,6 @@ test('Sprint shares a deck across servers, counts attempts and preserves the for
     assert.equal(left.duration, 60000)
     assert.equal(left.due, right.due)
     assert.deepEqual(left.question, right.question)
-    assert.equal((await action(change)).error, 'locked')
     const cards = (await db.query('select deck from championship.matches where id=$1', [id])).rows[0].deck
     await delay(Math.max(0, left.starts - Date.now() + 35))
     b.send({ type: 'answer', round: 0, id, choice: (cards[0].answer + 1) % 4 })
@@ -494,36 +700,22 @@ test('Sprint shares a deck across servers, counts attempts and preserves the for
     assert.equal((await b.match('done')).verdict, 'loss')
     const rows = (
       await db.query(
-        'select team,attempts,maths,speed_bonus from championship.results where match_id=$1 order by team',
+        'select earned_points,attempts,maths,speed_bonus from championship.results where match_id=$1 order by attempts',
         [id],
       )
     ).rows
     assert.deepEqual(rows, [
-      { team: 'DL', attempts: 1, maths: 0, speed_bonus: 0 },
-      { team: 'KA', attempts: 12, maths: 12, speed_bonus: 120 },
+      { earned_points: 0, attempts: 1, maths: 0, speed_bonus: 0 },
+      { earned_points: 30, attempts: 12, maths: 12, speed_bonus: 120 },
     ])
+    const home = (await action({ type: 'cancel' })).view
+    assert.ok(home?.phase === 'home')
+    assert.equal(home.profile.totalPoints, 30)
+    const board = await standings(two, a.cookie, '?quiz=sprint')
+    assert.deepEqual(board.me, { ...home.profile, rank: 1 })
+    assert.deepEqual((await standings(one, a.cookie, '?quiz=maths')).rows, [])
+    assert.equal((await action({ ...join, quiz: 'gk' })).view?.phase, 'queue')
     await action({ type: 'cancel' })
-    const [x, y] = await Promise.all([action(change), action(change)])
-    assert.equal([x, y].filter((m) => m.error === 'locked').length, 1)
-    const home = (x.view || y.view)!
-    assert(home.phase === 'home' && home.team === 'MP' && home.canSwitch === false)
-    assert.equal((await action({ ...change, from: 'MP', team: 'UP' })).error, 'locked')
-    assert.equal((await action({ ...join, quiz: 'gk' })).error, 'locked')
-    const board = (await (await fetch(base + '/api/rankings?quiz=sprint')).json()) as Board
-    assert.deepEqual(
-      board.rows.map((r) => [r.team, r.wins, r.accuracy.maths]),
-      [
-        ['KA', 1, 100],
-        ['DL', 0, 0],
-      ],
-    )
-    assert.equal((await (await fetch(base + '/api/rankings?quiz=maths')).json()).rows.length, 0)
-    // A new week allows a fresh starting state and one additional confirmed switch.
-    await db.query("update championship.guests set switched_week=season-7,season=season-7 where team='MP'")
-    assert.equal((await action({ ...join, team: 'AP', quiz: 'mixed' })).view?.phase, 'queue')
-    await action({ type: 'cancel' })
-    const next = (await action({ ...change, from: 'AP', team: 'UP' })).view
-    assert(next?.phase === 'home' && next.team === 'UP' && !next.canSwitch)
   } finally {
     a.close()
     b.close()
@@ -534,9 +726,9 @@ test('Sprint shares a deck across servers, counts attempts and preserves the for
 function openClient(port: number, cookie: string) {
   const base = 'http://127.0.0.1:' + port + '/api/'
   const headers = { cookie, origin }
-  const request = (team: string) => fetch(base + 'open?team=' + team, { method: 'POST', headers })
-  async function openings(team: string) {
-    const response = await request(team)
+  const request = () => fetch(base + 'open', { method: 'POST', headers })
+  async function openings() {
+    const response = await request()
     assert.equal(response.status, 200)
     assert.match(response.headers.get('cache-control')!, /no-store/)
     return (await response.json()).open
@@ -549,7 +741,56 @@ function openClient(port: number, cookie: string) {
   return { request, openings, act }
 }
 
-test('Open matches count only eligible people, oldest quiz first, and never register a viewer', async () => {
+test('Live and bot results share a daily cap across quizzes, even on replay', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  const player = await client(one)
+  try {
+    const { day, season } = calendar(Date.now())
+    await db.query(
+      `with games as (
+        insert into championship.matches(id,state,deck,finished_at)
+        select gen_random_uuid(),'{"mode":"live","phase":"done"}','[]',now()
+        from generate_series(1,24) returning id
+      )
+      insert into championship.results(match_id,player,opponent,season,day,ranked,quiz,outcome,maths,gk,logic,earned_points)
+      select id,$1,gen_random_uuid(),$2,$3,true,'gk',0,0,1,0,5 from games`,
+      [guestId(player.cookie), season, day],
+    )
+    for (const count of [25, 26]) {
+      player.send({ type: 'join', mode: 'bot', quiz: 'sprint', lang: 'en' })
+      const { id } = await player.match('paired')
+      player.send({ type: 'ready', id })
+      const { starts } = await player.match('round')
+      const { deck } = (await db.query('select deck from championship.matches where id=$1', [id])).rows[0]
+      await delay(Math.max(0, starts - Date.now() + 50))
+      player.send({ type: 'answer', id, round: 0, choice: deck[0].answer })
+      assert.equal((await player.match('round')).scores[0].correct, 1)
+      // End this disposable sprint before the bot's first scheduled answer.
+      await db.query(
+        "update championship.matches set state=jsonb_set(state,'{due}',to_jsonb($1::bigint)),next_at=$1 where id=$2",
+        [Date.now(), id],
+      )
+      const done = await player.match('done')
+      assert.equal(done.verdict, 'win')
+      assert.equal(done.reason, count === 25 ? 'ranked' : 'daily')
+      assert.equal(done.earnedPoints, count === 25 ? 15 : 0)
+      assert.equal(done.profile?.played, count)
+      assert.equal(done.profile?.totalPoints, 135)
+      const board = await standings(two, player.cookie)
+      assert.equal(board.me?.played, 25)
+      assert.equal(board.me?.totalPoints, 135)
+    }
+  } finally {
+    player.close()
+    await stop()
+  }
+})
+
+test('Open matches count only eligible players, order quizzes by wait and never enqueue a viewer', async () => {
   const {
     db,
     ports: [one, two],
@@ -557,43 +798,39 @@ test('Open matches count only eligible people, oldest quiz first, and never regi
   } = await fixture()
   try {
     const visitor = openClient(one, await login(one))
-    assert.equal((await openClient(two, '').request('KA')).status, 403)
-    assert.equal((await visitor.request('invalid')).status, 400)
+    assert.equal((await openClient(two, '').request()).status, 403)
+    assert.equal(
+      (await visitor.act({ type: 'join', mode: 'live', quiz: 'mixed', lang: 'en' })).error,
+      'invalid',
+    )
     const { season } = calendar(Date.now())
     const t = Date.now()
-    const add = async (
-      team: string,
-      quiz: string,
-      wait: number,
-      rating = 0.5,
-      age = 0,
-      cooldown = 0,
-      week = season,
-    ) => {
+    const add = async (quiz: string, wait: number, rating = 0.5, age = 0, cooldown = 0, week = season) => {
       const id = randomUUID()
       await db.query(
-        `insert into championship.guests(id,team,quiz,season,queued_at,rating,seen_at,cooldown)
-        values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [id, team, quiz, week, t - wait, rating, t - age, cooldown],
+        `insert into championship.guests(id,quiz,season,queued_at,rating,seen_at,cooldown)
+        values ($1,$2,$3,$4,$5,$6,$7)`,
+        [id, quiz, week, t - wait, rating, t - age, cooldown],
       )
       return id
     }
-    const oldest = await add('KA', 'sprint', 9000, 0.95)
-    await add('KA', 'sprint', 7000)
-    await add('DL', 'mixed', 8000)
-    await add('DL', 'gk', 0, 0.95)
-    await add('DL', 'maths', 38000, 0.5, 26000)
-    await add('DL', 'maths', 15000, 0.5, 0, t + 60000)
-    await add('DL', 'maths', 25000, 0.5, 0, 0, '2000-01-01')
-    const sprint = { quiz: 'sprint', waiting: 2 },
-      mixed = { quiz: 'mixed', waiting: 1 }
-    assert.deepEqual(await Promise.all(['PB', 'KA', 'DL'].map((team) => visitor.openings(team))), [
-      [sprint, mixed],
-      [mixed],
-      [sprint],
+    // Both Sprint players are in the viewer's skill band, but not each other's.
+    const oldest = await add('sprint', 1500, 0.32)
+    await add('sprint', 500, 0.68)
+    await add('bollywood', 1000)
+    await add('gk', 0, 0.95)
+    await add('maths', 38000, 0.5, 26000)
+    await add('maths', 15000, 0.5, 0, t + 60000)
+    await add('maths', 25000, 0.5, 0, 0, '2000-01-01')
+    assert.deepEqual(await visitor.openings(), [
+      { quiz: 'sprint', waiting: 2 },
+      { quiz: 'bollywood', waiting: 1 },
     ])
-    assert.equal((await db.query('select id from championship.guests')).rowCount, 7)
-    const claim = { type: 'joinOpen', lang: 'en', team: 'PB', quiz: 'sprint' } as const
+    assert.equal(
+      (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
+      7,
+    )
+    const claim = { type: 'joinOpen', lang: 'en', quiz: 'sprint' } as const
     const first = await visitor.act(claim)
     assert.ok(first.view?.phase === 'paired')
     const match = first.view.id
@@ -601,15 +838,15 @@ test('Open matches count only eligible people, oldest quiz first, and never regi
       (await db.query('select match_id from championship.guests where id=$1', [oldest])).rows[0].match_id,
       match,
     )
-    assert.deepEqual(await visitor.openings('PB'), [])
-    const duplicate = await visitor.act({ ...claim, quiz: 'mixed' })
+    assert.deepEqual(await visitor.openings(), [])
+    const duplicate = await visitor.act({ ...claim, quiz: 'bollywood' })
     assert.ok(duplicate.view?.phase === 'paired' && duplicate.view.id === match)
     assert.equal((await db.query('select id from championship.matches')).rowCount, 1)
     const empty = openClient(two, await login(two))
-    assert.equal((await empty.act({ ...claim, team: 'KA' })).error, 'filled')
+    assert.equal((await empty.act({ ...claim, quiz: 'maths' })).error, 'filled')
     const home = (await empty.act({ type: 'sync' })).view
-    assert.ok(home?.phase === 'home' && home.team === null)
-    assert.equal((await db.query('select id from championship.guests')).rowCount, 8)
+    assert.ok(home?.phase === 'home' && home.profile.played === 0)
+    assert.equal((await db.query('select id from championship.matches')).rowCount, 1)
   } finally {
     await stop()
   }
@@ -626,24 +863,32 @@ test('Cross-server claims keep the losing search in place and cannot replace a c
       [one, two, one, two].map(async (port) => openClient(port, await login(port))),
     )
     const [a, b, target, other] = clients
-    const search = { type: 'join', mode: 'live', lang: 'en', team: 'KA', quiz: 'maths' } as const
-    const claim = { type: 'joinOpen', lang: 'en', team: 'KA', quiz: 'sprint' } as const
-    for (const player of [a, b]) assert.equal((await player.act(search)).view?.phase, 'queue')
-    await target.act({ ...search, team: 'PB', quiz: 'sprint' })
+    const search = { type: 'join', mode: 'live', lang: 'en', quiz: 'maths' } as const
+    const claim = { type: 'joinOpen', lang: 'en', quiz: 'sprint' } as const
+    assert.equal((await a.act(search)).view?.phase, 'queue')
+    assert.equal((await b.act({ ...search, quiz: 'gk' })).view?.phase, 'queue')
+    await target.act({ ...search, quiz: 'sprint' })
     const fresh = (await a.act({ type: 'sync' })).view
     assert.ok(fresh?.phase === 'queue')
     assert.equal((await a.act({ ...claim, from: { quiz: 'maths', since: fresh.since! } })).error, 'filled')
-    await db.query("update championship.guests set queued_at=queued_at-7000 where team='KA'")
+    await db.query(
+      "update championship.guests set queued_at=queued_at-case quiz when 'maths' then 8000 else 7000 end where quiz in ('maths','gk')",
+    )
     const from = await Promise.all(
       [a, b].map(async (c) => {
         const v = (await c.act({ type: 'sync' })).view
-        assert.ok(v?.phase === 'queue' && v.since)
-        return { quiz: 'maths' as const, since: v.since }
+        assert.ok(v?.phase === 'queue' && v.since && v.quiz)
+        return { quiz: v.quiz, since: v.since }
       }),
     )
-    assert.deepEqual(await target.openings('PB'), [{ quiz: 'maths', waiting: 2 }])
-    assert.deepEqual(await target.openings('KA'), [])
-    assert.deepEqual(await a.openings('KA'), [{ quiz: 'sprint', waiting: 1 }])
+    assert.deepEqual(await target.openings(), [
+      { quiz: 'maths', waiting: 1 },
+      { quiz: 'gk', waiting: 1 },
+    ])
+    assert.deepEqual(await a.openings(), [
+      { quiz: 'gk', waiting: 1 },
+      { quiz: 'sprint', waiting: 1 },
+    ])
     const results = await Promise.all([a, b].map((c, i) => c.act({ ...claim, from: from[i] })))
     const winner = results.findIndex((r) => r.view?.phase === 'paired')
     assert.ok(winner >= 0)
@@ -654,9 +899,8 @@ test('Cross-server claims keep the losing search in place and cannot replace a c
     assert.equal(lost.error, 'filled')
     assert.ok(
       lost.view?.phase === 'queue' &&
-        lost.view.quiz === 'maths' &&
-        lost.view.since === from[loser].since &&
-        lost.view.canSwitch,
+        lost.view.quiz === from[loser].quiz &&
+        lost.view.since === from[loser].since,
     )
     assert.equal((await db.query('select id from championship.matches')).rowCount, 1)
     assert.equal(
@@ -666,12 +910,12 @@ test('Cross-server claims keep the losing search in place and cannot replace a c
     const left = clients[loser]
     const repeat = { ...claim, from: from[loser] }
     await left.act({ type: 'cancel' })
-    await other.act({ ...search, team: 'MH', quiz: 'sprint' })
+    await other.act({ ...search, quiz: 'sprint' })
     assert.equal((await left.act(repeat)).view?.phase, 'home')
     await other.act({ type: 'cancel' })
-    assert.deepEqual(await left.openings('KA'), [])
+    assert.deepEqual(await left.openings(), [])
     await left.act(search)
-    const actual = (await other.act({ ...search, team: 'MH' })).view
+    const actual = (await other.act(search)).view
     assert.ok(actual?.phase === 'paired')
     const saved = (await left.act(repeat)).view
     assert.ok(saved?.phase === 'paired' && saved.id === actual.id && saved.quiz === 'maths')
@@ -691,18 +935,20 @@ test('The 15-second deadline gives each remaining search one bot and closes it t
   const cookie = await login(one)
   let returning: Awaited<ReturnType<typeof client>> | undefined
   try {
-    const search = { type: 'join', mode: 'live', quiz: 'sprint', team: 'KA', lang: 'hi' } as const
+    const search = { type: 'join', mode: 'live', quiz: 'sprint', lang: 'hi' } as const
     const other = openClient(two, await login(two))
-    for (const player of [a, b]) {
-      player.send(search)
+    const quizzes = ['sprint', 'bollywood'] as const
+    for (const [index, player] of [a, b].entries()) {
+      player.send({ ...search, quiz: quizzes[index] })
       await player.wait('queue')
     }
-    await other.act(search)
+    await other.act({ ...search, quiz: 'gk' })
     assert.equal((await other.act({ type: 'cancel' })).view?.phase, 'home')
-    assert.deepEqual(await other.openings('KA'), [])
-
     const late = openClient(one, await login(one))
-    assert.deepEqual(await late.openings('PB'), [{ quiz: 'sprint', waiting: 2 }])
+    assert.deepEqual(
+      await late.openings(),
+      quizzes.map((quiz) => ({ quiz, waiting: 1 })),
+    )
     // This browser left immediately after joining. The initial join is its
     // only activity until the socket reconnects below.
     await openClient(one, cookie).act({ ...search, quiz: 'maths' })
@@ -712,19 +958,18 @@ test('The 15-second deadline gives each remaining search one bot and closes it t
     // Both replicas may sweep at once. A new join must respect the cutoff
     // even if the worker hasn't assigned the two bots yet.
     await db.query(
-      "update championship.guests set queued_at=$1 where queued_at is not null and quiz='sprint'",
+      "update championship.guests set queued_at=$1 where queued_at is not null and quiz in ('sprint','bollywood')",
       [Date.now() - 15_100],
     )
-    assert.equal((await late.act({ ...search, team: 'PB' })).view?.phase, 'queue')
-    assert.deepEqual(await late.openings('PB'), [])
+    assert.equal((await late.act(search)).view?.phase, 'queue')
+    assert.deepEqual(await late.openings(), [])
     const matches = await Promise.all([a.match('paired'), b.match('paired')])
     assert.notEqual(matches[0].id, matches[1].id)
     for (const [i, match] of matches.entries()) {
       assert.equal(match.mode, 'bot')
-      assert.equal(match.quiz, 'sprint')
+      assert.equal(match.quiz, quizzes[i])
       assert.equal(match.lang, 'hi')
-      assert.equal(match.teams[0], 'KA')
-      assert.notEqual(match.teams[1], 'KA')
+      assert.notEqual(match.players[0], match.players[1])
       const replica = openClient(i === 0 ? two : one, [a, b][i].cookie)
       assert.deepEqual((await replica.act({ type: 'sync' })).view, match)
     }

@@ -2,7 +2,7 @@ import { isIP } from 'node:net'
 import { isRankingScope } from '../shared/game.js'
 
 type Endpoint =
-  'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event' | 'action' | 'online' | 'open'
+  'session' | 'ticket' | 'health' | 'rankings' | 'report' | 'event' | 'action' | 'online' | 'open' | 'daily'
 const privateHeaders = { 'Cache-Control': 'private, no-store' }
 
 function failure(status: number, error: string) {
@@ -30,13 +30,12 @@ export async function forward(request: Request, endpoint: Endpoint) {
 
   const url = new URL(request.url)
   const target = new URL('/api/' + endpoint, origin)
-  if (endpoint === 'open') target.searchParams.set('team', (url.searchParams.get('team') ?? '').slice(0, 10))
   if (endpoint === 'rankings' && url.searchParams.get('season') === 'previous')
     target.searchParams.set('season', 'previous')
   const quiz = url.searchParams.get('quiz')
   if (endpoint === 'rankings' && isRankingScope(quiz)) target.searchParams.set('quiz', quiz)
   if (endpoint === 'event') {
-    for (const name of ['kind', 'team', 'lang', 'mode']) {
+    for (const name of ['kind', 'lang', 'mode']) {
       const value = url.searchParams.get(name)
       if (value) target.searchParams.set(name, value.slice(0, 40))
     }
@@ -51,11 +50,11 @@ export async function forward(request: Request, endpoint: Endpoint) {
     headers.set('origin', clientOrigin)
   }
   const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)(state_guest=[^;]+)/)?.[1]
-  if (cookie && endpoint !== 'rankings' && endpoint !== 'health') headers.set('cookie', cookie)
+  if (cookie && endpoint !== 'health') headers.set('cookie', cookie)
 
   try {
     let body: string | undefined
-    if (endpoint === 'report' || endpoint === 'action') {
+    if (endpoint === 'report' || endpoint === 'action' || endpoint === 'daily') {
       if (Number(request.headers.get('content-length')) > 4096) return failure(413, 'invalid')
       body = await request.text()
       if (body.length > 2048) return failure(413, 'invalid')
@@ -70,8 +69,7 @@ export async function forward(request: Request, endpoint: Endpoint) {
     })
     if (!result.headers.get('content-type')?.includes('application/json')) return failure(502, 'upstream')
     const outgoing = new Headers({ ...privateHeaders, 'Content-Type': 'application/json; charset=utf-8' })
-    if (endpoint === 'rankings' && result.ok) outgoing.set('cache-control', 'public, max-age=5, s-maxage=10')
-    if (endpoint === 'session') {
+    if (endpoint === 'session' || endpoint === 'daily') {
       const setCookie = result.headers.get('set-cookie')
       if (setCookie?.startsWith('state_guest=')) outgoing.set('set-cookie', setCookie)
     }

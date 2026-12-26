@@ -1,7 +1,9 @@
-import type { Action, Message, View } from '../../shared/game'
+import type { Action, Lang, Message, View } from '../../shared/game'
+import type { DailyView } from '../../shared/daily'
 import { analyticsEnabled, trackEvent, type Play, type Track } from './analytics'
 
 const key = 'mixpanel_play_attempt'
+const dailyKey = 'mixpanel_daily_attempt'
 type Click = Play & { attempt_id: string }
 type Progress = {
   first: Click
@@ -21,11 +23,12 @@ export function createGameAnalytics(
   let click: Click | undefined
   let cancelling = false
   let leaving: string | undefined
-  let switching: string | undefined
+  let daily: { day: string; attempt_id: string } | undefined
   try {
     storage ??= window.sessionStorage
     const saved = JSON.parse(storage.getItem(key) || 'null')
     if (saved?.first?.attempt_id) progress = saved
+    daily = JSON.parse(storage.getItem(dailyKey) || 'null')
   } catch {
     /* Storage may be disabled. */
   }
@@ -50,21 +53,19 @@ export function createGameAnalytics(
   function sent(action: Action, view?: View) {
     if (action.type === 'cancel') cancelling = view?.phase === 'queue'
     if (action.type === 'leave') leaving = action.id
-    if (action.type === 'switchTeam') switching = action.team
   }
 
   // Both the socket and HTTP fallback deliver these authoritative snapshots.
   // A tap can lose a race to pairing, or an open spot can be taken first.
   function receive({ view, now, error }: Message) {
     if (error) {
-      click = switching = leaving = undefined
+      click = leaving = undefined
       cancelling = false
     }
     if (!view) return
     const request = click
     click = undefined
     if (view.phase === 'home') {
-      if (switching && view.team === switching) track('team_selected', { team: switching, is_switch: true })
       if (cancelling && progress?.since !== undefined) {
         const { first, since } = progress
         track('search_cancelled', {
@@ -72,7 +73,7 @@ export function createGameAnalytics(
           wait_ms: Math.max(0, now - since),
         })
       }
-      switching = leaving = undefined
+      leaving = undefined
       cancelling = false
       if (progress) save()
       return
@@ -125,7 +126,46 @@ export function createGameAnalytics(
     leaving = undefined
     save()
   }
-  return { play, sent, receive, clear: () => save() }
+  // A player can pause the daily and play live. Keep the two attempts independent.
+  function dailyEvent(
+    day: string,
+    language: Lang,
+    response?: Pick<DailyView, 'started' | 'completed' | 'duration'>,
+  ) {
+    if (response && !response.started && !response.completed) return
+    if (daily?.day !== day || !daily.attempt_id) {
+      daily = { day, attempt_id: crypto.randomUUID() }
+      try {
+        storage?.setItem(dailyKey, JSON.stringify(daily))
+      } catch {
+        /* memory only */
+      }
+    }
+    const props = {
+      quiz: 'gk',
+      mode: 'daily',
+      language,
+      entry_point: 'home',
+      is_open_match: false,
+      attempt_id: daily.attempt_id,
+    } as const
+    if (!response) return track('play_clicked', props)
+    const attempt = { ...props, starting_quiz: 'gk' } as const
+    if (response.started) track('match_started', attempt)
+    if (response.completed && response.duration !== undefined) {
+      track('match_completed', { ...attempt, duration_ms: response.duration })
+    }
+  }
+  function clear() {
+    save()
+    daily = undefined
+    try {
+      storage?.removeItem(dailyKey)
+    } catch {
+      /* memory only */
+    }
+  }
+  return { play, sent, receive, dailyEvent, clear }
 }
 
 function properties(first: Click) {

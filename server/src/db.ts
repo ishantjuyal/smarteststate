@@ -31,7 +31,7 @@ export const config = {
   ...databaseConfig(),
   connectionTimeoutMillis: 5000,
   keepAlive: true,
-  application_name: 'smartest-state',
+  application_name: 'big-head-club',
 }
 const max = Number(process.env.DB_POOL_SIZE || 8)
 if (!Number.isInteger(max) || max < 1) throw Error('DB_POOL_SIZE must be a positive integer')

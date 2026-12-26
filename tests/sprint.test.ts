@@ -16,8 +16,8 @@ import { sprintPatterns } from '../server/src/sprint.js'
 import { points, speedBonus } from '../shared/game.js'
 
 const players: Player[] = [
-  { id: '1', team: 'KA', lang: 'en' },
-  { id: '2', team: 'MP', lang: 'hi' },
+  { id: '1', name: 'SwiftFox', lang: 'en' },
+  { id: '2', name: 'CleverPanda', lang: 'hi' },
 ]
 
 test('Sprint templates have unique prompts, exact answers and four distinct options', () => {

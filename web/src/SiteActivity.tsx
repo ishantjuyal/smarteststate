@@ -58,8 +58,8 @@ export function SiteActivity({ lang }: { lang: Lang }) {
           className="games-played"
           title={
             lang === 'hi'
-              ? 'अब तक पूरे हुए सभी लाइव और सोलो मैच'
-              : 'All completed live and solo games since launch'
+              ? 'अब तक पूरे हुए सभी डेली, लाइव और बॉट मैच'
+              : 'All completed daily, live and bot games since launch'
           }
         >
           <b>{gamesPlayed.toLocaleString('en-IN')}</b>{' '}

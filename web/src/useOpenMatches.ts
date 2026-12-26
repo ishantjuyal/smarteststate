@@ -3,13 +3,13 @@ import { isQuiz, type Opening } from '../../shared/game'
 
 // Availability is optional. Never connect, cancel a search or update a guest
 // heartbeat just to display counts. Invalidate old responses on every change
-// of team, search, visibility or connection.
-export function useOpenMatches(team: string, since: number, missed: boolean) {
+// of search, visibility or connection.
+export function useOpenMatches(enabled: boolean, since: number, missed: boolean) {
   const [snapshot, setSnapshot] = useState<{ scope: string; open: Opening[] }>()
-  const scope = [team, since, missed].join('/')
+  const scope = [enabled, since, missed].join('/')
   useEffect(() => {
     setSnapshot(undefined)
-    if (!team) return
+    if (!enabled) return
     let timer = 0
     let request: AbortController | undefined
     async function refresh() {
@@ -22,7 +22,7 @@ export function useOpenMatches(team: string, since: number, missed: boolean) {
       const active = (request = new AbortController())
       timer = window.setTimeout(refresh, 3300 + Math.random() * 350)
       try {
-        const response = await fetch('/api/open?team=' + encodeURIComponent(team), {
+        const response = await fetch('/api/open', {
           method: 'POST',
           cache: 'no-store',
           signal: AbortSignal.any([active.signal, AbortSignal.timeout(3100)]),
@@ -50,6 +50,6 @@ export function useOpenMatches(team: string, since: number, missed: boolean) {
       window.removeEventListener('online', refresh)
       window.removeEventListener('offline', refresh)
     }
-  }, [team, scope, since])
+  }, [enabled, scope])
   return snapshot?.scope === scope ? snapshot.open : []
 }

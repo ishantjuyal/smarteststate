@@ -1,7 +1,9 @@
 import { randomInt } from 'node:crypto'
+import { dailyCount } from '../../shared/daily.js'
 import bank from '../content/questions.json' with { type: 'json' }
 import type { Category, Question, Quiz } from '../../shared/game.js'
 import { facts, type Fact } from './india.js'
+import { bollywood } from './bollywood.js'
 import { sprintPatterns } from './sprint.js'
 import { families, type Family, type Level } from './problems.js'
 
@@ -33,7 +35,7 @@ const knowledge = [
       source: c.source!,
     })),
 ]
-const topicById = new Map(knowledge.map((f) => [f.id, f.topic]))
+const topicById = new Map([...knowledge, ...bollywood].map((f) => [f.id, f.topic]))
 function pick<T>(list: T[]) {
   return list[randomInt(list.length)]
 }
@@ -69,6 +71,16 @@ const topicLabels: Record<string, string> = {
   river: 'Rivers',
   stadium: 'Cricket',
   border: 'Borders',
+  cast: 'Cast',
+  character: 'Characters',
+  plot: 'Plot',
+  title: 'Name the film',
+  location: 'Settings',
+  director: 'Directors',
+  credits: 'Behind the scenes',
+  sport: 'Sports films',
+  adaptation: 'Adaptations',
+  music: 'Film music',
 }
 
 export function factCard(f: Fact): Card {
@@ -86,6 +98,26 @@ export function factCard(f: Fact): Card {
       options: [f.correct, ...shuffled(f.alternatives).slice(0, 3)],
     },
   })
+}
+
+// Select one shared edition from the existing India Trivia bank. Prefer topics
+// and answers not already on the card and avoid the previous week's questions.
+export function dailyDeck(recent: string[]): Card[] {
+  const seen = new Set(recent)
+  const chosen: Fact[] = []
+  for (let i = 0; i < dailyCount; i++) {
+    const level = i % 2 ? 'M' : 'E'
+    const available = knowledge.filter((f) => !chosen.includes(f) && f.level === level)
+    const fresh = available.filter((f) => !seen.has(f.id))
+    const pool = fresh.length ? fresh : available
+    const distinct = pool.filter((f) => !chosen.some((c) => c.correct === f.correct))
+    const candidates = distinct.length ? distinct : pool
+    const varied = candidates.filter((f) => !chosen.some((c) => c.topic === f.topic))
+    const options = varied.length ? varied : candidates
+    const topic = pick([...new Set(options.map((f) => f.topic))])
+    chosen.push(pick(options.filter((f) => f.topic === topic)))
+  }
+  return chosen.map(factCard)
 }
 
 export function problemCard(f: Family, index: number): Card {
@@ -120,9 +152,10 @@ export function deck(recent: string[], rival: string[] = [], quiz: Quiz = 'mixed
   const seen = new Set(age.keys())
   const last = [...recent.slice(0, 10), ...rival.slice(0, 10)]
   const topics = new Set(last.map((id) => topicById.get(id) ?? id.split('.')[0]))
+  const trivia = quiz === 'bollywood' ? bollywood : knowledge
   const picked: Fact[] = []
   function knowledgePick(level: Level) {
-    const pool = knowledge.filter((f) => f.level === level && !picked.includes(f))
+    const pool = trivia.filter((f) => f.level === level && !picked.includes(f))
     const oldest = Math.max(...pool.map((f) => age.get(f.id) ?? Infinity))
     const available = pool.filter((f) => (age.get(f.id) ?? Infinity) === oldest)
     const distinct = available.filter((f) => !picked.some((p) => p.correct === f.correct))
@@ -137,13 +170,19 @@ export function deck(recent: string[], rival: string[] = [], quiz: Quiz = 'mixed
     picked.push(f)
     return f
   }
-  const preferred = randomInt(4) === 0 ? 'H' : 'M'
-  const challenge = knowledge.some((f) => f.level === preferred && !seen.has(f.id))
-    ? preferred
-    : preferred === 'M'
-      ? 'H'
-      : 'M'
-  if (quiz === 'gk') {
+  let challenge: Level = randomInt(4) === 0 ? 'H' : 'M'
+  if (quiz === 'bollywood') {
+    // Every game needs a medium in round two. Save enough mediums to pair
+    // with the remaining hard questions before recycling any of this smaller bank.
+    const fresh = bollywood.filter((f) => !seen.has(f.id))
+    const hard = fresh.filter((f) => f.level === 'H').length
+    const medium = fresh.filter((f) => f.level === 'M').length
+    if (hard && medium <= hard + 1) challenge = 'H'
+    else if (!hard && medium) challenge = 'M'
+  } else if (!trivia.some((f) => f.level === challenge && !seen.has(f.id))) {
+    challenge = challenge === 'M' ? 'H' : 'M'
+  }
+  if (quiz === 'gk' || quiz === 'bollywood') {
     const levels: Level[] = ['E', 'M', 'E', challenge, 'E']
     return levels.map((level) => factCard(knowledgePick(level)))
   }

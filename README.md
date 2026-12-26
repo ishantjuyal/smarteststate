@@ -1,91 +1,92 @@
-# Smartest State
+# Big Head Club
 
-Play for one of 36 Indian states and union territories. Choose Maths (the default), Maths Sprint · 60s, India Trivia or Mixed. Each quiz has its own matchmaking queue and weekly standings. The homepage and Rankings default to Overall, which combines all four quizzes. Browsing results never changes the selected quiz for play. Earlier GK results stay in India Trivia under the existing `gk` key. After your first live search, you can confirm one team change per week across all quizzes. The allowance resets Monday at 00:00 IST. Previous results stay with the team you represented in that match.
+Pick **Trivia** or **Maths**, face another player or challenge Chip, and earn points under your own name. Each browser gets a public alias and a personal record. The leaderboard starts fresh every Monday. Your all-time points stay on your profile.
+
+**The Big Ten** is a separate daily India quiz. Everyone gets the same ten questions in the same order. Play once a day, take as long as you like and finish by midnight in India to keep your streak. Each answer is saved, so you can close the quiz and resume that day's edition. Share your score to invite friends to play the same questions. The daily quiz keeps its own streak and has no effect on match points.
+
+## Play a match
+
+| Category | Quiz | Format | Link for local play |
+| --- | --- | --- | --- |
+| Trivia | India Trivia | 5 questions, 20 seconds each | [Play India Trivia](http://127.0.0.1:5173/?quiz=gk) |
+| Trivia | Bollywood | 5 questions, 20 seconds each | [Play Bollywood](http://127.0.0.1:5173/?quiz=bollywood) |
+| Maths | Mental Maths | 5 problems of increasing difficulty, 25 seconds each | [Play Mental Maths](http://127.0.0.1:5173/?quiz=maths) |
+| Maths | Maths Sprint | As many problems as you can solve in 60 seconds | [Play Maths Sprint](http://127.0.0.1:5173/?quiz=sprint) |
+
+Use **Play live** to find another player or **Play a bot** to start immediately. Each quiz has its own queue. A waiting count means you can try to join an open match. After four seconds the search widens to other skill levels and may offer a player waiting in another quiz. A missed opening leaves your original search in place. You can cancel while searching. If nobody joins within 15 seconds, Chip steps in for a bot match.
+
+Tap an answer or press **1–4**. In five-question matches both players see the same question and choices. Once both answers are locked or the clock runs out, a two-second explanation appears. Against Chip the reveal starts as soon as you answer. In Sprint both players follow the same sequence at their own pace, with a shared deadline and a three-second pause after a wrong answer. The menus support English and Hindi. Questions, choices and explanations are in English.
+
+### Match scores and personal points
+
+A correct answer scores 100 in the match. Add 10 for answering within five seconds or 5 for answering within ten. Wrong or missed answers score zero. The player with more correct answers wins. Speed bonuses break ties, then the shorter total time on correct answers. A gap of half a second or less at that final step gives a draw.
+
+The result determines how many **personal points** you earn. You need at least one correct answer. For example, if you win a live game with three correct answers and a score of 325, you earn 30 points. They count toward your profile, the weekly quiz board and the Overall board.
+
+| Opponent | Win | Draw | Loss |
+| --- | ---: | ---: | ---: |
+| Live player | +30 | +15 | +5 |
+| Chip | +15 | +8 | +3 |
+
+- Each human participant must submit at least one answer and finish. Leaving early awards no points. Repeated early exits can pause live play for a minute.
+- Up to 25 ranked matches count per player per day across all quizzes and both modes, including at most five against the same live opponent. When either player reaches a limit, further affected matches are unranked. Limits reset at midnight IST.
+- Your profile shows all-time points and tracks wins, draws and losses across completed live and bot matches, including games after the limits. Chip has no profile or ranking.
+- **Leaderboard** shows this week or last week, for one quiz or Overall. Higher personal points rank first. Ties go to more wins, then fewer losses, then the earlier profile. The top 100 appear along with your own position if you rank below them. Weeks begin Monday at 00:00 IST.
 
 ## Run locally
 
-Use Node.js 24 and npm. For automatic local setup, install PostgreSQL 17 command-line tools with `initdb` and `pg_ctl` on PATH. macOS Homebrew's `/opt/homebrew/opt/postgresql@17/bin/` is detected automatically. The local helper uses Unix sockets on macOS or Linux. Use the default local database for development. A configured DATABASE_URL bypasses local setup and uses that database for real matches.
+Use Node.js 24, npm and PostgreSQL 17. The package requires Node.js 22.12 or later. The local helper uses a private Unix socket on macOS or Linux. Put `initdb` and `pg_ctl` on your `PATH`, or set `PG_BIN` to the PostgreSQL binary directory including its trailing slash. The helper detects Homebrew's `/opt/homebrew/opt/postgresql@17/bin/` automatically.
+
+**Leave `DATABASE_URL` and `MIGRATION_URL` empty for local development.** A configured `DATABASE_URL` bypasses automatic database setup and sends gameplay to that database. See [.env.example](.env.example) for optional overrides.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [the game](http://127.0.0.1:5173). Choose **Play solo** for an immediate unranked match against a bot. To try live play, open a separate private window, pick two different teams and choose **Play live** in both. Two tabs in the same profile share a guest identity. Starting solo from home leaves your team choice open. The first live search reserves a team, with one change available that week.
+Open [Big Head Club](http://127.0.0.1:5173). To try live play, open a second browser or private window, choose the same quiz and start both searches within 15 seconds. Two tabs in the same browser profile share a guest identity.
 
-With no `DATABASE_URL`, the dev script initializes a private cluster under `.local/pg`, starts it, migrates it and starts both servers. It does not change another Postgres installation. Ctrl+C stops the web and API servers. Run `npm run db:stop` to also stop the cluster. Use `npm run db:start` to start it again. A developer can override the Postgres binary directory with `PG_BIN` including its trailing slash.
+The dev script creates a private cluster in `.local/pg`, starts it on the project socket, runs local migrations, then starts Vite on port 5173 and the game server on port 8080. Ctrl+C stops the two app servers. Run `npm run db:stop` to stop the cluster and `npm run db:start` to restart it. Run `npm run db:migrate` to apply new local migrations separately.
 
-### Open matches
-
-Once you choose a team, each quiz shows its eligible opponents. Select a quiz to preview it, then use **Join** to take an opening or **Play live** to start a search. After four seconds, an active search can suggest the oldest compatible opening in a different quiz. A successful switch lasts for that game. **Play again** uses the quiz just played, while **Back home** restores your preference.
-
-If no live opponent joins within 15 seconds, the server starts an unranked bot match in the selected quiz. A missed opening or a refresh keeps the original deadline. You can cancel while searching. The game labels the match **Unranked match** and the opponent **Bot**.
-
-The private `POST /api/open?team=KA` route returns quiz names and counts in wait order. Browsers refresh while the picker or queue is visible. Reads are batched separately from game heartbeats. A claim checks the original search and locks both guest rows before assigning the match. Switching to another quiz starts with its normal skill limits. An opponent who has waited four seconds can face any skill level.
-
-At 15 seconds, a search stops accepting live opponents. The server checks for a game heartbeat in the last 15 seconds and locks the guest row before assigning a bot. An earlier cancellation or live pairing clears the queue entry. Disconnected players can resume their search until the entry expires after 25 seconds without a heartbeat.
-
-## Hosting Smartest State
-
-See the [dashboard setup and connection checks](deploy/README.md) for the existing Supabase project, Railway service and Vercel site.
-
-- **Vercel** builds React with Vite. The files under `api/` are short-lived HTTP handlers. The location function can suggest a state even during a game server outage. The other handlers send requests to Railway. Only public rankings can be cached.
-- **Railway** runs the Node server in `server/`. It holds WebSockets, selects questions in [the game server](server/src/questions.ts), enforces deadlines and records both results together. The signed guest cookie stays on the site. A 30-second ticket connects the browser directly to Railway without third-party cookies.
-- **Supabase** stores guests, matches, results, reports and usage events in the private `championship` schema. The Railway login has access to those tables. The public key used for browser checks has no access to the schema.
-
-Postgres row locks and `SKIP LOCKED` coordinate pairing and deadlines. Each game server has a bounded pool plus one [LISTEN session](https://www.postgresql.org/docs/current/sql-listen.html). Committed notifications deliver separate views to each player. A reconnect can load the current round on any healthy replica. If a WebSocket stalls or fails, the browser can finish the game over HTTPS via /api/action. It reads back uncertain answers and uses the same server deadlines. Matches in progress keep their original questions when the bank changes.
-
-### Site activity
-
-The [Mixpanel reporting guide](docs/mixpanel.md) covers visitor sources, location, quiz preference, live searches, cancellations, solo selection, match completion and drop-off. The browser SDK uses the Vercel Production variable `VITE_MIXPANEL_TOKEN`. Railway needs no Mixpanel configuration. Run local games and previews without this variable.
-
-The header shows the number of guest browsers online and the all-time number of completed games. A visible tab checks in through `POST /api/online` every 15 seconds. Each browser profile counts once across tabs, reconnects and game servers for 35 seconds after its last check-in. Browsing never keeps a match or queue alive. Game servers share short-lived pseudonymous keys over their existing Postgres listener. The endpoint returns aggregate counts only.
-
-The game total follows **Games finished** in the private activity report. Each completed match counts once, including unranked and solo games. Each replica refreshes its cached count at startup and within 15 seconds of completion notifications or a listener reconnect. The browser picks up updates on its next check-in.
-
-### State detection
-
-Vercel supplies [country and region hints](https://vercel.com/docs/headers/request-headers#x-vercel-ip-country-region) to `/api/geo`. A saved weekly team takes priority over a manual choice, followed by the suggestion. A player can correct an estimate before starting their first live search. Mobile networks and VPNs can give inaccurate results. Localhost, unrecognized regions and non-Indian addresses fall back to the picker. The app never requests GPS.
-
-### Traffic
-
-Start with one Railway instance for testing. For a pilot, measure two replicas with one Node process each, 2 vCPU and 2 GiB each if available. Budget up to eight pooled connections plus one listener per replica, along with migration, monitoring and rollout headroom. The per-process default is 120 session requests per IP per 10 seconds. Add edge rate limits, monitoring and spend alerts before a public event. Rehearse on staging with real network distances first. See [load results and launch checks](docs/traffic.md).
-
-## Verify
+### Verify changes
 
 ```sh
-npm run build
 npm test
+npm run build
 npm run db:start
 npm run test:integration
 npx playwright install chromium
 npm run test:ui
-npm run load -- 1000
-npm run load -- 10000
 ```
 
-Integration, browser and load tests create disposable databases only on this project's local socket, regardless of `DATABASE_URL`. Run them sequentially. They reuse ports 19471 and 19472. The browser test also uses 5193 and saves screenshots in `.local`. The large run needs significant memory and file-descriptor headroom.
+Integration, browser and load tests create disposable databases on this project's socket even when `DATABASE_URL` is set. Run the suites sequentially because they share ports 19471 and 19472. The UI suite also uses port 5193. It exercises the split-host gateway and intercepts analytics traffic.
 
-## Pilot limits
+For an optional load test, run `npm run load -- 1000` or `npm run load -- 10000`. The larger run requires substantial memory and file-descriptor headroom. The [traffic guide](docs/traffic.md) distinguishes historical benchmarks from checks to repeat on the new product.
 
-Follow the [launch checklist](docs/launch.md) for playtesting, measurement and rollout.
+## How it works
 
-Questions, choices and explanations are in English for both menu languages. There are 530 India Trivia prompts and 17,194 maths and logic prompts, including 17,158 variations from 25 problem templates. [Maths Sprint](server/src/sprint.ts) has a separate generator with 74,624 prompt variants. Counts exclude shuffled choices and translations. The [India facts](server/src/india.ts) and [starter questions](server/content/questions.json) include source links. Review wording and difficulty with real players before launch.
+- **Web app.** React, TypeScript and Vite power the [match screens](web/src/main.tsx), [quiz picker and leaderboard](web/src/Competition.tsx) and [daily challenge](web/src/DailyChallenge.tsx). A signed, HTTP-only guest cookie lasts 30 days and renews on a session visit. Clearing cookies, changing browsers or switching devices starts a new profile.
+- **Gateway.** Vercel hosts the web app and [HTTP handlers](api/). The [gateway](gateway/proxy.ts) forwards only the game cookie and approved request fields to Railway. For real-time play, the browser uses a 30-second ticket to open a WebSocket directly to Railway. The cookie stays on the site. If the socket stalls, [useGame](web/src/useGame.ts) resumes through `POST /api/action` and reads back uncertain answers.
+- **Game service.** The [Node server](server/src/main.ts) owns match state and deadlines. [Matchmaking](server/src/matchmaking.ts) batches availability reads for `POST /api/open` separately from game heartbeats. At 15 seconds the server checks for a recent heartbeat and locks the guest row before assigning Chip. A cancelled search or completed pairing clears that row's queue entry. A disconnected search expires after 25 seconds without a heartbeat.
+- **Persistence.** Supabase Postgres stores guest profiles, matches, results, daily editions, reports and events in the private `championship` schema. Row locks and `SKIP LOCKED` coordinate workers. Each server has a bounded pool and a dedicated `LISTEN` connection. Committed notifications supply each player with a separate view. Reconnects on any replica use the saved questions and answer order.
+- **Scoring.** The [engine](server/src/engine.ts) decides each match. [Rankings](server/src/rankings.ts) writes one result per human in the same transaction as the finish. The profile and board read from that ledger. Historical team results, practice games and recordings earn no personal points. `GET /api/rankings` includes a private `me` row when available, so keep it out of shared caches.
 
-Maths offers five problems that increase in difficulty. India Trivia alternates three easier questions with two challenges. Mixed has two maths questions, one logic question and two India trivia questions with at least one other question between them. The harder trivia question comes first. Some regional questions include a capital city clue. Players have up to 20 seconds for each trivia question, 25 for maths and 30 for logic. The answer appears when everyone locks in, followed by a two-second explanation. Orange marks your own submitted choice while you wait.
+### Question banks and Chip
 
-Maths Sprint gives both players the same generated sequence and one shared 60-second clock. Players advance independently. A wrong answer pauses that player for three seconds. The server extends the sequence in blocks of 12. Sprint accuracy counts submitted answers only.
+[India Trivia](server/src/india.ts) and the [starter bank](server/content/questions.json) supply 530 India questions. [Bollywood](server/src/bollywood.ts) adds 110 film questions. [Mental Maths](server/src/problems.ts) and the starter bank supply 11,459 maths problems. [Maths Sprint](server/src/sprint.ts) generates 74,624 variants and extends a shared sequence in blocks of 12. Counts exclude shuffled answer choices.
 
-In all quizzes a correct answer earns 100 points plus 10 within five seconds or 5 within ten seconds. A wrong answer earns zero. The player with more correct answers wins, then the higher speed bonus, then the lower total time on correct answers. Times within half a second are a draw when both other measures tie. Points appear during play and in match results.
+[Question selection](server/src/questions.ts) considers up to 500 recently played prompts per guest when starting a match. Trivia draws reuse the least recently seen questions when a difficulty runs out. [The Big Ten](server/src/daily.ts) saves a shared India edition on the first start each day and prefers questions outside the previous week's editions.
 
-The weekly Overall board pools ranked match results by state. It applies the same adjusted score once to the combined win, draw and match counts. Each profile counts once per state across categories. Qualified teams rank ahead of provisional teams. Open **How rankings work** on the homepage or Rankings to see the thresholds and a worked example.
+Chip picks an answer and simulated response time before seeing your choice. Its chance of a correct answer is 70% on easy questions, 50% on medium and 30% on hard. In Sprint it advances on its own clock.
 
-Fresh live, bot and solo games use up to 500 recently played prompts per guest to reduce repeats at the start of a match. When a trivia difficulty runs out of fresh questions, the least recently seen ones return first. History follows the browser profile and resets with profile deletion. Similar formats can appear sooner. Older clients can finish recorded games, which replay an earlier ranked opponent’s picks and timing on the same questions.
+## Operations and privacy
 
-**Play solo** starts a bot match immediately from home. The same bot mode runs after a 15-second live search. The bot represents another random team. It chooses its answer and simulated response time before seeing the human player’s pick, with 70%, 50% or 30% accuracy on easy, medium or hard questions. In a five-question quiz the answer appears immediately when the player locks in or runs out of time. In Sprint the bot follows its own clock. Only the human’s unranked result is stored. Solo games, older practice games and recorded games have no effect on standings, ratings or ranked limits.
+Follow the [deployment guide](deploy/README.md) for schema updates, runtime grants, Vercel and Railway settings and the deployment check. Budget eight pooled database connections plus a listener per replica by default. The server allows 120 session requests per IP per ten seconds by default. Rehearse on staging, monitor capacity and configure edge limits before a public event.
 
-Google Tag Manager loads once from the shared HTML entry point. The browser tests intercept its request to avoid reporting artificial traffic. Verify the deployed configuration and enabled tags using [Google’s container guide](https://support.google.com/tagmanager/answer/14847097).
+The site activity counter uses `POST /api/online` every 15 seconds while the tab is visible. Short-lived keys deduplicate browsers across tabs and replicas over a 35-second window. Browsing cannot keep a game alive. Each completed game counts once, including daily and bot games. The server refreshes the aggregate at startup and within 15 seconds of a completion notification. The browser picks it up on its next check-in.
 
-Guest sessions identify browsers. A new profile can create a new guest. Before a public launch, review fraud controls, content, privacy, age eligibility, data retention, backups and the incident process. Deleting a profile removes its cookie, guest row, reports and client event records. Historical matches and results retain random IDs. Use [metrics.sql](deploy/metrics.sql) for pilot counts. Use [void-match.sql](deploy/void-match.sql) as an operator to remove both sides of an invalid result from rankings after review.
+The [Mixpanel guide](docs/mixpanel.md) covers acquisition, quiz selection, searches and completed matches. Configure `VITE_MIXPANEL_TOKEN` only in Vercel Production. The anonymous browser SDK respects Do Not Track and Global Privacy Control. Google Tag Manager and [private game metrics](deploy/metrics.sql) stay separate.
 
-The [artwork note](docs/artwork.md) records the pilot image and generation prompt.
+The pilot is for adults aged 18 and over. Deleting a guest profile removes the cookie, guest row, reports, private client events and public ranking. It rotates the analytics identity. Historical match records, results and prior Mixpanel events remain. Operators can [void a reviewed ranked match](deploy/void-match.sql) to remove its contributions from profiles, leaderboards and caps.
+
+See the [launch plan](docs/launch.md) and [artwork notes](docs/artwork.md) for the rollout and brand materials.

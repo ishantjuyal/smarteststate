@@ -2,12 +2,11 @@ import type { Lang, MatchView, Mode, Quiz } from '../../shared/game'
 
 type Selection = { quiz: Quiz; language: Lang }
 export type Play = Selection & {
-  mode: Mode
+  mode: Mode | 'daily'
   entry_point: 'home' | 'queue' | 'replay'
   is_open_match: boolean
-  needs_team: boolean
 }
-type Attempt = Omit<Play, 'needs_team'> & {
+type Attempt = Play & {
   attempt_id: string
   starting_quiz: Quiz
   wait_ms?: number
@@ -15,7 +14,6 @@ type Attempt = Omit<Play, 'needs_team'> & {
 type Events = {
   site_visited: Selection
   quiz_selected: Selection & { previous_quiz: Quiz }
-  team_selected: { team: string; is_switch: boolean }
   rankings_viewed: { entry_point: 'header' | 'home_preview'; language: Lang }
   rules_viewed: { entry_point: 'header' | 'footer'; language: Lang }
   play_clicked: Play & { attempt_id: string }
@@ -24,7 +22,7 @@ type Events = {
   match_started: Attempt
   match_completed: Attempt & { duration_ms: number; verdict?: MatchView['verdict'] }
   match_aborted: Attempt & { had_started: boolean; leave_requested: boolean; round: number }
-  share_clicked: Selection & { mode: Mode }
+  share_clicked: Selection & { mode: Mode | 'daily' }
 }
 export type Track = <E extends keyof Events>(event: E, properties: Events[E]) => void
 

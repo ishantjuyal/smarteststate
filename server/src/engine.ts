@@ -28,7 +28,7 @@ export function calendar(ms: number) {
     previous: new Date(monday - 7 * dayMs).toISOString().slice(0, 10),
   }
 }
-export type Player = { id: string; team: string; lang: Lang }
+export type Player = { id: string; name: string; lang: Lang }
 export type Picked = { option: number; ms: number }
 export type Game = {
   id: string
@@ -46,6 +46,7 @@ export type Game = {
   picks: (Picked | null)[][]
   scores: Score[]
   reason?: Reason
+  earnedPoints?: (number | null)[]
   replay?: (Picked | null)[]
   botPick?: Picked
   sprint?: { round: number; starts: number; paused: boolean }[]
@@ -55,7 +56,7 @@ export function createGame(
   mode: Mode,
   season: string,
   time: number,
-  quiz: Quiz = 'mixed',
+  quiz: Quiz = 'gk',
 ): Game {
   return {
     id: randomUUID(),
@@ -235,7 +236,8 @@ export function view(g: Game, cards: Card[], side: number): MatchView {
     category: card.category,
     duration: cursor ? sprintMs : phase === 'round' ? due - starts : durations[card.category],
     scores: order.map((i) => (g.sprint ? { ...g.scores[i], attempts: g.sprint[i].round } : g.scores[i])),
-    teams: order.map((i) => g.players[i].team),
+    // Pre-pivot matches have a team code but no public alias.
+    players: order.map((i) => g.players[i].name ?? (g.players[i].id ? 'Player' : 'Chip')),
     choice: g.picks[round]?.[side]?.option ?? null,
     elapsed: Math.max(0, g.end - g.begin),
   }
@@ -266,6 +268,7 @@ export function view(g: Game, cards: Card[], side: number): MatchView {
             : 0,
     }
   }
+  if (phase === 'done') result.earnedPoints = g.earnedPoints?.[side] ?? 0
   if (phase === 'done' && result.scores.length === 2)
     result.verdict = verdict(result.scores[0], result.scores[1])
   return result

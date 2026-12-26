@@ -24,7 +24,7 @@ try {
       const client = publicDatabase()
       // The initial public marker was removed after setup. Now check the browser
       // can reach Supabase but cannot read the private game tables.
-      const { error } = await client.schema('championship').from('results').select('team').limit(0)
+      const { error } = await client.schema('championship').from('results').select('earned_points').limit(0)
       return { ok: error?.code === 'PGRST106' || error?.code === '42501', code: error?.code }
     })
     if (!result.ok)

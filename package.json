@@ -1,5 +1,5 @@
 {
-  "name": "smartest-state",
+  "name": "big-head-club",
   "private": true,
   "type": "module",
   "engines": {
@@ -31,7 +31,8 @@
     "ws": "8.22.2"
   },
   "devDependencies": {
-    "@fontsource-variable/nunito": "5.3.1",
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "@fontsource-variable/fraunces": "^6.0.0",
     "@types/node": "22.20.0",
     "@types/pg": "8.16.0",
     "@types/react": "19.2.14",

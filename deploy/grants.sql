@@ -3,6 +3,7 @@
 grant usage on schema championship to state_game;
 grant select, insert, update, delete on championship.guests to state_game;
 grant select, insert, update on championship.matches to state_game;
+grant select, insert on championship.daily_editions to state_game;
 grant select, insert on championship.results to state_game;
 grant select, insert, delete on championship.reports, championship.events to state_game;
 grant usage on all sequences in schema championship to state_game;

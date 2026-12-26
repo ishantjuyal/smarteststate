@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { teams, type Action, type Message, type View } from '../../shared/game'
+import type { Action, Message, View } from '../../shared/game'
 import { gameAnalytics } from './gameAnalytics'
 
-export function track(kind: string, lang: string, team = '', mode = '') {
-  const params = new URLSearchParams({ kind, lang, team, mode })
+export function track(kind: string, lang: string, mode = '') {
+  const params = new URLSearchParams({ kind, lang, mode })
   void fetch('/api/event?' + params, { method: 'POST', keepalive: true }).catch(() => {})
 }
 export function useGame() {
   const [view, setView] = useState<View>()
-  const [suggestion, suggest] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [offline, setOffline] = useState(false)
@@ -54,9 +53,8 @@ export function useGame() {
       gameAnalytics?.receive({ view: v, now, error })
       if (error) {
         setError(error)
-        if (error === 'locked') {
-          // Another tab may have locked this guest's state since the picker
-          // opened. Restore the authoritative team instead of retrying the same join.
+        if (error === 'session') {
+          // Another tab may have deleted this guest. Obtain a new session.
           disconnect()
           fallback = false
           setPending(true)
@@ -208,16 +206,6 @@ export function useGame() {
       else if (socket?.readyState === WebSocket.OPEN) transmit(socket, action)
       else if (!opening && socket?.readyState !== WebSocket.CONNECTING) void connect(action)
     }
-    async function detectRegion() {
-      try {
-        const response = await fetch('/api/geo', { cache: 'no-store', signal: AbortSignal.timeout(4000) })
-        if (!response.ok) return
-        const { suggestion } = await response.json()
-        if (active && typeof suggestion === 'string' && Object.hasOwn(teams, suggestion)) suggest(suggestion)
-      } catch {
-        // The picker remains available on slow or unknown networks.
-      }
-    }
     async function session() {
       timer = 0
       const token = ++request
@@ -234,7 +222,6 @@ export function useGame() {
           }
           throw Error('Session unavailable')
         }
-        if (message.suggestion) suggest(message.suggestion)
         readyId = ''
         if (['queue', 'paired', 'round', 'reveal'].includes(message.view.phase)) {
           void connect({ type: 'sync' })
@@ -252,15 +239,14 @@ export function useGame() {
         return
       gameAnalytics?.sent(a, current)
       if (a.type === 'join') {
-        if (a.mode === 'live') track('queue_started', a.lang, a.team, a.mode)
-        if (current?.phase === 'done') track('replay_started', a.lang, a.team, a.mode)
+        if (a.mode === 'live') track('queue_started', a.lang, a.mode)
+        if (current?.phase === 'done') track('replay_started', a.lang, a.mode)
       }
-      if (a.type === 'joinOpen' && !a.from) track('queue_started', a.lang, a.team, 'live')
+      if (a.type === 'joinOpen' && !a.from) track('queue_started', a.lang, 'live')
       setError('')
       setPending(true)
       dispatch(a)
     }
-    void detectRegion()
     void session()
     const pulse = setInterval(() => {
       if (socket?.readyState !== WebSocket.OPEN || !current || !running()) return
@@ -305,7 +291,6 @@ export function useGame() {
   }, [error])
   return {
     view,
-    suggestion,
     send: (a: Action) => sendRef.current(a),
     error,
     pending,
