@@ -27,7 +27,7 @@ test('Sprint shares use a one-minute total without a five-question limit', () =>
   assert.equal(hi.url, 'https://quiz.test/?ref=match&quiz=sprint')
 })
 
-test('The Big Ten shares the edition, title and spoiler-free grid without player identifiers', () => {
+test('The Big Ten shares only the challenge name, score and grid before the link', () => {
   const card = scorecard(
     {
       quiz: 'gk',
@@ -47,6 +47,6 @@ test('The Big Ten shares the edition, title and spoiler-free grid without player
     card.summary,
     /Big Head Club · The Big Ten · 26 Dec 2026 · 8\/10 · Certified Big Head · 7-day streak/,
   )
-  assert.match(card.text, /🟩🟩⬜🟩🟩\n🟩🟩🟩🟩⬜/)
+  assert.equal(card.text, "Today's Big Head Club Challenge\n8/10\n🟩🟩⬜🟩🟩\n🟩🟩🟩🟩⬜")
   assert.equal(card.url, 'https://quiz.test/?ref=match&quiz=gk&daily=2026-12-26')
 })

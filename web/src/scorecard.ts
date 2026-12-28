@@ -28,7 +28,9 @@ export function scorecard({ quiz, label, lang, correct, daily }: Result, origin:
     .join(' · ')
   const marks = sprint ? [] : (daily?.results ?? Array.from({ length: total }, (_, i) => i < correct))
   const tiles = marks.map((ok, i) => (i % 5 === 0 ? '\n' : '') + (ok ? '🟩' : '⬜')).join('')
-  const text = summary + tiles + '\n\n' + invitation
+  const text = daily
+    ? "Today's Big Head Club Challenge\n" + score + tiles
+    : summary + tiles + '\n\n' + invitation
   const url = origin + '/?ref=match&quiz=' + quiz + (daily ? '&daily=' + daily.day : '')
   return {
     title: daily && dailyTitle(correct, lang),
