@@ -253,6 +253,7 @@ test('Former teammates can pair, reconnect, reject duplicate picks and earn inde
     const session = await fetch(sessionUrl, { headers })
     const initial: Message = await session.json()
     assert.ok(initial.view?.phase === 'home')
+    assert.equal(initial.view.quiz, 'bollywood')
     assert.ok(!('suggestion' in initial) && !('team' in initial.view))
     const { name } = initial.view.profile
     assert.ok(name)
@@ -266,12 +267,13 @@ test('Former teammates can pair, reconnect, reject duplicate picks and earn inde
     await db.query("update championship.guests set team='KL', season=$1", [initial.view.season])
     const join = { type: 'join', lang: 'en', mode: 'live' } as const
     a.send(join)
-    await a.wait('queue')
+    const queued = await a.wait('queue')
+    assert.ok(typeof queued !== 'string' && queued.quiz === 'bollywood')
     b.send({ ...join, lang: 'hi' })
     const { id, players, quiz } = await a.match('paired')
     const other = await b.match('paired')
     assert.equal(other.id, id)
-    assert.equal(quiz, 'gk')
+    assert.equal(quiz, 'bollywood')
     assert.ok(!('friend' in other))
     assert.equal(players[0], name)
     assert.ok(players[1] && players[1] !== name)

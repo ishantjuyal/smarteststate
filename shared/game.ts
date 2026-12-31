@@ -3,6 +3,7 @@ export type Mode = 'live' | 'practice' | 'recorded' | 'bot'
 export type Category = 'maths' | 'gk' | 'logic'
 export const quizzes = ['gk', 'bollywood', 'maths', 'sprint'] as const
 export type ActiveQuiz = (typeof quizzes)[number]
+export const defaultQuiz = 'bollywood'
 // Stored games created before the individual competition can still be resumed.
 export type Quiz = ActiveQuiz | 'mixed'
 export const isQuiz = (v: unknown): v is ActiveQuiz => quizzes.some((q) => q === v)

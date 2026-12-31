@@ -16,10 +16,12 @@ For two minutes after the game ends, either player can tap **Rematch** on the re
 
 ## Play a match
 
+Bollywood is the default for new players. The picker remembers your last selection. From a daily result, choose **Play Bollywood** or **Try India Trivia**, then pick a live opponent, a bot or a friend. The five-question match leaves your daily score and streak intact.
+
 | Category | Quiz | Format | Link for local play |
 | --- | --- | --- | --- |
-| Trivia | India Trivia | 5 questions, 20 seconds each | [Play India Trivia](http://127.0.0.1:5173/?quiz=gk) |
 | Trivia | Bollywood | 5 questions, 20 seconds each | [Play Bollywood](http://127.0.0.1:5173/?quiz=bollywood) |
+| Trivia | India Trivia | 5 questions, 20 seconds each | [Play India Trivia](http://127.0.0.1:5173/?quiz=gk) |
 | Maths | Mental Maths | 5 problems of increasing difficulty, 25 seconds each | [Play Mental Maths](http://127.0.0.1:5173/?quiz=maths) |
 | Maths | Maths Sprint | As many problems as you can solve in 60 seconds | [Play Maths Sprint](http://127.0.0.1:5173/?quiz=sprint) |
 
@@ -97,6 +99,6 @@ The site activity counter uses `POST /api/online` every 15 seconds while the tab
 
 The [Mixpanel guide](docs/mixpanel.md) covers acquisition, quiz selection, searches and completed matches. Configure `VITE_MIXPANEL_TOKEN` only in Vercel Production. The anonymous browser SDK respects Do Not Track and Global Privacy Control. Google Tag Manager and [private game metrics](deploy/metrics.sql) stay separate.
 
-The pilot is for adults aged 18 and over. Deleting a profile removes the cookie, player row, login credentials, sessions, invitations, reports, private client events and public ranking. Account deletion requires the current password. It rotates the analytics identity. Historical match records (including names at match time), results and prior Mixpanel events remain. Operators can [void a reviewed ranked match](deploy/void-match.sql) to remove its contributions from profiles, leaderboards and caps.
+Deleting a profile removes the cookie, player row, login credentials, sessions, invitations, reports, private client events and public ranking. Account deletion requires the current password. It rotates the analytics identity. Historical match records (including names at match time), results and prior Mixpanel events remain. Operators can [void a reviewed ranked match](deploy/void-match.sql) to remove its contributions from profiles, leaderboards and caps.
 
 See the [launch plan](docs/launch.md), [organic search guide](docs/seo.md) and [artwork notes](docs/artwork.md) for the rollout and brand materials.

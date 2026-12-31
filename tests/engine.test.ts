@@ -40,6 +40,11 @@ test('Join requires no location and starts only playable quizzes', () => {
     assert.deepEqual(parseAction(JSON.stringify(join)), join)
   }
 })
+test('New games default to Bollywood and keep explicit quiz choices', () => {
+  const players = [{ id: 'human', name: 'SwiftFox', lang: 'en' as const }]
+  assert.equal(createGame(players, 'practice', '2026-12-21', 0).quiz, 'bollywood')
+  for (const quiz of quizzes) assert.equal(createGame(players, 'practice', '2026-12-21', 0, quiz).quiz, quiz)
+})
 test('Sessions and messages accept only valid guest IDs, quizzes and answers', () => {
   for (let i = 0; i < 100; i++) assert.ok(validId(randomUUID()))
   for (const a of [

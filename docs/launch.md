@@ -35,7 +35,7 @@ Use [this tagged bio link](https://www.bigheadquiz.com/?utm_source=instagram&utm
 
 | When | Post or host | What to learn |
 | --- | --- | --- |
-| Day 1 | Publish the airport carousel. Share it with a small group of adult quiz fans. | Do visitors finish The Big Ten? |
+| Day 1 | Publish the airport carousel. Share it with a small group of quiz fans. | Do visitors finish The Big Ten? |
 | Day 2 | Post your actual score, including mistakes. Challenge a friend to beat it. | Do people who saw a shared card play the next edition? |
 | Day 3 | Film a five-second maths race. Show 18 × 7, a countdown, then 126. Link to [Maths Sprint](https://www.bigheadquiz.com/?quiz=sprint&utm_source=instagram&utm_medium=story&utm_campaign=maths_race). | Does a fast prompt produce a completed match? |
 | Day 4 | Ask “Which sport does Kabir Khan coach in Chak De! India?” Reveal hockey after a pause. Invite players to a [Bollywood](https://www.bigheadquiz.com/?quiz=bollywood&utm_source=instagram&utm_medium=story&utm_campaign=film_night) session at 8 pm IST. | Can a short scheduled session fill the live queue? |
@@ -50,4 +50,4 @@ Read [Mixpanel](mixpanel.md) by campaign. Track daily completions per unique vis
 - Apply the [deployment checklist](../deploy/README.md), including the migrations and a coordinated frontend and API release.
 - Confirm HTTPS and redirects for the selected domain, the scorecard link, the [social preview](../web/public/big-head-quiz.png) and the production origin allowed by Railway. Test the guest cookie on a phone and two separate browsers. A new host starts a fresh browser identity.
 - Play one daily, a live game, an automatic bot match and a Sprint. Check resume, points, profile deletion, the weekly board and question feedback. Review disputed questions before promising a prize or publicly naming winners.
-- Confirm the privacy notice and audience assumptions. Verify GTM and the direct SDK separately after an authorized launch. Check costs, database limits, alerts, restart behavior and rollback before inviting more players.
+- Review the privacy notice and consent settings for Mixpanel and Google Tag Manager now that players of all ages can play. Verify GTM and the direct SDK separately after an authorized launch. Check costs, database limits, alerts, restart behavior and rollback before inviting more players.

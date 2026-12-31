@@ -8,7 +8,7 @@ Read the event list below and [the reporting guide](docs/mixpanel.md). Tell the 
 
 Big Head Quiz uses React, TypeScript and Vite. The browser loads the core build of `mixpanel-browser` 2.88.0 in [analytics.ts](web/src/analytics.ts). Use that single client through `trackEvent`. No CDP is configured. Keep the existing private game metrics and Google Tag Manager separate. Do not also forward the same events through GTM.
 
-The US project's public `VITE_MIXPANEL_TOKEN` is set in Vercel Production. Keep local runs, previews and tests off the real project. The owner confirmed that the current audience and policy permit analytics without an opt-in prompt. Respect Do Not Track and Global Privacy Control. If consent becomes necessary, gate initialization and storage on consent.
+The US project's public `VITE_MIXPANEL_TOKEN` is set in Vercel Production. Keep local runs, previews and tests off the real project. The game is open to all ages. The owner chose to keep the current Mixpanel and Google Tag Manager settings for now. Review consent requirements for the wider audience when revisiting tracking. Respect Do Not Track and Global Privacy Control. If consent becomes necessary, gate initialization and storage on consent.
 
 ## Identity and privacy
 
@@ -23,7 +23,7 @@ UI events originate in [main.tsx](web/src/main.tsx), [DailyChallenge.tsx](web/sr
 | Event | Trigger | Key properties |
 | --- | --- | --- |
 | `site_visited` | App mounts once per document, including public quiz pages | `quiz` (selected match quiz on a quiz page or match link, otherwise `bollywood`), `language`, acquisition fields |
-| `quiz_selected` | Play quiz changes in the picker | `quiz`, `previous_quiz`, `language` |
+| `quiz_selected` | Player changes the match quiz in the picker or on the daily result screen | `quiz`, `previous_quiz`, `language` |
 | `rankings_viewed` | Full board opens | `entry_point` (header or home_preview), `language` |
 | `rules_viewed` | Rules open | `entry_point` (header or footer), `language` |
 | `play_clicked` | New daily quiz, live play, bot, Join, Accept challenge, Start match, Rematch, Accept rematch or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `is_open_match` |

@@ -20,6 +20,7 @@ import {
 } from '../../shared/daily'
 import type { Lang, Question } from '../../shared/game'
 import { Dialog } from './Dialog'
+import { QuizArt } from './QuizArt'
 import { ShareCard } from './ShareCard'
 import { trackEvent } from './analytics'
 import { gameAnalytics } from './gameAnalytics'
@@ -31,6 +32,7 @@ type Props = {
   ready: boolean
   active: boolean
   onActive: (visible: boolean) => void
+  onSelect: (quiz: 'bollywood' | 'gk') => void
 }
 
 function Countdown({ deadline }: { deadline: number }) {
@@ -64,7 +66,7 @@ function Progress({ results, step }: { results: boolean[]; step?: number }) {
   )
 }
 
-export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: Props) {
+export function DailyChallenge({ saveProfile, lang, ready, active, onActive, onSelect }: Props) {
   const [data, setData] = useState<DailyView>()
   const [previous, setPrevious] = useState<Question>()
   const [deadline, setDeadline] = useState(0)
@@ -188,6 +190,17 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
     setBusy(false)
     onActive(false)
   }
+  function nextMatch(target: 'bollywood' | 'gk') {
+    onSelect(target)
+    leave()
+    requestAnimationFrame(() => {
+      const setup = document.getElementById('matches')
+      setup?.scrollIntoView()
+      setup
+        ?.querySelector<HTMLButtonElement>('.quizzes [aria-pressed="true"]')
+        ?.focus({ preventScroll: true })
+    })
+  }
   function share() {
     track('share_clicked', lang, 'daily')
     trackEvent('share_clicked', { quiz, language: lang, mode: 'daily' })
@@ -295,23 +308,27 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
           <Share2 />
           {l('Share result', 'नतीजा शेयर करें')}
         </button>
-        <button
-          className="secondary"
-          onClick={() => {
-            leave()
-            requestAnimationFrame(() => document.getElementById('matches')?.scrollIntoView())
-          }}
-        >
-          {l('Play a match', 'मैच खेलें')} <ArrowRight />
-        </button>
-        {saveProfile && (
-          <button className="text" onClick={saveProfile}>
-            {l('Save my streak', 'मेरी स्ट्रीक सहेजें')}
+        <div className="daily-next" role="group" aria-labelledby="next-match">
+          <strong id="next-match">{l('5-question match', '5 सवालों का मैच')}</strong>
+          <button className="secondary bollywood" onClick={() => nextMatch('bollywood')}>
+            <QuizArt quiz="bollywood" />
+            {l('Play Bollywood', 'बॉलीवुड खेलें')}
           </button>
-        )}
-        <button className="text" onClick={leave}>
-          {l('Back home', 'होम')}
-        </button>
+          <button className="secondary gk" onClick={() => nextMatch('gk')}>
+            <QuizArt quiz="gk" />
+            {l('Try India Trivia', 'भारत ट्रिविया आज़माएँ')}
+          </button>
+        </div>
+        <div className="daily-links">
+          {saveProfile && (
+            <button className="text" onClick={saveProfile}>
+              {l('Save my streak', 'मेरी स्ट्रीक सहेजें')}
+            </button>
+          )}
+          <button className="text" onClick={leave}>
+            {l('Back home', 'होम')}
+          </button>
+        </div>
         <div className="daily-meta">{timer}</div>
         {sharing && (
           <Dialog title={l('Share your score', 'अपना स्कोर शेयर करें')} onClose={() => setSharing(false)}>

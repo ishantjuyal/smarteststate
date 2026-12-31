@@ -19,6 +19,7 @@ import { playerName, profiles, record } from './rankings.js'
 import { compatible, cutoffs, queueTtlMs } from './matchmaking.js'
 import {
   botFallbackMs,
+  defaultQuiz,
   isQuiz,
   offerDelayMs,
   quizzes,
@@ -118,8 +119,8 @@ export async function createGuest(id: string): Promise<View> {
   const {
     rows: [guest],
   } = await pool.query<Guest>(
-    `insert into championship.guests(id,seen_at) values($1,$2) returning ${guestFields}`,
-    [id, now()],
+    `insert into championship.guests(id,seen_at,quiz) values($1,$2,$3) returning ${guestFields}`,
+    [id, now(), defaultQuiz],
   )
   return lobby(guest, {
     name: guest.username ?? playerName(guest.player_number),
@@ -345,7 +346,7 @@ async function queue(
   }
   const mode = a.type === 'joinOpen' ? 'live' : a.mode
   if (mode === 'live' && +p.cooldown > time) throw new GameError('cooldown')
-  const quiz = a.quiz ?? 'gk'
+  const quiz = a.quiz ?? defaultQuiz
   const queued = p.season === season && +p.seen_at > time - queueTtlMs && p.queued_at !== null
   if (a.type === 'joinOpen') {
     // A stale tab must never replace a newer search or restart a cancelled one.

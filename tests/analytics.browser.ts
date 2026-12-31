@@ -48,6 +48,19 @@ async function serve(page: Page, deployment: string) {
       })
     }
     if (path === '/api/session') return route.fulfill({ json: { now: 1000, view: home } })
+    if (path === '/api/daily' && request.postDataJSON().type === 'status')
+      return route.fulfill({
+        json: {
+          now: Date.parse('2026-12-26T12:00:00Z'),
+          daily: {
+            day: '2026-12-26',
+            quiz: 'bollywood',
+            phase: 'done',
+            streak: 1,
+            results: Array(10).fill(true),
+          },
+        },
+      })
     if (path === '/api/ticket') return route.abort()
     if (path === '/api/action') {
       const action = request.postDataJSON()
@@ -111,10 +124,15 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     const page = await browser.newPage()
     const { events, requests, errors } = await serve(page, 'production')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
+    assert.equal(await button('Bollywood').getAttribute('aria-pressed'), 'true')
+    await button('View today’s result').click()
+    await button('Play Bollywood').click()
+    assert.equal(await button('Bollywood').getAttribute('aria-pressed'), 'true')
     await button('Leaderboard').click()
     await button('Play').click()
-    await button('Bollywood').click()
-    await button('India Trivia').click()
+    await button('View today’s result').click()
+    await button('Try India Trivia').click()
+    assert.equal(await button('India Trivia').getAttribute('aria-pressed'), 'true')
     await button('Play live').click()
     await button('Cancel search').click()
     await page.locator('.solo-action').click()
@@ -168,7 +186,6 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
         'site_visited',
         'rankings_viewed',
         'quiz_selected',
-        'quiz_selected',
         'play_clicked',
         'search_started',
         'search_cancelled',
@@ -181,7 +198,16 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     )
     const first = events[0].properties
     assert.equal(first.quiz, 'bollywood')
-    assert.equal(events.find(({ event }) => event === 'play_clicked')?.properties.quiz, 'gk')
+    const selection = events.find(({ event }) => event === 'quiz_selected')?.properties
+    assert.equal(selection?.previous_quiz, 'bollywood')
+    assert.equal(selection?.quiz, 'gk')
+    assert.deepEqual(
+      events.filter(({ event }) => event === 'play_clicked').map(({ properties: p }) => [p.quiz, p.mode]),
+      [
+        ['gk', 'live'],
+        ['gk', 'bot'],
+      ],
+    )
     assert.equal(first.source, 'school')
     assert.equal(first.referring_domain, 'news.example.org')
     assert.equal(first.initial_source, 'school')

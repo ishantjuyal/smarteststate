@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import {
   dailyRankedLimits,
+  defaultQuiz,
   basePoints,
   points,
   sprintMs,
@@ -517,7 +518,7 @@ function OpenOffer({
 }
 export function App({
   topic,
-  initialQuiz = isQuiz(topic) ? topic : 'gk',
+  initialQuiz = isQuiz(topic) ? topic : defaultQuiz,
   initialLang = 'en',
   initialInvite,
 }: {
@@ -529,6 +530,11 @@ export function App({
   const { view: v, send, error, pending, offline, unconfigured, time } = useGame()
   const [lang, language] = useState(initialLang)
   const [quiz, selectQuiz] = useState(initialQuiz)
+  function chooseQuiz(target: ActiveQuiz) {
+    if (target === quiz) return
+    selectQuiz(target)
+    trackEvent('quiz_selected', { previous_quiz: quiz, quiz: target, language: lang })
+  }
   // A one-off switch during a live search must leave the preferred quiz alone.
   useEffect(() => {
     localStorage.setItem('quiz', quiz)
@@ -777,6 +783,7 @@ export function App({
                   saveProfile={profile && !profile.username ? () => show('account') : undefined}
                   active={page === 'daily'}
                   onActive={setDaily}
+                  onSelect={chooseQuiz}
                 />
               )}
               {page !== 'daily' && (
@@ -787,12 +794,7 @@ export function App({
                       friendsOnly={topic === 'friends'}
                       lang={lang}
                       quiz={quiz}
-                      select={(q) => {
-                        if (q !== quiz) {
-                          selectQuiz(q)
-                          trackEvent('quiz_selected', { previous_quiz: quiz, quiz: q, language: lang })
-                        }
-                      }}
+                      select={chooseQuiz}
                       challenge={() => {
                         setInvite(undefined)
                         show('friend')
@@ -879,7 +881,7 @@ export function App({
       </main>
       {home && (
         <footer className="wrap">
-          <span>{siteName} · 18+</span>
+          <span>{siteName}</span>
           <button onClick={() => openRules('footer')}>{l('Rules & privacy', 'नियम और गोपनीयता')}</button>
           <button onClick={report}>{l('Feedback', 'सुझाव')}</button>
         </footer>
@@ -985,7 +987,7 @@ export function App({
               )}
             </p>
             <PointRules lang={lang} />
-            <h3>{l('Privacy · Ages 18+', 'गोपनीयता · आयु 18+')}</h3>
+            <h3>{l('Privacy', 'गोपनीयता')}</h3>
             <p>
               {l(
                 'A 30-day cookie remembers your session. Guests have an automatic name and can lose progress if cookies are cleared. Optional accounts store a public username and hashes of your password and recovery code. Anyone with your private invite link can see the room names. Account deletion removes your login and sessions. Names in past matches can remain. We store gameplay, language, reports and usage events. We use Google Tag Manager and Mixpanel. Mixpanel uses a random browser ID to measure visits, referring sites, campaigns and gameplay, and estimates country, state and city from your IP. Deletion clears the guest cookie, profile, reports and our usage events and resets the analytics ID. Past match records and Mixpanel events remain.',

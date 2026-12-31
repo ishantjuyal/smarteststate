@@ -15,7 +15,7 @@ Except for the new homepage target, these English phrases appeared in a sample o
 | 60 second maths challenge, 60 second math test | `/60-second-maths-challenge` | A live one-minute race and eight speed shortcuts |
 | mental maths quiz | `/mental-maths-quiz` | Five timed problems and eight worked everyday examples |
 
-Start with **Bollywood** and **playing with friends** when sharing links. Both match the product closely. [Bollywood trivia results](https://playbraggit.com/quiz/bollywood/) combine film knowledge with social play. [Timed maths games](https://www.sagaxiq.in/iqgames/quick-math/) offer a specific challenge. [India GK results](https://spritesplit.com/india-gk-quiz/) include people looking for explanations. Many general maths suggestions were for school grades and daily GK results included [exam preparation](https://www.testsarthi.in/daily-quiz). Keep the 18+ audience clear. Questions are in English, even with Hindi menus. Avoid promises of school material, cash prizes, current affairs or Hindi-language questions.
+Start with **Bollywood** and **playing with friends** when sharing links. Both match the product closely. [Bollywood trivia results](https://playbraggit.com/quiz/bollywood/) combine film knowledge with social play. [Timed maths games](https://www.sagaxiq.in/iqgames/quick-math/) offer a specific challenge. [India GK results](https://spritesplit.com/india-gk-quiz/) include people looking for explanations. Many general maths suggestions were for school grades and daily GK results included [exam preparation](https://www.testsarthi.in/daily-quiz). Questions are in English, even with Hindi menus. Avoid promises of school material, cash prizes, current affairs or Hindi-language questions.
 
 ## What to publish
 

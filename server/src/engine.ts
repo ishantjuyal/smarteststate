@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { extendSprint, type Card } from './questions.js'
 export { deck, type Card } from './questions.js'
 import {
+  defaultQuiz,
   durations,
   basePoints,
   speedBonus,
@@ -58,7 +59,7 @@ export function createGame(
   mode: Mode,
   season: string,
   time: number,
-  quiz: Quiz = 'gk',
+  quiz: Quiz = defaultQuiz,
 ): Game {
   return {
     id: randomUUID(),

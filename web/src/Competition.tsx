@@ -14,6 +14,7 @@ import {
   Star,
 } from 'lucide-react'
 import {
+  defaultQuiz,
   matchAwards,
   rankingScopes,
   type ActiveQuiz,
@@ -42,7 +43,7 @@ export function joinLabel(quiz: Quiz, lang: Lang) {
   const label = quizName(quiz, lang)
   return lang === 'hi' ? label + ' खेलें' : 'Join ' + label
 }
-const groups = { trivia: ['gk', 'bollywood'], maths: ['maths', 'sprint'] } as const
+const groups = { trivia: [defaultQuiz, 'gk'], maths: ['maths', 'sprint'] } as const
 export function MatchSetup({
   intro,
   friendsOnly,
