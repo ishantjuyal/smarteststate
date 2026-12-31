@@ -133,7 +133,7 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     })
     await button('Share result').click()
     const card = page.getByRole('dialog', { name: 'Share your score' })
-    const preview = card.getByRole('img', { name: 'Big Head Club · India Trivia · 1/5' })
+    const preview = card.getByRole('img', { name: 'Big Head Quiz · India Trivia · 1/5' })
     await preview.waitFor()
     assert.deepEqual(
       await preview.evaluate(async (el: HTMLImageElement) => {
@@ -146,12 +146,12 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
       page.waitForEvent('download'),
       card.getByRole('link', { name: 'Save image' }).click(),
     ])
-    assert.equal(download.suggestedFilename(), 'big-head-club-gk.png')
+    assert.equal(download.suggestedFilename(), 'big-head-quiz-gk.png')
     await button('Copy score & link').click()
     await button('Copied').waitFor()
     assert.equal(
       await page.locator('body').getAttribute('data-copied'),
-      'Big Head Club · India Trivia · 1/5\n🟩⬜⬜⬜⬜\n\nCan you beat it?\nhttps://quiz.test/?ref=match&quiz=gk',
+      'Big Head Quiz · India Trivia · 1/5\n🟩⬜⬜⬜⬜\n\nCan you beat it?\nhttps://quiz.test/?ref=match&quiz=gk',
     )
     await card.getByRole('button', { name: 'Close' }).click()
     await button('Back home').click()

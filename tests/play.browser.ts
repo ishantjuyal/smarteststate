@@ -53,7 +53,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     p.on('pageerror', (e) => issues.push(e.message))
     p.setDefaultTimeout(8000)
     await p.goto(base)
-    await p.locator('.brand').filter({ hasText: 'Big Head Club' }).waitFor()
+    await p.locator('.brand').filter({ hasText: 'Big Head Quiz' }).waitFor()
     await p.locator('.match-buttons').waitFor()
     await fitsScreen(p)
     return p
@@ -222,7 +222,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
       const caption = await page.locator('body').getAttribute('data-caption')
       assert.ok(caption?.includes(hi ? 'बॉलीवुड' : 'Bollywood'))
       assert.ok(caption?.endsWith(base + '/?ref=match&quiz=bollywood'))
-      assert.equal(await page.locator('body').getAttribute('data-image'), 'big-head-club-bollywood.png')
+      assert.equal(await page.locator('body').getAttribute('data-image'), 'big-head-quiz-bollywood.png')
       await page.keyboard.press('Escape')
       await modal.waitFor({ state: 'hidden' })
     }
@@ -622,7 +622,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     assert.equal(shareLink, base + '/?ref=match&quiz=bollywood&daily=' + day)
     assert.match(
       (await daily.locator('.share-card a').getAttribute('download'))!,
-      /^big-head-club-daily-\d{4}-\d{2}-\d{2}\.png$/,
+      /^big-head-quiz-daily-\d{4}-\d{2}-\d{2}\.png$/,
     )
     await snap(daily, 'daily-share')
     await daily.keyboard.press('Escape')

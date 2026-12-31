@@ -1,10 +1,9 @@
 import { renderToStaticMarkup, renderToString } from 'react-dom/server'
 import type { Plugin } from 'vite'
 import { App } from './src/main'
-import { pages, topicAt, topics, type Topic } from './src/pages'
+import { pages, siteName, topicAt, topics, type Topic } from './src/pages'
 
 const origin = 'https://www.bigheadquiz.com'
-const site = 'Big Head Club'
 const resources = {
   '/robots.txt': 'User-agent: *\nDisallow: /api/\n\nSitemap: ' + origin + '/sitemap.xml\n',
   '/sitemap.xml': [
@@ -16,17 +15,18 @@ const resources = {
 }
 
 function pageHtml(template: string, topic?: Topic) {
-  const { path, title, description } = pages[topic ?? 'home']
+  const { path, title: pageTitle, description } = pages[topic ?? 'home']
+  const title = pageTitle + ' | ' + siteName
   const url = origin + path
   const structured = topic
     ? {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: site, item: origin + '/' },
+          { '@type': 'ListItem', position: 1, name: siteName, item: origin + '/' },
           { '@type': 'ListItem', position: 2, name: pages[topic].heading, item: url },
         ],
       }
-    : { '@type': 'WebSite', name: site, url }
+    : { '@type': 'WebSite', name: siteName, url }
   const json = JSON.stringify({ '@context': 'https://schema.org', ...structured }).replaceAll('<', '\\u003c')
   const head = renderToStaticMarkup(
     <>

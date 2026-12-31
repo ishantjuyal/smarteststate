@@ -7,6 +7,7 @@ const dailyKey = 'mixpanel_daily_attempt'
 type Click = Play & { attempt_id: string }
 type Progress = {
   first: Click
+  rematchOf?: string
   since?: number
   match?: string
   wait?: number
@@ -51,6 +52,10 @@ export function createGameAnalytics(
   }
 
   function sent(action: Action, view?: View) {
+    if (action.type === 'rematch' && click?.entry_point === 'friend') {
+      save({ first: click, rematchOf: action.id, started: false })
+      click = undefined
+    }
     if (action.type === 'cancel') cancelling = view?.phase === 'queue'
     if (action.type === 'leave') leaving = action.id
   }
@@ -61,8 +66,19 @@ export function createGameAnalytics(
     if (error) {
       click = leaving = undefined
       cancelling = false
+      if (progress?.rematchOf) save()
     }
     if (!view) return
+    // A waiting player still sees the previous result, including after a reload.
+    // Only a fresh private match can take over the pending attempt.
+    if (progress?.rematchOf) {
+      if ('id' in view && view.id === progress.rematchOf) {
+        if (!view.rematch || view.rematch.status === 'open') save()
+        return
+      }
+      if ('id' in view && view.friend) click = progress.first
+      save()
+    }
     const request = click
     click = undefined
     if (view.phase === 'home') {

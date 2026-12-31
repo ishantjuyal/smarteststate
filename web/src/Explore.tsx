@@ -2,7 +2,7 @@ import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, ChevronDown, ChevronRight
 import { quizzes, type ActiveQuiz, type Lang } from '../../shared/game'
 import { labels } from './Competition'
 import { QuizArt } from './QuizArt'
-import { pages, type Topic } from './pages'
+import { pages, siteName, type Topic } from './pages'
 import { indiaQuestions, bollywoodQuestions } from './practiceTrivia'
 import { mathsQuestions, sprintQuestions } from './practiceMaths'
 
@@ -22,7 +22,7 @@ function topicName(topic: Topic, lang: Lang) {
 export function Breadcrumb({ topic, lang }: Props) {
   return (
     <div className="crumbs">
-      <a href="/">Big Head Club</a>
+      <a href="/">{siteName}</a>
       <ChevronRight aria-hidden="true" />
       <span aria-current="page">{topicName(topic, lang)}</span>
     </div>

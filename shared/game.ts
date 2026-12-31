@@ -37,6 +37,7 @@ export type MatchView = {
   id: string
   mode: Mode
   friend?: boolean
+  rematch?: { until: number; status: 'open' | 'waiting' | 'offered' }
   quiz: Quiz
   season: string
   lang: Lang
@@ -87,6 +88,7 @@ export type Action =
   | { type: 'cancel' }
   | { type: 'sync' }
   | { type: 'pulse' }
+  | { type: 'rematch' | 'cancelRematch'; id: string }
   | { type: 'ready' | 'leave'; id: string }
   | { type: 'answer'; id: string; round: number; choice: number }
 export type Message = { now: number; view?: View; error?: string }

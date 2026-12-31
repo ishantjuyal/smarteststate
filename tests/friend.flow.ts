@@ -59,7 +59,7 @@ export async function friendFlow(browser: Browser, base: string) {
     assert.equal(composer.origin, 'https://wa.me')
     assert.equal(composer.pathname, '/')
     const message = composer.searchParams.get('text')
-    assert.ok(message?.includes('Bollywood') && message.endsWith(link))
+    assert.ok(message?.includes('Bollywood') && message.includes('Big Head Quiz') && message.endsWith(link))
 
     // A refresh restores the host. Opening the link previews the challenge
     // without accepting it or changing the guest's normal quiz preference.
@@ -83,23 +83,58 @@ export async function friendFlow(browser: Browser, base: string) {
     assert.equal(names.length, 2)
     assert.notEqual(names[0], names[1])
     assert.deepEqual(await guest.locator('.friend-seats strong').allTextContents(), names)
-    await button(host, 'Start match').click()
-    for (const page of [host, guest]) {
-      await page.locator('.answers button:enabled').first().waitFor()
-      assert.equal(await page.locator('.answers button').count(), 4)
-      assert.equal(await page.getByRole('dialog').count(), 0)
-      assert.equal(await page.evaluate(() => sessionStorage.getItem('friend-room')), null)
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    const players = [host, guest]
+    async function checkFirstRound() {
+      for (const page of players) {
+        await page.locator('.answers button:enabled').first().waitFor()
+        assert.equal(await page.locator('.panel .eyebrow').textContent(), 'Friend match')
+        assert.equal(await page.locator('.answers button').count(), 4)
+        assert.equal(await page.getByRole('dialog').count(), 0)
+        assert.equal(await page.evaluate(() => sessionStorage.getItem('friend-room')), null)
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      }
+      assert.deepEqual(await host.locator('.matchup strong').allTextContents(), names)
+      assert.deepEqual(await guest.locator('.matchup strong').allTextContents(), [...names].reverse())
+      assert.equal(await host.locator('.panel h3').innerText(), await guest.locator('.panel h3').innerText())
+      assert.deepEqual(
+        await host.locator('.answers button').allTextContents(),
+        await guest.locator('.answers button').allTextContents(),
+      )
     }
-    assert.deepEqual(await host.locator('.matchup strong').allTextContents(), names)
-    assert.deepEqual(await guest.locator('.matchup strong').allTextContents(), [...names].reverse())
-    assert.equal(await host.locator('.panel h3').innerText(), await guest.locator('.panel h3').innerText())
-    assert.deepEqual(
-      await host.locator('.answers button').allTextContents(),
-      await guest.locator('.answers button').allTextContents(),
-    )
+    await button(host, 'Start match').click()
+    await checkFirstRound()
     assert.equal(actions.filter((a) => a === 'accept').length, 1)
     assert.ok(!actions.includes('start'))
+    const questions = new Set<string>()
+    for (let round = 0; round < 5; round++) {
+      await Promise.all(players.map((page) => page.locator('.answers button:enabled').first().waitFor()))
+      questions.add(await host.locator('.panel h3').innerText())
+      await Promise.all(players.map((page) => page.locator('.answers button:enabled').first().click()))
+      await Promise.all(players.map((page) => page.locator('.answers .right').waitFor()))
+    }
+    for (const page of players) {
+      await button(page, 'Rematch').waitFor()
+      await button(page, 'Find a new opponent').waitFor()
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    }
+    await host.screenshot({ path: '.local/friend-result.png', fullPage: true, animations: 'disabled' })
+
+    // Either player can request a rematch. Cancelling restores both results.
+    await button(host, 'Rematch').click()
+    await button(host, 'Cancel rematch').waitFor()
+    await button(guest, 'Accept rematch').waitFor()
+    await button(host, 'Cancel rematch').click()
+    for (const page of players) await button(page, 'Rematch').waitFor()
+
+    await button(guest, 'Rematch').click()
+    await button(guest, 'Cancel rematch').waitFor()
+    // Resume the pending request on a network that blocks direct game sockets.
+    await guest.route('**/api/ticket', (route) => route.abort())
+    await guest.reload()
+    await button(guest, 'Cancel rematch').waitFor()
+    await button(host, 'Accept rematch').click()
+    await checkFirstRound()
+    assert.ok(!questions.has(await host.locator('.panel h3').innerText()))
     host.once('dialog', (dialog) => dialog.accept())
     await button(host, 'Leave match').click()
     await guest.getByText('Match ended early').waitFor()

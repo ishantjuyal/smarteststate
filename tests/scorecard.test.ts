@@ -46,9 +46,9 @@ test('The Big Ten keeps pre-switch India results shareable as India trivia', () 
   )
   assert.match(
     card.summary,
-    /Big Head Club · The Big Ten · 26 Dec 2026 · 8\/10 · Certified Big Head · 7-day streak/,
+    /Big Head Quiz · The Big Ten · 26 Dec 2026 · 8\/10 · Certified Big Head · 7-day streak/,
   )
-  assert.equal(card.text, "Today's Big Head Club Challenge\n8/10\n🟩🟩⬜🟩🟩\n🟩🟩🟩🟩⬜")
+  assert.equal(card.text, "Today's Big Head Quiz Challenge\n8/10\n🟩🟩⬜🟩🟩\n🟩🟩🟩🟩⬜")
   assert.equal(card.url, 'https://quiz.test/?ref=match&quiz=gk&daily=2026-12-26')
 })
 
@@ -71,7 +71,7 @@ test('Bollywood daily shares identify the quiz in both languages without giving 
       'https://quiz.test',
     )
     const challenge =
-      lang === 'hi' ? 'आज का Big Head Club चैलेंज · बॉलीवुड' : "Today's Big Head Club Challenge · Bollywood"
+      lang === 'hi' ? 'आज का Big Head Quiz चैलेंज · बॉलीवुड' : "Today's Big Head Quiz Challenge · Bollywood"
     assert.equal(card.text, challenge + '\n8/10\n🟩🟩⬜🟩🟩\n🟩🟩🟩🟩⬜')
     assert.equal(card.url, 'https://quiz.test/?ref=match&quiz=bollywood&daily=2026-12-31')
   }

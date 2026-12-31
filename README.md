@@ -1,4 +1,4 @@
-# Big Head Club
+# Big Head Quiz
 
 Pick **Trivia** or **Maths**, face another player or challenge Chip, and earn points under your own name. Each browser gets a public alias and a personal record. The leaderboard starts fresh every Monday. Your all-time points stay on your profile.
 
@@ -11,6 +11,8 @@ You can play everything as a guest. Choose **Save profile or log in** on your pl
 ## Challenge a friend
 
 Choose a quiz, then **Challenge a friend**. Share on WhatsApp or copy the private link. The link expires after ten minutes. Keep the page open and return from WhatsApp so your friend can accept. Either player can be a guest. The host sees who accepted and taps **Start match**. Friend matches use the usual live scores and daily limits. No public pairing or automatic bot can take the invited place. To keep a room private, send the link only to the intended player.
+
+For two minutes after the game ends, either player can tap **Rematch** on the result. When the other player taps **Accept rematch**, the same two players get a fresh game in the same quiz. **Find a new opponent** starts a public search.
 
 ## Play a match
 
@@ -52,7 +54,7 @@ npm ci
 npm run dev
 ```
 
-Open [Big Head Club](http://127.0.0.1:5173). To try live play, open a second browser or private window, choose the same quiz and start both searches within 15 seconds. Two tabs in the same browser profile share a guest identity.
+Open [Big Head Quiz](http://127.0.0.1:5173). To try live play, open a second browser or private window, choose the same quiz and start both searches within 15 seconds. Two tabs in the same browser profile share a guest identity.
 
 The dev script creates a private cluster in `.local/pg`, starts it on the project socket, runs local migrations, then starts Vite on port 5173 and the game server on port 8080. Ctrl+C stops the two app servers. Run `npm run db:stop` to stop the cluster and `npm run db:start` to restart it. Run `npm run db:migrate` to apply new local migrations separately.
 

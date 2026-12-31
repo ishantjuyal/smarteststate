@@ -331,6 +331,8 @@ test('Former teammates can pair, reconnect, reject duplicate picks and earn inde
     ).json()
     assert.deepEqual(saved.view, done)
     assert.equal((await db.query('select * from championship.results where ranked')).rowCount, 2)
+    assert.equal(done.rematch, undefined)
+    assert.equal((await openClient(two, a.cookie).act({ type: 'rematch', id })).error, 'rematchClosed')
     a.send({ type: 'cancel' })
     const home = await a.wait('home')
     assert.ok(typeof home !== 'string' && home.phase === 'home')
@@ -1124,7 +1126,121 @@ test('Private links reserve one opponent, require a present pair and start one l
     await a.act({ type: 'ready', id: left.id })
     assert.equal((await b.act({ type: 'ready', id: left.id })).view?.phase, 'round')
     await b.act({ type: 'leave', id: left.id })
+    const request = { type: 'rematch', id: left.id } as const
+    const waiting = (await a.act(request)).view
+    assert.ok(waiting?.phase === 'aborted' && waiting.rematch?.status === 'waiting')
+    await a.act({ type: 'cancel' })
+    assert.equal((await b.act(request)).error, 'rematchClosed')
+    assert.equal((await a.act({ type: 'sync' })).view?.phase, 'home')
+    assert.equal((await db.query('select id from championship.matches')).rowCount, 1)
   } finally {
+    await stop()
+  }
+})
+
+test('A friend rematch requires both players and starts one fresh private game across replicas', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  const a = await client(one),
+    b = await client(two)
+  const host = openClient(one, a.cookie)
+  const guest = openClient(two, b.cookie)
+  const invite = async (cookie: string, action: FriendAction) => {
+    const response = await fetch('http://127.0.0.1:' + one + '/api/friend', {
+      method: 'POST',
+      headers: { cookie, origin },
+      body: JSON.stringify(action),
+    })
+    const { friend }: FriendResponse = await response.json()
+    assert.ok(friend)
+    return friend
+  }
+  try {
+    const { token } = await invite(a.cookie, { type: 'create', quiz: 'sprint', lang: 'hi' })
+    const { revision } = await invite(b.cookie, { type: 'accept', token, lang: 'en' })
+    await invite(a.cookie, { type: 'start', token, revision })
+    const { id } = await a.match('paired')
+    a.send({ type: 'ready', id })
+    b.send({ type: 'ready', id })
+    const { starts } = await a.match('round')
+    const { deck } = (await db.query('select deck from championship.matches where id=$1', [id])).rows[0]
+    await delay(Math.max(0, starts - Date.now() + 40))
+    const pick = { type: 'answer', id, round: 0, choice: deck[0].answer } as const
+    await host.act(pick)
+    await guest.act({ ...pick, choice: (pick.choice + 1) % 4 })
+    // End the disposable sprint early, keeping normal scoring and notifications.
+    await db.query(
+      "update championship.matches set state=jsonb_set(state,'{due}',to_jsonb($1::bigint)),next_at=$1 where id=$2",
+      [Date.now(), id],
+    )
+    const result = await a.match('done')
+    assert.equal(result.earnedPoints, 30)
+    assert.equal(result.rematch?.status, 'open')
+    assert.equal((await b.match('done')).rematch?.status, 'open')
+    const request = { type: 'rematch', id } as const
+    const outsider = openClient(two, await login(two))
+    const rejected = await outsider.act(request)
+    assert.equal(rejected.error, 'rematchClosed')
+    assert.equal(rejected.view?.phase, 'home')
+    await db.query('update championship.guests set cooldown=$1 where id=$2', [
+      Date.now() + 60_000,
+      guestId(b.cookie),
+    ])
+    assert.equal((await host.act(request)).error, 'cooldown')
+    await db.query('update championship.guests set cooldown=0 where id=$1', [guestId(b.cookie)])
+
+    // Two tabs of one player cannot supply both votes, even on different servers.
+    const duplicate = await Promise.all([host.act(request), openClient(two, a.cookie).act(request)])
+    for (const { view } of duplicate) {
+      assert.ok(view?.phase === 'done')
+      assert.equal(view.rematch?.status, 'waiting')
+      assert.deepEqual(view.profile, result.profile)
+    }
+    assert.equal((await b.match('done')).rematch?.status, 'offered')
+    assert.deepEqual(await outsider.openings(), [])
+    await host.act({ type: 'cancelRematch', id })
+    for (const player of [host, guest]) {
+      const { view } = await player.act({ type: 'sync' })
+      assert.ok(view?.phase === 'done')
+      assert.equal(view.rematch?.status, 'open')
+    }
+
+    await Promise.all([host.act(request), guest.act(request)])
+    const left = await a.match('paired')
+    const right = await b.match('paired')
+    assert.notEqual(left.id, id)
+    assert.equal(left.id, right.id)
+    assert.ok(left.friend && right.friend)
+    assert.equal(left.mode, 'live')
+    assert.equal(left.quiz, 'sprint')
+    assert.deepEqual(left.players, result.players)
+    assert.equal(left.lang, 'hi')
+    assert.equal(right.lang, 'en')
+    const stale = await host.act(request)
+    assert.equal(stale.error, 'rematchClosed')
+    assert.deepEqual(stale.view, left)
+    assert.equal(
+      (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
+      0,
+    )
+
+    await host.act({ type: 'leave', id: left.id })
+    const again = { type: 'rematch', id: left.id } as const
+    assert.equal((await guest.act(again)).error, undefined)
+    await db.query(
+      "update championship.matches set state=jsonb_set(state,'{rematch,until}','0') where id=$1",
+      [left.id],
+    )
+    assert.equal((await host.act(again)).error, 'rematchClosed')
+    assert.equal((await db.query('select id from championship.matches')).rowCount, 2)
+    assert.equal((await db.query('select 1 from championship.results')).rowCount, 2)
+    assert.equal((await standings(one, a.cookie)).me?.totalPoints, 30)
+  } finally {
+    a.close()
+    b.close()
     await stop()
   }
 })

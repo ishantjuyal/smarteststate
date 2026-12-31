@@ -1,8 +1,8 @@
-# Big Head Club
+# Big Head Quiz
 
 **Let it go to your head.**
 
-Big Head Club is a daily Bollywood quiz for the friend who always says “I knew that.” Everybody gets the same ten questions. The group chat gets the receipts. When ten questions aren’t enough, play head-to-head in Trivia or Maths and earn a place on the weekly leaderboard.
+Big Head Quiz is for the friend who always says “I knew that.” We give everyone the same ten Bollywood questions each day. The group chat gets the receipts. When ten questions aren’t enough, play head-to-head in Trivia or Maths and earn a place on the weekly leaderboard.
 
 ## The pitch in three places
 
@@ -12,7 +12,7 @@ Big Head Club is a daily Bollywood quiz for the friend who always says “I knew
 | Reel sign-off | Think you can get eight? Take The Big Ten at bigheadquiz.com. |
 | First WhatsApp invite | I’m starting a daily quiz rivalry. Same 10 Bollywood questions for all of us. Scores here before midnight. No spoilers. Who’s in? |
 
-Use **Big Head Club** as the name, **bigheadquiz.com** as the address and **The Big Ten** as the daily game. Pair the name with “Daily quiz” in social bios and app listings so players can tell it apart from the [existing digital entertainment studio](https://pitchbook.com/profiles/company/555726-16). Check naming rights and handles before a paid rollout. Purchasing a domain leaves those questions open.
+Use **Big Head Quiz** as the name, **bigheadquiz.com** as the address and **The Big Ten** as the daily game. Check naming rights and handles before a paid rollout.
 
 ## The ritual
 
@@ -48,6 +48,6 @@ Read [Mixpanel](mixpanel.md) by campaign. Track daily completions per unique vis
 ## Before going public
 
 - Apply the [deployment checklist](../deploy/README.md), including the migrations and a coordinated frontend and API release.
-- Confirm HTTPS and redirects for the selected domain, the scorecard link, the [social preview](../web/public/big-head-club.png) and the production origin allowed by Railway. Test the guest cookie on a phone and two separate browsers. A new host starts a fresh browser identity.
+- Confirm HTTPS and redirects for the selected domain, the scorecard link, the [social preview](../web/public/big-head-quiz.png) and the production origin allowed by Railway. Test the guest cookie on a phone and two separate browsers. A new host starts a fresh browser identity.
 - Play one daily, a live game, an automatic bot match and a Sprint. Check resume, points, profile deletion, the weekly board and question feedback. Review disputed questions before promising a prize or publicly naming winners.
 - Confirm the privacy notice and audience assumptions. Verify GTM and the direct SDK separately after an authorized launch. Check costs, database limits, alerts, restart behavior and rollback before inviting more players.

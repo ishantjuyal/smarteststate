@@ -47,7 +47,7 @@ import { FriendChallenge } from './FriendChallenge'
 import { Dialog } from './Dialog'
 import { labels, quizName, joinLabel, PlayerCard, MatchSetup, Standings, Avatar } from './Competition'
 import { Explore, TopicGuide, TopicIntro, Breadcrumb } from './Explore'
-import type { Topic } from './pages'
+import { siteName, type Topic } from './pages'
 
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
 function Clock({ time, children }: { time: () => number; children: (t: number) => ReactNode }) {
@@ -224,6 +224,53 @@ function Game({
               </div>
             )}
             {v.reason && reason[v.reason] && <p>{reason[v.reason]}</p>}
+          </>
+        ) : (
+          <p>
+            {l(
+              'One player left or didn’t connect. No points awarded.',
+              'एक खिलाड़ी नहीं जुड़ सका या चला गया। कोई अंक नहीं मिले।',
+            )}
+          </p>
+        )}
+        {v.rematch &&
+          (v.rematch.status === 'waiting' ? (
+            <>
+              <p role="status">
+                <LoaderCircle className="spin" /> {l('Waiting for your friend…', 'दोस्त का इंतज़ार है…')}
+              </p>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => send({ type: 'cancelRematch', id: v.id })}
+              >
+                {l('Cancel rematch', 'रीमैच रद्द करें')}
+              </button>
+            </>
+          ) : (
+            <button
+              className="primary"
+              disabled={busy}
+              aria-live="polite"
+              onClick={() => {
+                gameAnalytics?.play({
+                  quiz: v.quiz,
+                  language: lang,
+                  mode: 'live',
+                  entry_point: 'friend',
+                  is_open_match: false,
+                })
+                send({ type: 'rematch', id: v.id })
+              }}
+            >
+              <RotateCcw />
+              {v.rematch.status === 'offered'
+                ? l('Accept rematch', 'रीमैच स्वीकार करें')
+                : l('Rematch', 'रीमैच')}
+            </button>
+          ))}
+        {v.phase === 'done' && (
+          <>
             <button className="secondary share-result" aria-haspopup="dialog" onClick={share}>
               <Share2 />
               {l('Share result', 'नतीजा शेयर करें')}
@@ -244,16 +291,9 @@ function Game({
               </Dialog>
             )}
           </>
-        ) : (
-          <p>
-            {l(
-              'One player left or didn’t connect. No points awarded.',
-              'एक खिलाड़ी नहीं जुड़ सका या चला गया। कोई अंक नहीं मिले।',
-            )}
-          </p>
         )}
         <button
-          className="primary"
+          className={v.rematch ? 'text' : 'primary'}
           disabled={busy}
           onClick={() => {
             const mode = bot || practice ? 'bot' : 'live'
@@ -268,7 +308,7 @@ function Game({
             send({ type: 'join', lang, mode, quiz })
           }}
         >
-          <RotateCcw />
+          {!v.rematch && <RotateCcw />}
           {bot || practice
             ? l('Play bot again', 'फिर बॉट से खेलें')
             : v.friend
@@ -580,6 +620,7 @@ export function App({
     stale: l('Answer too late or already locked.', 'समय समाप्त या जवाब पहले से दर्ज है।'),
     retry: l('Could not save. Please try again.', 'कृपया फिर कोशिश करें।'),
     cooldown: l('Too many early exits. Try again in a minute.', 'एक मिनट बाद फिर कोशिश करें।'),
+    rematchClosed: l('This rematch is no longer available.', 'अब यह रीमैच उपलब्ध नहीं है।'),
     session: l('Your guest session changed. Please try again.', 'अतिथि सत्र बदल गया है। फिर कोशिश करें।'),
     slow: l('Please wait a few seconds.', 'कुछ सेकंड रुकें।'),
   }
@@ -673,12 +714,12 @@ export function App({
           {topic && home ? (
             <a className="brand" href="/">
               <img alt="" src="/favicon.svg" width="46" height="46" />
-              Big Head Club
+              {siteName}
             </a>
           ) : (
             <button className="brand" disabled={!home} onClick={() => setDaily(false)}>
               <img alt="" src="/favicon.svg" width="46" height="46" />
-              Big Head Club
+              {siteName}
             </button>
           )}
           {home && (
@@ -826,6 +867,7 @@ export function App({
           </div>
         ) : 'id' in v ? (
           <Game
+            key={v.id}
             saveProfile={() => show('account')}
             v={v}
             time={time}
@@ -837,7 +879,7 @@ export function App({
       </main>
       {home && (
         <footer className="wrap">
-          <span>{l('Big Head Club · 18+', 'Big Head Club · 18+')}</span>
+          <span>{siteName} · 18+</span>
           <button onClick={() => openRules('footer')}>{l('Rules & privacy', 'नियम और गोपनीयता')}</button>
           <button onClick={report}>{l('Feedback', 'सुझाव')}</button>
         </footer>

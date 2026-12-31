@@ -1,4 +1,4 @@
-# Big Head Club in Mixpanel
+# Big Head Quiz in Mixpanel
 
 Use **match completion** as the main outcome. Each event represents one player's browser. A live game can produce two completions and a daily or bot game can produce one. The private [game statistics](../deploy/README.md#check-game-activity) count each match once.
 
@@ -28,7 +28,7 @@ Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and 
 
 ### Friend matches
 
-Filter for `entry_point=friend` and `mode=live`. An invitee tapping Accept challenge or the host tapping Start match sends `play_clicked`. Both players count their own `match_started` and `match_completed` when confirmed. Neither enters the public queue, so exclude `search_started` and `wait_ms` from this funnel. Invite creation and WhatsApp delivery are untracked. `share_clicked` continues to mean sharing a score. Never send invite tokens, usernames or credentials to analytics.
+Filter for `entry_point=friend` and `mode=live`. An invitee tapping Accept challenge or the host tapping Start match sends `play_clicked`. Rematch and Accept rematch also send `play_clicked` with a fresh attempt ID. Waiting and cancelling add no events. Both players count their own `match_started` and `match_completed` when confirmed. Neither enters the public queue, so exclude `search_started` and `wait_ms` from this funnel. Find a new opponent starts a public search with `entry_point=replay`. Invite creation and WhatsApp delivery are untracked. `share_clicked` continues to mean sharing a score. Never send invite tokens, usernames or credentials to analytics.
 
 ## Where players came from
 
@@ -63,7 +63,7 @@ For repeated plays use **Totals** in [Funnels](https://docs.mixpanel.com/docs/re
 | How many live searches are cancelled? | Measure `search_started` → `search_cancelled`. For cancellations among people who saw the queue, filter step one to `is_queued = true`. Back home, switching quizzes and automatic bot matches do not count as cancellations. |
 | How many searches lead to live games? | Measure `search_started` → `match_started` with `mode = live`. Instant pairings have zero queue time. A rejected Join click can have no search start. |
 | How many players drop out? | Use the drop-off from `match_started` → `match_completed` by quiz and mode. For confirmed early endings, measure `match_started` → `match_aborted` with `had_started = true`. Filter on `leave_requested = true` for players who requested an exit themselves. |
-| Do players come back for another game? | Follow `match_completed` → `play_clicked` with `entry_point = replay` using the same browser, allowing a new attempt ID. `share_clicked` measures intent to share. |
+| Do players come back for another game? | Follow `match_completed` → `play_clicked` with `entry_point = replay` for public or bot replays. For private games, `entry_point = friend` includes both new challenges and rematches. Use the same browser and allow a new attempt ID. |
 
 For **The Big Ten**, filter for `mode = daily`. The server confirms one start and one completion per guest per edition. A same-tab reload keeps the daily attempt ID, but a new tab may get a different ID. Use unique browsers and an IST day boundary to measure next-day returns. Use a separate funnel from a daily finish to the next live or bot start with a new attempt ID. A result share click measures intent. Count visits and completions with `is_match_link` to measure how shared links perform.
 

@@ -98,6 +98,8 @@ export function parseAction(input: string): Action {
       break
     case 'ready':
     case 'leave':
+    case 'rematch':
+    case 'cancelRematch':
       if (validId(a.id)) return a
   }
   throw new GameError('invalid')
@@ -199,7 +201,7 @@ async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot' 
   return g.id
 }
 
-// Both guest rows and the invitation are locked by the caller. Private duels
+// Both guest rows are locked by the caller. Private duels
 // skip public matchmaking and use the same start, deadlines and result ledger.
 export async function startFriendMatch(
   db: PoolClient,
@@ -217,6 +219,73 @@ export async function startFriendMatch(
     [host, guest, quiz, calendar(time).season, time, hostLang, guestLang],
   )
   return create(db, [rows.find((r) => r.id === host)!, rows.find((r) => r.id === guest)!], 'friend')
+}
+
+// A rematch changes the offer on the result, never the result ledger or finish time.
+async function updateRematch(db: PoolClient, { state: g, deck }: Match, leaving?: string) {
+  const updated = await db.query(
+    `update championship.matches set state=$2 where id=$1 and state ? 'rematch'`,
+    [g.id, g],
+  )
+  if (!updated.rowCount) return
+  const records =
+    g.phase === 'done' &&
+    (await profiles(
+      db,
+      g.players.map((p) => p.id),
+    ))
+  for (const [side, player] of g.players.entries()) {
+    if (player.id === leaving) continue
+    const result = view(g, deck, side)
+    if (records) result.profile = records.get(player.id)
+    await notify(db, player.id, result)
+  }
+}
+
+async function rematch(db: PoolClient, id: string, matchId: string, cancel: boolean) {
+  // Lock both seats in the same order as friend invitations. Leaving the
+  // result or starting another game invalidates all requests for this match.
+  const { rows } = await db.query<Pick<Guest, 'id' | 'cooldown' | 'seen_at'>>(
+    `select id,cooldown,seen_at from championship.guests
+     where match_id=$1 and exists(
+       select 1 from championship.guests me join championship.matches m on m.id=me.match_id
+       where me.id=$2 and m.id=$1 and m.finished_at is not null and m.state ? 'rematch'
+     )
+     order by id for update`,
+    [matchId, id],
+  )
+  const other = rows.find((p) => p.id !== id)
+  if (rows.length !== 2 || !other || !rows.some((p) => p.id === id)) throw new GameError('rematchClosed')
+  const {
+    rows: [match],
+  } = await db.query<Match>('select state,deck from championship.matches where id=$1 for update', [matchId])
+  const g = match.state
+  const time = now()
+  const side = g.players.findIndex((p) => p.id === id)
+  if (
+    !g.friend ||
+    !terminal(g) ||
+    !isQuiz(g.quiz) ||
+    !g.rematch ||
+    g.rematch.until <= time ||
+    side < 0 ||
+    g.players[1 - side]?.id !== other.id
+  )
+    throw new GameError('rematchClosed')
+  if (cancel) {
+    if (g.rematch.by === side) delete g.rematch.by
+  } else {
+    if (rows.some((p) => +p.cooldown > time)) throw new GameError('cooldown')
+    // A closed tab must not be pulled into a new match by a late acceptance.
+    if (g.rematch.by === 1 - side && +other.seen_at > time - 16_000) {
+      const [host, guest] = g.players
+      await startFriendMatch(db, g.quiz, host.id, guest.id, host.lang, guest.lang)
+      return
+    }
+    g.rematch.by = side
+    await db.query('update championship.guests set seen_at=$2 where id=$1', [id, time])
+  }
+  await updateRematch(db, match)
 }
 
 // The caller holds the searcher's row lock. A cancel or live pairing that
@@ -265,6 +334,10 @@ async function queue(
       return
     }
     if (a.type === 'joinOpen') throw new GameError('filled')
+    if (match.state.rematch && match.state.rematch.until > time) {
+      delete match.state.rematch
+      await updateRematch(db, match, id)
+    }
   }
   if (a.type === 'cancel') {
     await db.query('update championship.guests set queued_at=null,match_id=null where id=$1', [id])
@@ -335,6 +408,9 @@ async function abandon(db: PoolClient, ids: string[]) {
 // only the public view for its recipient and becomes visible after the transaction commits.
 async function save(db: PoolClient, matches: Match[]) {
   if (!matches.length) return
+  for (const { state } of matches) {
+    if (state.friend && terminal(state)) state.rematch = { until: now() + 120_000 }
+  }
   const finished = await record(
     db,
     matches.filter((m) => m.state.phase === 'done'),
@@ -402,6 +478,8 @@ export async function command(id: string, a: Action, received: number) {
   if (a.type === 'sync') return
   await tx(async (db) => {
     if (a.type === 'join' || a.type === 'joinOpen' || a.type === 'cancel') return queue(db, id, a)
+    if (a.type === 'rematch' || a.type === 'cancelRematch')
+      return rematch(db, id, a.id, a.type === 'cancelRematch')
     if (!('id' in a)) return
     const {
       rows: [match],

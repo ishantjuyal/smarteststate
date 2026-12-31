@@ -49,6 +49,10 @@ test('The production build exposes crawlable quiz pages without JavaScript or ga
     const meta = tags(html, 'meta')
     const description = meta.find((m) => m.name === 'description')?.content.trim()
     assert.ok(title && description, path)
+    assert.match(title, / \| Big Head Quiz$/)
+    assert.equal(meta.find((m) => m.property === 'og:site_name')?.content, 'Big Head Quiz')
+    assert.equal(meta.find((m) => m.property === 'og:image')?.content, origin + '/big-head-quiz.png')
+    assert.equal(meta.find((m) => m.name === 'twitter:image')?.content, origin + '/big-head-quiz.png')
     if (key === 'home') {
       assert.match(title, /Daily Bollywood Quiz/)
       assert.match(description, /daily Bollywood quiz/)
@@ -64,10 +68,9 @@ test('The production build exposes crawlable quiz pages without JavaScript or ga
     ]
     const data = schemas.flatMap(([, body]) => JSON.parse(body))
     const type = key === 'home' ? 'WebSite' : 'BreadcrumbList'
-    assert.ok(
-      data.some((schema) => schema['@type'] === type),
-      `${path} missing ${type}`,
-    )
+    const schema = data.find((item) => item['@type'] === type)
+    assert.ok(schema, `${path} missing ${type}`)
+    assert.equal(key === 'home' ? schema.name : schema.itemListElement[0].name, 'Big Head Quiz')
     assert.equal(tags(html, 'h1').length, 1, path)
     assert.ok(
       html

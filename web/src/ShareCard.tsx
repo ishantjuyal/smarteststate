@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Copy, Download, Share2 } from 'lucide-react'
+import { siteName } from './pages'
 import { drawScorecard, scorecard, type Result } from './scorecard'
 
 type Image = { file: File; src: string }
@@ -22,7 +23,7 @@ export function ShareCard({ quiz, label, lang, correct, daily }: Result) {
     drawScorecard(card)
       .then((blob) => {
         if (closed) return
-        const file = new File([blob], 'big-head-club-' + (daily ? 'daily-' + daily.day : quiz) + '.png', {
+        const file = new File([blob], 'big-head-quiz-' + (daily ? 'daily-' + daily.day : quiz) + '.png', {
           type: blob.type,
         })
         src = URL.createObjectURL(file)
@@ -38,11 +39,11 @@ export function ShareCard({ quiz, label, lang, correct, daily }: Result) {
   }, [card, quiz, daily])
 
   const native = typeof navigator.share === 'function'
-  const withImage = image && { title: 'Big Head Club', files: [image.file], text: message }
+  const withImage = image && { title: siteName, files: [image.file], text: message }
   const payload: ShareData =
     withImage && navigator.canShare?.(withImage)
       ? withImage
-      : { title: 'Big Head Club', text: card.text, url: card.url }
+      : { title: siteName, text: card.text, url: card.url }
   async function share() {
     setFailed(false)
     try {

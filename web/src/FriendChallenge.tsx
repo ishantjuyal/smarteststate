@@ -3,6 +3,7 @@ import { Check, Clock3, Copy, LoaderCircle, MessageCircle, Play, Swords, UserRou
 import type { ActiveQuiz, Lang } from '../../shared/game'
 import type { FriendAction, FriendResponse, FriendView } from '../../shared/friends'
 import { Avatar, labels, quizName } from './Competition'
+import { siteName } from './pages'
 import { gameAnalytics } from './gameAnalytics'
 import { Dialog } from './Dialog'
 import { QuizArt } from './QuizArt'
@@ -26,8 +27,8 @@ function InviteActions({ room, lang }: { room: FriendView; lang: Lang }) {
     // Keep the private link out of outgoing tracking URLs and the page's links.
     // Only open the composer on a deliberate click. The player chooses a recipient.
     const message = l(
-      `Can you beat me at ${topic}? Join my 1v1 on Big Head Club!`,
-      `${topic} में मुझे हरा सकते हो? Big Head Club पर मेरे साथ खेलो!`,
+      `Can you beat me at ${topic}? Join my 1v1 on ${siteName}!`,
+      `${topic} में मुझे हरा सकते हो? ${siteName} पर मेरे साथ खेलो!`,
     )
     window.open(
       'https://wa.me/?text=' + encodeURIComponent(message + '\n' + link),

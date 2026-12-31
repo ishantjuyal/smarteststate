@@ -68,6 +68,7 @@ function address(r: IncomingMessage) {
   return String(forwarded || r.socket.remoteAddress)
 }
 async function actionFailure(id: string, error: GameError) {
+  if (error.message === 'rematchClosed') return { error: error.message, view: await snapshot(id) }
   if (error.message !== 'filled') return { error: error.message }
   const view = await snapshot(id)
   return 'id' in view ? { view } : { error: error.message, view }

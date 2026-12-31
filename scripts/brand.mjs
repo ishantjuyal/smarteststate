@@ -52,7 +52,7 @@ const style = `
   .reveal .mascot{width:590px;align-self:center;transform:rotate(-4deg)}
   .reveal .stamp{align-self:center;font-size:34px}
 `
-const wordmark = `<img src="${icon}">Big Head Club`
+const wordmark = `<img src="${icon}">Big Head Quiz`
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
@@ -68,7 +68,7 @@ try {
     await page.screenshot({ path })
   }
   await render(
-    'web/public/big-head-club.png',
+    'web/public/big-head-quiz.png',
     1200,
     630,
     `<main class="preview">

@@ -1,4 +1,4 @@
-# Deploy Big Head Club
+# Deploy Big Head Quiz
 
 The browser loads the game from Vercel. Vercel forwards game requests to Railway over HTTPS. Live matches connect directly to Railway. Railway reads and writes game data in Supabase.
 

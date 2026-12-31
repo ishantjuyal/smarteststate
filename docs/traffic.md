@@ -13,7 +13,7 @@ Each API process has an eight-connection query pool and a dedicated notification
 
 A socket stays connected after a game until teardown. The 10,000-client case measures connected capacity with staggered game starts. It does not simulate 10,000 simultaneous answer clicks. There is no WAN, TLS, CDN, managed database, real browser rendering or production telemetry traffic in this benchmark.
 
-## Historical baselines before Big Head Club
+## Historical baselines before Big Head Quiz
 
 These measurements predate individual profiles and Bollywood. Run `npm run load -- 1000` against the isolated local database for a current comparison.
 

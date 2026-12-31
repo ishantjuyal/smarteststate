@@ -34,6 +34,7 @@ export type Game = {
   id: string
   mode: Mode
   friend?: boolean
+  rematch?: { until: number; by?: number }
   quiz: Quiz
   season: string
   players: Player[]
@@ -242,6 +243,10 @@ export function view(g: Game, cards: Card[], side: number): MatchView {
     players: order.map((i) => g.players[i].name ?? (g.players[i].id ? 'Player' : 'Chip')),
     choice: g.picks[round]?.[side]?.option ?? null,
     elapsed: Math.max(0, g.end - g.begin),
+  }
+  if (g.rematch && g.rematch.until > now()) {
+    const { until, by } = g.rematch
+    result.rematch = { until, status: by === undefined ? 'open' : by === side ? 'waiting' : 'offered' }
   }
   if (cursor) {
     const last = g.picks[cursor.round - 1]?.[side]

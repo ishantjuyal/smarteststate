@@ -1,5 +1,6 @@
 import { sprintMs, type Lang, type Quiz } from '../../shared/game'
 import { dailyCount, dailyTitle, dailyStreak, editionDate, type DailySummary } from '../../shared/daily'
+import { siteName } from './pages'
 
 // Only the player's public score goes on the card. Five squares show a total,
 // since finished matches don't expose the sequence of correct answers.
@@ -23,12 +24,12 @@ export function scorecard({ quiz, label, lang, correct, daily }: Result, origin:
         : 'Can you beat it?'
   const date = daily && editionDate(daily.day, lang)
   const streak = daily && dailyStreak(daily.streak, lang)
-  const summary = ['Big Head Club', label, date, score, daily && dailyTitle(correct, lang), streak]
+  const summary = [siteName, label, date, score, daily && dailyTitle(correct, lang), streak]
     .filter(Boolean)
     .join(' · ')
   const marks = sprint ? [] : (daily?.results ?? Array.from({ length: total }, (_, i) => i < correct))
   const tiles = marks.map((ok, i) => (i % 5 === 0 ? '\n' : '') + (ok ? '🟩' : '⬜')).join('')
-  const challenge = hi ? 'आज का Big Head Club चैलेंज' : "Today's Big Head Club Challenge"
+  const challenge = hi ? `आज का ${siteName} चैलेंज` : `Today's ${siteName} Challenge`
   const text = daily
     ? challenge + (quiz === 'bollywood' ? (hi ? ' · बॉलीवुड' : ' · Bollywood') : '') + '\n' + score + tiles
     : summary + tiles + '\n\n' + invitation
@@ -96,7 +97,7 @@ export async function drawScorecard(card: ReturnType<typeof scorecard>) {
   } catch {
     /* The text-only wordmark still works if icons are blocked. */
   }
-  text('Big Head Club', 213, 158, 56, serif)
+  text(siteName, 213, 158, 56, serif)
   ctx.textAlign = 'right'
   text(card.date ?? (card.hi ? 'मेरा स्कोर' : 'MATCH RESULT'), 1065, 151, 35, sans, ink, 700)
   ctx.fillStyle = ink

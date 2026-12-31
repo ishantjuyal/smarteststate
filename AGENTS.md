@@ -6,7 +6,7 @@ Read the event list below and [the reporting guide](docs/mixpanel.md). Tell the 
 
 ## Platform and initialization
 
-Big Head Club uses React, TypeScript and Vite. The browser loads the core build of `mixpanel-browser` 2.88.0 in [analytics.ts](web/src/analytics.ts). Use that single client through `trackEvent`. No CDP is configured. Keep the existing private game metrics and Google Tag Manager separate. Do not also forward the same events through GTM.
+Big Head Quiz uses React, TypeScript and Vite. The browser loads the core build of `mixpanel-browser` 2.88.0 in [analytics.ts](web/src/analytics.ts). Use that single client through `trackEvent`. No CDP is configured. Keep the existing private game metrics and Google Tag Manager separate. Do not also forward the same events through GTM.
 
 The US project's public `VITE_MIXPANEL_TOKEN` is set in Vercel Production. Keep local runs, previews and tests off the real project. The owner confirmed that the current audience and policy permit analytics without an opt-in prompt. Respect Do Not Track and Global Privacy Control. If consent becomes necessary, gate initialization and storage on consent.
 
@@ -26,7 +26,7 @@ UI events originate in [main.tsx](web/src/main.tsx), [DailyChallenge.tsx](web/sr
 | `quiz_selected` | Play quiz changes in the picker | `quiz`, `previous_quiz`, `language` |
 | `rankings_viewed` | Full board opens | `entry_point` (header or home_preview), `language` |
 | `rules_viewed` | Rules open | `entry_point` (header or footer), `language` |
-| `play_clicked` | New daily quiz, live play, bot, Join, Accept challenge, Start match or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `is_open_match` |
+| `play_clicked` | New daily quiz, live play, bot, Join, Accept challenge, Start match, Rematch, Accept rematch or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `is_open_match` |
 | `search_started` | Server accepts a new public live attempt | `attempt_id`, `starting_quiz`, `is_queued` |
 | `search_cancelled` | Cancel search returns the player home | `attempt_id`, `wait_ms` |
 | `match_started` | First playable round or reveal seen, or a new daily start confirmed. The 15-second fallback keeps the search attempt with `mode = bot` and `entry_point = queue`. | `attempt_id`, `starting_quiz`, `quiz`, `mode`, `entry_point`, `wait_ms` if live search |
@@ -34,7 +34,7 @@ UI events originate in [main.tsx](web/src/main.tsx), [DailyChallenge.tsx](web/sr
 | `match_aborted` | Server reports early termination | Match fields, `had_started`, `leave_requested`, `round` |
 | `share_clicked` | Share result tapped | `quiz`, `mode`, `language` |
 
-Private matches use `mode = live`, `entry_point = friend` and `is_open_match = false`. The invitee taps Accept challenge and the host taps Start match. Both go directly from `play_clicked` to confirmed match events, without search events or `wait_ms`. Opening an invitation, sharing it, waiting, registering and authenticating add no events. Visiting a public topic page or revealing a warm-up answer never counts as a quiz selection or play.
+Private matches use `mode = live`, `entry_point = friend` and `is_open_match = false`. The invitee taps Accept challenge and the host taps Start match. Rematch and Accept rematch each start a fresh private attempt for the player who tapped. Both players go directly from `play_clicked` to confirmed match events, without search events or `wait_ms`. Opening an invitation, sharing it, waiting, cancelling a rematch, registering and authenticating add no events. Visiting a public topic page or revealing a warm-up answer never counts as a quiz selection or play.
 
 The Big Ten uses `quiz = bollywood` with `mode = daily` and keeps its attempt separate from matches. For an India edition saved before the switch, preserve `quiz = gk` on daily play, start, finish and share. Count only the server's first start and finish for an edition. Reopening a result or resuming the daily never counts as a fresh play. Trivia offers `gk` and `bollywood`. Maths offers `maths` and `sprint`.
 

@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { Action, Message, View } from '../../shared/game'
 import { gameAnalytics } from './gameAnalytics'
 
+function needsUpdates(view: View) {
+  return ('rematch' in view && !!view.rematch) || !['home', 'done', 'aborted'].includes(view.phase)
+}
+
 export function track(kind: string, lang: string, mode = '') {
   const params = new URLSearchParams({ kind, lang, mode })
   void fetch('/api/event?' + params, { method: 'POST', keepalive: true }).catch(() => {})
@@ -27,7 +31,7 @@ export function useGame() {
       lastPulse = 0,
       readyId = ''
     let sprintAnswer: number | undefined
-    const running = () => !!current && !['home', 'done', 'aborted'].includes(current.phase)
+    const running = () => !!current && needsUpdates(current)
 
     function disconnect() {
       sprintAnswer = undefined
@@ -81,11 +85,14 @@ export function useGame() {
       } else if (fallback) {
         // Only poll while the other player or a deadline can change the screen.
         // An unanswered question needs only an occasional presence update.
-        const remaining = 'due' in v ? (v.sprint?.paused ? Math.min(v.due, v.starts) : v.due) - now : Infinity
+        const remaining =
+          'due' in v
+            ? (v.rematch?.until ?? (v.sprint?.paused ? Math.min(v.due, v.starts) : v.due)) - now
+            : Infinity
         const interval =
           v.phase === 'round' && v.choice === null
             ? 6000
-            : v.phase === 'reveal'
+            : v.phase === 'reveal' || ('rematch' in v && v.rematch)
               ? 2200
               : v.phase === 'paired'
                 ? 550
@@ -223,7 +230,7 @@ export function useGame() {
           throw Error('Session unavailable')
         }
         readyId = ''
-        if (['queue', 'paired', 'round', 'reveal'].includes(message.view.phase)) {
+        if (needsUpdates(message.view)) {
           void connect({ type: 'sync' })
         } else receive(message)
       } catch {
@@ -259,7 +266,7 @@ export function useGame() {
       if (
         !watchdog &&
         'due' in current &&
-        now + offset.current > current.due + 1200 &&
+        now + offset.current > (current.rematch?.until ?? current.due) + 1200 &&
         now - lastSignal > 800
       )
         transmit(socket, { type: 'sync' })

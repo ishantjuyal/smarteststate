@@ -1,5 +1,6 @@
 import { quizzes, type ActiveQuiz } from '../../shared/game'
 
+export const siteName = 'Big Head Quiz'
 export type Topic = ActiveQuiz | 'friends'
 export const topics: Topic[] = [...quizzes, 'friends']
 
@@ -8,13 +9,13 @@ export const topics: Topic[] = [...quizzes, 'friends']
 export const pages = {
   home: {
     path: '/',
-    title: 'Daily Bollywood Quiz & Free 1v1 Games | Big Head Club',
+    title: 'Daily Bollywood Quiz & Free 1v1 Games',
     description:
       'Play The Big Ten, a free daily Bollywood quiz with 10 questions. Compare scores with friends or play a 1v1 trivia or maths match. No sign-up needed.',
   },
   gk: {
     path: '/india-gk-quiz',
-    title: 'India GK Quiz Online – Play 1v1 Trivia | Big Head Club',
+    title: 'India GK Quiz Online – Play 1v1 Trivia',
     description:
       'Play a free India general knowledge quiz with a friend or a bot. Get 20 seconds per question or try 10 Indian GK practice questions with answers at your own pace.',
     heading: 'India GK quiz',
@@ -22,7 +23,7 @@ export const pages = {
   },
   bollywood: {
     path: '/bollywood-quiz',
-    title: 'Bollywood Quiz Online – Hindi Movie Trivia | Big Head Club',
+    title: 'Bollywood Quiz Online – Hindi Movie Trivia',
     description:
       'Know Hindi cinema? Play five rounds of Bollywood trivia against a friend or a bot. Warm up with 10 guess-the-movie clues and reveal each answer.',
     heading: 'Bollywood quiz',
@@ -30,7 +31,7 @@ export const pages = {
   },
   maths: {
     path: '/mental-maths-quiz',
-    title: 'Mental Maths Quiz – 5 Timed Questions | Big Head Club',
+    title: 'Mental Maths Quiz – 5 Timed Questions',
     description:
       'Solve five mental maths problems in a free online match. Get 25 seconds per question, then practise percentages, ratios and more with worked examples.',
     heading: 'Mental maths quiz',
@@ -38,7 +39,7 @@ export const pages = {
   },
   sprint: {
     path: '/60-second-maths-challenge',
-    title: '60-Second Maths Challenge – Speed Test | Big Head Club',
+    title: '60-Second Maths Challenge – Speed Test',
     description:
       'How many sums can you solve in one minute? Race a friend or a bot in Maths Sprint. Try eight quick calculations with mental arithmetic shortcuts.',
     heading: '60-second maths challenge',
@@ -46,7 +47,7 @@ export const pages = {
   },
   friends: {
     path: '/quiz-with-friends',
-    title: 'Play Quiz Games Online With Friends – 1v1 | Big Head Club',
+    title: 'Play Quiz Games Online With Friends – 1v1',
     description:
       'Invite a friend to a free two-player quiz. Choose India GK, Bollywood or maths and share a private link on WhatsApp. Play in your browsers without signing up.',
     heading: 'Play a quiz with friends',

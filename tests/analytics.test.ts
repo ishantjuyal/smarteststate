@@ -234,3 +234,33 @@ test('Private matches use the play funnel without public search events or privat
     assert.doesNotMatch(JSON.stringify(props), /private-|internal-match|token|password|username/)
   }
 })
+
+test('A private rematch survives a reload without counting the previous result or a public search', () => {
+  const { tracker, load, events, names } = harness()
+  const selection = { ...live, entry_point: 'friend' } as const
+  const result = { ...game, friend: true, phase: 'done' } as const
+  const waiting = { ...result, rematch: { status: 'waiting', until: 120000 } } as const
+  tracker.play(selection)
+  tracker.sent({ type: 'rematch', id: result.id }, result)
+  tracker.receive({ view: waiting, now: 1000 })
+  tracker.sent({ type: 'cancelRematch', id: result.id }, waiting)
+  tracker.receive({ view: { ...result, rematch: { status: 'open', until: 120000 } }, now: 2000 })
+  tracker.play(selection)
+  tracker.sent({ type: 'rematch', id: result.id }, result)
+  tracker.receive({ view: waiting, now: 3000 })
+  const restored = load()
+  restored.receive({ view: waiting, now: 4000 })
+  const next = { ...game, id: 'private-rematch', friend: true }
+  restored.receive({ view: { ...next, phase: 'paired' }, now: 5000 })
+  restored.receive({ view: next, now: 6000 })
+  restored.receive({ view: { ...next, phase: 'done' }, now: 46000 })
+  assert.deepEqual(names(), ['play_clicked', 'play_clicked', 'match_started', 'match_completed'])
+  assert.notEqual(events[0].props.attempt_id, events[1].props.attempt_id)
+  for (const { props } of events.slice(1)) {
+    assert.equal(props.attempt_id, events[1].props.attempt_id)
+    assert.equal(props.entry_point, 'friend')
+    assert.equal(props.is_open_match, false)
+    assert.ok(!('wait_ms' in props))
+    assert.doesNotMatch(JSON.stringify(props), /private-|internal-match/)
+  }
+})

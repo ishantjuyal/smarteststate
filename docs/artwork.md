@@ -1,4 +1,4 @@
-# Big Head Club artwork
+# Big Head Quiz artwork
 
 The [running mascot](../web/public/big-head.webp) and [smiling head icon](../web/public/favicon.svg) carry the same purple sweatband. Use the runner in the daily banner, link preview and social posts. Use the head at small sizes. The four [topic illustrations](../web/src/QuizArt.tsx) distinguish the match choices.
 
@@ -6,7 +6,7 @@ The palette pairs sunny yellow `#ffdc60` and purple `#6840db` with ink `#201c26`
 
 ## Exports
 
-Run `node scripts/brand.mjs` with Playwright Chromium installed to rebuild the [1200 × 630 social preview](../web/public/big-head-club.png) and the two 1080 × 1350 Instagram slides, [question](instagram-1.png) and [answer](instagram-2.png). The [launch plan](launch.md) includes the caption and tagged links. The game creates separate 1200 × 1200 [result cards](../web/src/scorecard.ts) in the browser. Keep the old championship artwork in [the archive](archive/) outside the deployed web root.
+Run `node scripts/brand.mjs` with Playwright Chromium installed to rebuild the [1200 × 630 social preview](../web/public/big-head-quiz.png) and the two 1080 × 1350 Instagram slides, [question](instagram-1.png) and [answer](instagram-2.png). The [launch plan](launch.md) includes the caption and tagged links. The game creates separate 1200 × 1200 [result cards](../web/src/scorecard.ts) in the browser. Keep the old championship artwork in [the archive](archive/) outside the deployed web root.
 
 ## Mascot prompt
 
