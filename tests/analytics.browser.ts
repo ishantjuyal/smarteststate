@@ -180,6 +180,8 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
       ],
     )
     const first = events[0].properties
+    assert.equal(first.quiz, 'bollywood')
+    assert.equal(events.find(({ event }) => event === 'play_clicked')?.properties.quiz, 'gk')
     assert.equal(first.source, 'school')
     assert.equal(first.referring_domain, 'news.example.org')
     assert.equal(first.initial_source, 'school')

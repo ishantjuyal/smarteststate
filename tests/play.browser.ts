@@ -101,6 +101,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await b.evaluate(() => document.fonts.ready)
     for (const p of [a, b]) {
       await button(p, 'Play daily quiz').waitFor()
+      assert.equal(await p.locator('.daily-kicker span').textContent(), 'Daily Bollywood quiz')
       await p.locator('.preview .empty-board').waitFor()
       assert.equal(await selectedQuiz(p), 'India Trivia')
       assert.deepEqual(await p.locator('.categories button').allTextContents(), ['Trivia', 'Maths'])
@@ -121,6 +122,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await a.getByText('Finding an opponent').waitFor()
     assert.equal(await a.locator('.online-count').textContent(), '2 online')
     await b.getByLabel('Language').selectOption('hi')
+    assert.equal(await b.locator('.daily-kicker span').textContent(), 'डेली बॉलीवुड क्विज़')
     assert.equal(await b.locator('.online-count').textContent(), '2 ऑनलाइन')
     assert.equal(await b.locator('.games-played').innerText(), '0 गेम पूरे')
     assert.equal(await selectedQuiz(b), 'बॉलीवुड')
@@ -573,6 +575,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     assert.equal(await seeker.locator('h3').innerText(), await rival.locator('h3').innerText())
     // Resume the daily quiz through a reload, then reopen the result without a second attempt.
     const daily = await open(390)
+    const day = await daily.locator('.daily-kicker time').getAttribute('datetime')
     await daily.getByRole('button', { name: 'Play daily quiz' }).click()
     const dailyAnswers = daily.locator('.daily-game .answers button')
     await dailyAnswers.first().waitFor()
@@ -603,6 +606,20 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     const shareImage = daily.locator('.share-card img')
     await shareImage.waitFor()
     assert.ok((await shareImage.getAttribute('alt'))?.includes(score))
+    assert.ok((await shareImage.getAttribute('alt'))?.includes('The Big Ten · Bollywood'))
+    await daily.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          async writeText(value: string) {
+            document.body.dataset.copied = value
+          },
+        },
+      })
+    })
+    await button(daily, 'Copy score & link').click()
+    await button(daily, 'Copied').waitFor()
+    const shareLink = (await daily.locator('body').getAttribute('data-copied'))!.split('\n').at(-1)!
+    assert.equal(shareLink, base + '/?ref=match&quiz=bollywood&daily=' + day)
     assert.match(
       (await daily.locator('.share-card a').getAttribute('download'))!,
       /^big-head-club-daily-\d{4}-\d{2}-\d{2}\.png$/,
@@ -683,6 +700,10 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
       await visitor.locator('link[rel=canonical]').getAttribute('href'),
       'https://www.bigheadquiz.com/',
     )
+    await visitor.goto(shareLink)
+    await button(visitor, 'Play daily quiz').waitFor()
+    assert.equal(await selectedQuiz(visitor), 'Mental Maths')
+    assert.equal(await visitor.locator('.daily-kicker time').getAttribute('datetime'), day)
     await visitor.getByLabel('Language').selectOption('hi')
     await visitor.goto(base + pages.gk.path)
     await visitor.getByRole('heading', { name: pages.gk.hindi, exact: true }).waitFor()

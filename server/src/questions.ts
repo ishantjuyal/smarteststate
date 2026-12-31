@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { dailyCount } from '../../shared/daily.js'
 import bank from '../content/questions.json' with { type: 'json' }
+import dailyBollywood from '../content/daily-bollywood.json' with { type: 'json' }
 import type { Category, Question, Quiz } from '../../shared/game.js'
 import { facts, type Fact } from './india.js'
 import { bollywood } from './bollywood.js'
@@ -100,16 +101,20 @@ export function factCard(f: Fact): Card {
   })
 }
 
-// Select one shared edition from the existing India Trivia bank. Prefer topics
-// and answers not already on the card and avoid the previous week's questions.
-export function dailyDeck(recent: string[]): Card[] {
-  const seen = new Set(recent)
+// History contains distinct question IDs, most recently played first. Use new
+// approvals first, then unused match questions. Never put daily-only facts in
+// the match bank. A late review can safely fall back to older editions.
+export function dailyDeck(history: string[], approved: Fact[] = dailyBollywood as Fact[]): Card[] {
+  const seen = new Set(history)
+  const recent = new Set(history.slice(0, 7 * dailyCount))
+  const unpublished = approved.filter((f) => !seen.has(f.id))
+  const fresh = bollywood.filter((f) => !seen.has(f.id))
+  const rotation = [...approved, ...bollywood].filter((f) => !recent.has(f.id))
   const chosen: Fact[] = []
-  for (let i = 0; i < dailyCount; i++) {
-    const level = i % 2 ? 'M' : 'E'
-    const available = knowledge.filter((f) => !chosen.includes(f) && f.level === level)
-    const fresh = available.filter((f) => !seen.has(f.id))
-    const pool = fresh.length ? fresh : available
+  for (const level of 'EEMEMEMEME') {
+    const available = (f: Fact) => f.level === level && !chosen.includes(f)
+    const source = [unpublished, fresh, rotation, bollywood].find((list) => list.some(available))!
+    const pool = source.filter(available)
     const distinct = pool.filter((f) => !chosen.some((c) => c.correct === f.correct))
     const candidates = distinct.length ? distinct : pool
     const varied = candidates.filter((f) => !chosen.some((c) => c.topic === f.topic))

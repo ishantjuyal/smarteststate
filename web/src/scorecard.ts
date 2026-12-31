@@ -28,8 +28,9 @@ export function scorecard({ quiz, label, lang, correct, daily }: Result, origin:
     .join(' · ')
   const marks = sprint ? [] : (daily?.results ?? Array.from({ length: total }, (_, i) => i < correct))
   const tiles = marks.map((ok, i) => (i % 5 === 0 ? '\n' : '') + (ok ? '🟩' : '⬜')).join('')
+  const challenge = hi ? 'आज का Big Head Club चैलेंज' : "Today's Big Head Club Challenge"
   const text = daily
-    ? "Today's Big Head Club Challenge\n" + score + tiles
+    ? challenge + (quiz === 'bollywood' ? (hi ? ' · बॉलीवुड' : ' · Bollywood') : '') + '\n' + score + tiles
     : summary + tiles + '\n\n' + invitation
   const url = origin + '/?ref=match&quiz=' + quiz + (daily ? '&daily=' + daily.day : '')
   return {
@@ -101,7 +102,8 @@ export async function drawScorecard(card: ReturnType<typeof scorecard>) {
   ctx.fillStyle = ink
   ctx.fillRect(120, 210, 955, 4)
   ctx.textAlign = 'center'
-  text(card.label, 600, 334, 92, serif)
+  // Leave room for the edition name alongside The Big Ten.
+  text(card.label, 600, 334, card.date ? 78 : 92, serif)
   const y = card.date ? 558 : 680,
     size = card.date ? 248 : 354
   text(card.mark, 607, y + 9, size, serif, ink)

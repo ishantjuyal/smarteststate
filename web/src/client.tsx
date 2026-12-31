@@ -12,7 +12,9 @@ import './explore.css'
 
 const root = document.getElementById('root')!
 const topic = topicAt(location.pathname)
-const linked = new URLSearchParams(location.search).get('quiz')
+const params = new URLSearchParams(location.search)
+// A daily result identifies its edition without changing the player's match preference.
+const linked = params.has('daily') ? null : params.get('quiz')
 const saved = localStorage.getItem('quiz')
 const quiz = isQuiz(topic) ? topic : isQuiz(linked) ? linked : isQuiz(saved) ? saved : 'gk'
 const lang = localStorage.getItem('lang') === 'hi' ? 'hi' : 'en'

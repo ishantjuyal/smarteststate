@@ -197,7 +197,23 @@ test('Resuming a daily quiz preserves its own attempt while the player completes
   assert.notEqual(events[2].props.attempt_id, events[5].props.attempt_id)
   assert.equal(events[4].props.quiz, 'bollywood')
   assert.equal(events[5].props.mode, 'daily')
+  for (const i of [0, 1, 5]) {
+    assert.equal(events[i].props.quiz, 'bollywood')
+    if (i) assert.equal(events[i].props.starting_quiz, 'bollywood')
+  }
   assert.doesNotMatch(JSON.stringify(events), /private-|needs_team|earnedPoints|2026-12-26/)
+})
+
+test('An India daily that was already locked retains its quiz across the switch', () => {
+  const { tracker, events } = harness()
+  tracker.dailyEvent('2026-12-26', 'en', undefined, 'gk')
+  tracker.dailyEvent('2026-12-26', 'en', { quiz: 'gk', started: true })
+  tracker.dailyEvent('2026-12-26', 'en', { quiz: 'gk', completed: true, duration: 40000 })
+  assert.deepEqual(
+    events.map((e) => e.props.quiz),
+    ['gk', 'gk', 'gk'],
+  )
+  assert.equal(events[2].props.starting_quiz, 'gk')
 })
 
 test('Private matches use the play funnel without public search events or private data', () => {

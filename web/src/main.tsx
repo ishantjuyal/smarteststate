@@ -543,7 +543,7 @@ export function App({
   useEffect(() => {
     const linked = new URLSearchParams(location.search)
     const match = !linked.has('daily') && isQuiz(linked.get('quiz'))
-    trackEvent('site_visited', { quiz: topic || match ? quiz : 'gk', language: lang })
+    trackEvent('site_visited', { quiz: topic || match ? quiz : 'bollywood', language: lang })
     if (match && !topic) document.getElementById('matches')?.scrollIntoView()
   }, [])
   useEffect(() => {
@@ -906,8 +906,8 @@ export function App({
             <h3>{l('The Big Ten', 'द बिग टेन')}</h3>
             <p>
               {l(
-                'One daily India quiz, the same ten questions for everyone. Take your time and finish by midnight IST to build a streak. Daily scores stay separate from the leaderboard.',
-                'रोज़ सभी के लिए भारत से जुड़े वही दस सवाल। बिना टाइमर के खेलें। रात 12 बजे (IST) से पहले पूरा करें और स्ट्रीक बढ़ाएँ। डेली स्कोर लीडरबोर्ड से अलग है।',
+                'Everyone gets the same ten Bollywood questions each day. Play once, take your time and finish by midnight IST to build a streak. Daily scores stay separate from the leaderboard.',
+                'रोज़ सभी को बॉलीवुड के वही दस सवाल मिलते हैं। दिन में एक बार, बिना टाइमर के खेलें। रात 12 बजे (IST) से पहले पूरा करें और स्ट्रीक बढ़ाएँ। डेली स्कोर लीडरबोर्ड से अलग है।',
               )}
             </p>
             <h3>{l('Challenge a friend', 'दोस्त को चुनौती दें')}</h3>

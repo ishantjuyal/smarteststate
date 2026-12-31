@@ -130,7 +130,8 @@ export function createGameAnalytics(
   function dailyEvent(
     day: string,
     language: Lang,
-    response?: Pick<DailyView, 'started' | 'completed' | 'duration'>,
+    response?: Pick<DailyView, 'started' | 'completed' | 'duration' | 'quiz'>,
+    quiz: DailyView['quiz'] = response?.quiz ?? 'bollywood',
   ) {
     if (response && !response.started && !response.completed) return
     if (daily?.day !== day || !daily.attempt_id) {
@@ -142,7 +143,7 @@ export function createGameAnalytics(
       }
     }
     const props = {
-      quiz: 'gk',
+      quiz,
       mode: 'daily',
       language,
       entry_point: 'home',
@@ -150,7 +151,7 @@ export function createGameAnalytics(
       attempt_id: daily.attempt_id,
     } as const
     if (!response) return track('play_clicked', props)
-    const attempt = { ...props, starting_quiz: 'gk' } as const
+    const attempt = { ...props, starting_quiz: quiz } as const
     if (response.started) track('match_started', attempt)
     if (response.completed && response.duration !== undefined) {
       track('match_completed', { ...attempt, duration_ms: response.duration })

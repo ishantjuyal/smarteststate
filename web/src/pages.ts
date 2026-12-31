@@ -8,9 +8,9 @@ export const topics: Topic[] = [...quizzes, 'friends']
 export const pages = {
   home: {
     path: '/',
-    title: 'Daily India GK Quiz & Free 1v1 Games | Big Head Club',
+    title: 'Daily Bollywood Quiz & Free 1v1 Games | Big Head Club',
     description:
-      'Play The Big Ten, a free daily India quiz with 10 questions. Challenge a friend, a live player or a bot in Bollywood, India Trivia and maths. No sign-up needed.',
+      'Play The Big Ten, a free daily Bollywood quiz with 10 questions. Compare scores with friends or play a 1v1 trivia or maths match. No sign-up needed.',
   },
   gk: {
     path: '/india-gk-quiz',

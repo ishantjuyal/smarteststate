@@ -2,15 +2,15 @@
 
 **Let it go to your head.**
 
-Big Head Club is a daily India quiz for the friend who always says “I knew that.” Everybody gets the same ten questions. The group chat gets the receipts. When ten questions aren’t enough, play head-to-head in Trivia or Maths and earn a place on the weekly leaderboard.
+Big Head Club is a daily Bollywood quiz for the friend who always says “I knew that.” Everybody gets the same ten questions. The group chat gets the receipts. When ten questions aren’t enough, play head-to-head in Trivia or Maths and earn a place on the weekly leaderboard.
 
 ## The pitch in three places
 
 | Where | Copy |
 | --- | --- |
-| Instagram profile | 10 India questions. One shot a day. Drop your score in the group chat. Then take on a player or a bot. ↓ |
+| Instagram profile | 10 Bollywood questions. One shot a day. Drop your score in the group chat. Then take on a player or a bot. ↓ |
 | Reel sign-off | Think you can get eight? Take The Big Ten at bigheadquiz.com. |
-| First WhatsApp invite | I’m starting a daily quiz rivalry. Same 10 questions for all of us. Scores here before midnight. No spoilers. Who’s in? |
+| First WhatsApp invite | I’m starting a daily quiz rivalry. Same 10 Bollywood questions for all of us. Scores here before midnight. No spoilers. Who’s in? |
 
 Use **Big Head Club** as the name, **bigheadquiz.com** as the address and **The Big Ten** as the daily game. Pair the name with “Daily quiz” in social bios and app listings so players can tell it apart from the [existing digital entertainment studio](https://pitchbook.com/profiles/company/555726-16). Check naming rights and handles before a paid rollout. Purchasing a domain leaves those questions open.
 
@@ -27,7 +27,7 @@ Publish the [question](instagram-1.png) before the [reveal](instagram-2.png). Us
 
 > Your boarding pass says IXC. Where are you landing? Pick a city before you swipe.
 >
-> Now send this to the friend who plans every trip. You both get the same ten questions at bigheadquiz.com. Eight right earns you the title of Certified Big Head. Who gets to brag today?
+> Now send this to the friend who plans every trip. You both get the same ten Bollywood questions at bigheadquiz.com. Eight right earns you the title of Certified Big Head. Who gets to brag today?
 
 Use [this tagged bio link](https://www.bigheadquiz.com/?utm_source=instagram&utm_medium=bio&utm_campaign=big_ten) after the site goes live. A story can use the same link with `utm_medium=story`. Keep the public copy short and the link text clean.
 

@@ -52,6 +52,7 @@
   gap: 8px;
 }
 .daily-kicker {
+  flex-wrap: wrap;
   gap: 14px;
   font-size: 14px;
   font-weight: 750;

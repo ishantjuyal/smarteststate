@@ -117,7 +117,7 @@ function FriendGuide({ lang }: { lang: Lang }) {
       </ol>
       <p>
         {l('Can’t play at the same time? Try ', 'एक साथ नहीं खेल सकते? ')}
-        <a href="/">{l('The Big Ten daily quiz', 'द बिग टेन डेली क्विज़')}</a>
+        <a href="/">{l('The Big Ten daily Bollywood quiz', 'द बिग टेन डेली बॉलीवुड क्विज़')}</a>
         {l(
           ' and compare scores before midnight in India.',
           ' खेलें और भारत में आधी रात से पहले अपने स्कोर मिलाएँ।',
@@ -215,20 +215,20 @@ export function Explore({ topic, lang }: { topic?: Topic; lang: Lang }) {
       {!topic ? (
         <details className="daily-about">
           <summary>
-            {l('How does the daily India quiz work?', 'डेली इंडिया क्विज़ कैसे खेलें?')}
+            {l('How does the daily Bollywood quiz work?', 'डेली बॉलीवुड क्विज़ कैसे खेलें?')}
             <ChevronDown aria-hidden="true" />
           </summary>
           <p>
             {l(
-              'The Big Ten is a free daily general knowledge quiz about India. Everyone gets the same ten questions in English. Play as a guest, take a break and resume in the same browser. Finish by midnight IST to keep your streak, whatever your score. Share the result with friends without giving away any answers.',
-              'द बिग टेन में रोज़ भारत पर सामान्य ज्ञान के दस सवाल मिलते हैं। सभी के लिए सवाल एक जैसे और अंग्रेज़ी में हैं। मुफ़्त में गेस्ट बनकर खेलें और उसी ब्राउज़र में जहाँ छोड़ा था वहीं से जारी रखें। स्कोर कुछ भी हो, स्ट्रीक के लिए भारत में आधी रात तक पूरा करें। जवाब बताए बिना दोस्तों के साथ नतीजा शेयर करें।',
+              'The Big Ten is a free daily quiz about Hindi films. Everyone gets the same ten questions in English. Play once a day as a guest, take a break and resume in the same browser. Finish by midnight IST to keep your streak, whatever your score. Share the result with friends without giving away any answers.',
+              'द बिग टेन में रोज़ हिंदी फ़िल्मों पर दस सवाल मिलते हैं। सभी के लिए सवाल एक जैसे और अंग्रेज़ी में हैं। मुफ़्त में गेस्ट बनकर खेलें और उसी ब्राउज़र में जहाँ छोड़ा था वहीं से जारी रखें। स्कोर कुछ भी हो, स्ट्रीक के लिए भारत में आधी रात तक पूरा करें। जवाब बताए बिना दोस्तों के साथ नतीजा शेयर करें।',
             )}
           </p>
         </details>
       ) : (
         topic !== 'friends' && (
           <a className="daily-link" href="/">
-            {l('Play The Big Ten daily India quiz', 'द बिग टेन डेली क्विज़ खेलें')} <ArrowRight />
+            {l('Play The Big Ten daily Bollywood quiz', 'द बिग टेन डेली बॉलीवुड क्विज़ खेलें')} <ArrowRight />
           </a>
         )
       )}

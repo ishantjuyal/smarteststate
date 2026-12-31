@@ -49,6 +49,12 @@ test('The production build exposes crawlable quiz pages without JavaScript or ga
     const meta = tags(html, 'meta')
     const description = meta.find((m) => m.name === 'description')?.content.trim()
     assert.ok(title && description, path)
+    if (key === 'home') {
+      assert.match(title, /Daily Bollywood Quiz/)
+      assert.match(description, /daily Bollywood quiz/)
+      assert.match(html, /Daily Bollywood quiz/)
+      assert.doesNotMatch(html, /daily India quiz|Daily GK quiz|10 India trivia questions/i)
+    }
     titles.add(title)
     descriptions.add(description)
     assert.equal(tags(html, 'link').find((l) => l.rel === 'canonical')?.href, origin + path)

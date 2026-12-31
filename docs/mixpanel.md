@@ -6,7 +6,7 @@ Use **match completion** as the main outcome. Each event represents one player's
 
 Keep the existing project and compare periods on either side of the launch. The change of website domain starts a fresh anonymous browser identity. Use a post-launch cohort for retention. Old events and profiles remain in their original history.
 
-The new picker offers India Trivia (`gk`), Bollywood (`bollywood`), Mental Maths (`maths`) and Maths Sprint (`sprint`). Group these four values into Trivia and Maths in reports. There is no separate `category` property. Filter on both `quiz` and `mode` to distinguish India's daily edition from India matches. Keep `mixed`, `practice` and `recorded` for historical reports. Remove `team_selected`, `team`, `is_switch` and `needs_team` from new funnels.
+The new picker offers India Trivia (`gk`), Bollywood (`bollywood`), Mental Maths (`maths`) and Maths Sprint (`sprint`). Group these four values into Trivia and Maths in reports. There is no separate `category` property. Filter on both `quiz` and `mode` to distinguish the Bollywood daily edition from Bollywood matches. Older India editions remain under `quiz=gk` with `mode=daily`. Keep `mixed`, `practice` and `recorded` for historical reports. Remove `team_selected`, `team`, `is_switch` and `needs_team` from new funnels.
 
 ### Event parameters
 
@@ -14,9 +14,9 @@ Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and 
 
 | Event | Parameters and interpretation |
 | --- | --- |
-| `site_visited` | `quiz`, `language`. The daily homepage reports `gk`. A match link, topic page or friend setup page reports the selected match quiz. |
+| `site_visited` | `quiz`, `language`. The daily homepage reports `bollywood`. A match link, topic page or friend setup page reports the selected match quiz. |
 | `quiz_selected` | `previous_quiz`, `quiz`, `language`. Counts manual changes. |
-| `play_clicked` | Play fields. `entry_point` is `home`, `queue`, `friend` or `replay`. The Big Ten starts at home with `mode=daily`, `quiz=gk` and `is_open_match=false`. |
+| `play_clicked` | Play fields. `entry_point` is `home`, `queue`, `friend` or `replay`. The Big Ten starts at home with `mode=daily`, `quiz=bollywood` and `is_open_match=false`. An India edition saved before rollout keeps `quiz=gk` through its last completion and share. |
 | `search_started` | Search fields plus `is_queued`. Only public live searches. |
 | `search_cancelled` | Search fields plus `wait_ms`. |
 | `match_started` | Match fields. A live search adds `wait_ms`, including the automatic switch to `mode=bot` and `entry_point=queue`. |
@@ -55,7 +55,7 @@ For repeated plays use **Totals** in [Funnels](https://docs.mixpanel.com/docs/re
 
 | Question | Measurement |
 | --- | --- |
-| Which games are most popular? | Compare totals and unique players for `match_started` by `quiz` and `mode`. Compare `starting_quiz` with `quiz` for switches. `gk` means India Trivia, including The Big Ten for `mode = daily`. Bollywood uses `bollywood`. `quiz_selected` counts manual changes only. |
+| Which games are most popular? | Compare totals and unique players for `match_started` by `quiz` and `mode`. Compare `starting_quiz` with `quiz` for switches. `gk` means India Trivia. Filter `quiz=bollywood` and `mode=daily` for the new Big Ten. Use `mode=live` or `mode=bot` for head-to-head games. `quiz_selected` counts manual changes only. |
 | Which controls attract clicks? | Break down `play_clicked` by `entry_point`, `mode` and `is_open_match`. Compare header and home preview for `rankings_viewed`, and header and footer for `rules_viewed`. |
 | How often do people choose a bot? | On `play_clicked` filtered to `entry_point = home` and `mode` in live or bot, divide bot clicks by all clicks. For the share of actual bot games, divide bot starts by all `match_started` events. |
 | Do more people finish a game after searching? | Compare `search_started` → `match_completed` before and after the 15-second fallback. Hold `attempt_id` constant and break down completions by `mode`. Check live starts separately to spot any loss of live pairings. |

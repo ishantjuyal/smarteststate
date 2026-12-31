@@ -75,6 +75,10 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
   const request = useRef<AbortController | null>(null)
   const l = (en: string, hi: string) => (lang === 'hi' ? hi : en)
   const label = l('The Big Ten', 'द बिग टेन')
+  // An India edition already started before the switch stays live until midnight IST.
+  const quiz = data?.quiz ?? 'bollywood'
+  const film = quiz === 'bollywood'
+  const editionLabel = film ? l('The Big Ten · Bollywood', 'द बिग टेन · बॉलीवुड') : label
   const correct = data?.results.filter(Boolean).length ?? 0
   const done = data?.phase === 'done'
   const date = data && editionDate(data.day, lang)
@@ -156,7 +160,7 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
     setRolled(false)
     setPrevious(undefined)
     if (done) return onActive(true)
-    if (data.phase === 'new') gameAnalytics?.dailyEvent(data.day, lang)
+    if (data.phase === 'new') gameAnalytics?.dailyEvent(data.day, lang, undefined, quiz)
     void load({ type: 'start', day: data.day })
   }
   function choose(choice: number) {
@@ -186,7 +190,7 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
   }
   function share() {
     track('share_clicked', lang, 'daily')
-    trackEvent('share_clicked', { quiz: 'gk', language: lang, mode: 'daily' })
+    trackEvent('share_clicked', { quiz, language: lang, mode: 'daily' })
     setSharing(true)
   }
   const streak = (
@@ -218,7 +222,9 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
           <div className="daily-kicker">
             <span>
               <CalendarDays />
-              {l('Daily GK quiz', 'डेली जीके क्विज़')}
+              {film
+                ? l('Daily Bollywood quiz', 'डेली बॉलीवुड क्विज़')
+                : l('Daily GK quiz', 'डेली जीके क्विज़')}
             </span>
             {date && <time dateTime={data?.day}>{date}</time>}
           </div>
@@ -234,7 +240,9 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
                   `You scored ${correct}/10 today. ${dailyTitle(correct, lang)}!`,
                   `आज आपका स्कोर ${correct}/10 है। ${dailyTitle(correct, lang)}!`,
                 )
-              : l('10 India trivia questions. One shot a day.', 'भारत के बारे में 10 सवाल। रोज़ एक मौका।')}
+              : film
+                ? l('10 questions. How filmy are you?', '10 सवाल। आप कितने फ़िल्मी हैं?')
+                : l('10 India trivia questions. One shot a day.', 'भारत के बारे में 10 सवाल। रोज़ एक मौका।')}
           </p>
           {(rolled || (expired && expired !== data?.day)) && (
             <p className="daily-rollover" role="status">
@@ -271,7 +279,7 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
     return (
       <section className="panel center daily-finish">
         <div className="eyebrow">
-          {label} · {date}
+          {editionLabel} · {date}
         </div>
         <h2>{dailyTitle(correct, lang)}</h2>
         <strong className="daily-score">
@@ -307,7 +315,7 @@ export function DailyChallenge({ saveProfile, lang, ready, active, onActive }: P
         <div className="daily-meta">{timer}</div>
         {sharing && (
           <Dialog title={l('Share your score', 'अपना स्कोर शेयर करें')} onClose={() => setSharing(false)}>
-            <ShareCard quiz="gk" lang={lang} label={label} correct={correct} daily={data} />
+            <ShareCard quiz={quiz} lang={lang} label={editionLabel} correct={correct} daily={data} />
           </Dialog>
         )}
       </section>

@@ -7,13 +7,18 @@ import { dailyDeck, type Card } from './questions.js'
 
 type State = {
   mode: 'daily'
-  quiz: 'gk'
+  quiz: 'gk' | 'bollywood'
   phase: 'playing' | 'done'
   begin: number
   picks: number[]
   results: boolean[]
   streak: number
 }
+
+// A shared India edition that started before the switch stays open until
+// midnight, even for players opening the app for the first time today.
+const editionQuiz = (firstId: string): State['quiz'] =>
+  firstId.startsWith('bollywood.') ? 'bollywood' : 'gk'
 
 export function parseDaily(body: string): DailyAction | undefined {
   let a
@@ -45,12 +50,13 @@ async function edition(db: PoolClient, day: string) {
       .rows[0]?.deck
   const saved = await read()
   if (saved) return saved
-  const recent = await db.query<{ id: string }>(
+  const history = await db.query<{ id: string }>(
     `select card->>'id' id from championship.daily_editions, jsonb_array_elements(deck) card
-     where day >= $1::date-7 and day < $1`,
+     where day < $1 and card->>'id' like 'bollywood.%'
+     group by 1 order by max(day) desc`,
     [day],
   )
-  const cards = dailyDeck(recent.rows.map((r) => r.id))
+  const cards = dailyDeck(history.rows.map((r) => r.id))
   const inserted = await db.query(
     'insert into championship.daily_editions (day,deck) values ($1,$2) on conflict (day) do nothing',
     [day, JSON.stringify(cards)],
@@ -74,19 +80,29 @@ export function playDaily(player: string, action: DailyAction) {
     let match = row?.today ? row : undefined
     const view = (state?: State): DailyView => ({
       day,
+      quiz: state?.quiz ?? 'bollywood',
       results: state?.results ?? [],
       phase: state?.phase ?? 'new',
       streak: state?.streak ?? previous,
     })
-    if (!current || match?.state.phase === 'done') return view(match?.state)
-    if (!match && action.type !== 'start') return view()
+    if (!current || match?.state.phase === 'done' || (!match && action.type !== 'start')) {
+      const summary = view(match?.state)
+      if (!match) {
+        const saved = await db.query<{ first: string }>(
+          "select deck->0->>'id' as first from championship.daily_editions where day=$1",
+          [day],
+        )
+        if (saved.rows[0]) summary.quiz = editionQuiz(saved.rows[0].first)
+      }
+      return summary
+    }
 
     const cards = await edition(db, day)
     let started = false
     if (!match) {
       const state: State = {
         mode: 'daily',
-        quiz: 'gk',
+        quiz: editionQuiz(cards[0].id),
         phase: 'playing',
         begin: time,
         picks: [],
@@ -124,8 +140,8 @@ export function playDaily(player: string, action: DailyAction) {
         result.duration = Math.max(0, time - state.begin)
         await db.query(
           `insert into championship.results(match_id, player, season, day, ranked, outcome, maths, gk, logic, quiz, attempts)
-           values ($1,$2,$3,$4,false,0,0,$5,0,'gk',$6)`,
-          [id, player, season, day, state.results.filter(Boolean).length, dailyCount],
+           values ($1,$2,$3,$4,false,0,0,$5,0,$6,$7)`,
+          [id, player, season, day, state.results.filter(Boolean).length, state.quiz, dailyCount],
         )
         await db.query("select pg_notify('championship_daily','done')")
       }

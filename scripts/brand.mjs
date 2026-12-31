@@ -102,7 +102,7 @@ try {
     <header>${wordmark}<b>INDIA TRIVIA</b></header>
     <div><small>ANSWER C</small><h1>Chandigarh.</h1></div>
     <img class="mascot" src="${mascot}">
-    <div><h2>One down. Up for ten?</h2><p>Play The Big Ten, our daily India quiz.<br>Send your score to the group chat.</p></div>
+    <div><h2>One down. Up for ten?</h2><p>Play The Big Ten, our daily Bollywood quiz.<br>Send your score to the group chat.</p></div>
     <div class="stamp">Play at bigheadquiz.com &nbsp; →</div>
   </main>`,
   )

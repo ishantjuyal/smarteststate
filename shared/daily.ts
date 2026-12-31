@@ -8,6 +8,7 @@ export type DailyAction =
 
 export type DailySummary = {
   day: string
+  quiz?: 'gk' | 'bollywood'
   streak: number
   results: boolean[]
   phase: 'new' | 'playing' | 'done'

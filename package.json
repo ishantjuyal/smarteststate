@@ -20,6 +20,8 @@
     "typecheck": "tsc --noEmit",
     "load": "tsx scripts/load.ts",
     "test:ui": "npm run build:server && node --import tsx --test tests/*.browser.ts",
+    "questions:review": "node --import tsx scripts/bollywood-review.ts review",
+    "questions:approve": "node --import tsx scripts/bollywood-review.ts approve",
     "format": "prettier -w \"server/src/*.ts\" \"api/*.ts\" \"gateway/*.ts\" \"tests/*.ts\" \"scripts/*.{mjs,ts}\" \"web/src/*.{tsx,ts,css}\" web/vite.config.ts \"shared/*.ts\"",
     "build:web": "tsc -p web/tsconfig.json --noEmit && vite build web",
     "build:server": "tsc -p server",

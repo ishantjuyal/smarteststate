@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bollywood } from '../server/src/bollywood.js'
 import { dailyDeck, deck, factCard, recentLimit } from '../server/src/questions.js'
+import { dailyCount } from '../shared/daily.js'
 import { durations, isQuiz } from '../shared/game.js'
 
 const ids = new Set(bollywood.map((q) => q.id))
@@ -50,6 +51,40 @@ test('Bollywood considers both histories and recycles old questions within their
       histories[i] = [...selected, ...histories[i]].slice(0, recentLimit)
     }
   }
-  const india = [...deck([], [], 'gk'), ...dailyDeck([])]
+  const india = deck([], [], 'gk')
   assert.ok(india.every((card) => card.category === 'gk' && !ids.has(card.id)))
+})
+
+test('The Big Ten can run on Bollywood alone, with a week between repeats even after the bank runs out', () => {
+  let history: string[] = []
+  for (let day = 0; day < 30; day++) {
+    const cards = dailyDeck(history, [])
+    const selected = cards.map((card) => card.id)
+    assert.equal(new Set(selected).size, dailyCount)
+    assert.equal(cards.filter((card) => card.level === 'E').length, 6)
+    assert.equal(cards.filter((card) => card.level === 'M').length, 4)
+    assert.ok(selected.every((id) => ids.has(id) && !history.slice(0, 7 * dailyCount).includes(id)))
+    if (day < 9) assert.ok(selected.every((id) => !history.includes(id)))
+    if (day === 0) assert.ok(new Set(cards.map((card) => card.en.topic)).size >= 6)
+    history = [...new Set([...selected, ...history])]
+  }
+})
+
+test('A reviewed batch supplies seven whole editions before falling back to unused match questions', () => {
+  const approved = [
+    ...bollywood.filter((f) => f.level === 'E').slice(0, 42),
+    ...bollywood.filter((f) => f.level === 'M').slice(0, 28),
+  ].map((f) => ({ ...f, id: 'bollywood.reviewed.' + f.id }))
+  const pending = new Set(approved.map((f) => f.id))
+  let history: string[] = []
+  for (let day = 0; day < 7; day++) {
+    const cards = dailyDeck(history, approved)
+    assert.equal(cards.length, dailyCount)
+    for (const card of cards) assert.ok(pending.delete(card.id))
+    history = [...cards.map((card) => card.id), ...history]
+  }
+  assert.equal(pending.size, 0)
+  assert.ok(dailyDeck(history, approved).every((card) => ids.has(card.id)))
+  const partial = dailyDeck([], approved.slice(0, 2))
+  assert.equal(partial.filter((card) => ids.has(card.id)).length, 8)
 })

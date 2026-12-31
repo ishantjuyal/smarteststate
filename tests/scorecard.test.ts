@@ -27,7 +27,7 @@ test('Sprint shares use a one-minute total without a five-question limit', () =>
   assert.equal(hi.url, 'https://quiz.test/?ref=match&quiz=sprint')
 })
 
-test('The Big Ten shares only the challenge name, score and grid before the link', () => {
+test('The Big Ten keeps pre-switch India results shareable as India trivia', () => {
   const card = scorecard(
     {
       quiz: 'gk',
@@ -35,6 +35,7 @@ test('The Big Ten shares only the challenge name, score and grid before the link
       lang: 'en',
       correct: 8,
       daily: {
+        quiz: 'gk',
         day: '2026-12-26',
         streak: 7,
         phase: 'done',
@@ -49,4 +50,29 @@ test('The Big Ten shares only the challenge name, score and grid before the link
   )
   assert.equal(card.text, "Today's Big Head Club Challenge\n8/10\n🟩🟩⬜🟩🟩\n🟩🟩🟩🟩⬜")
   assert.equal(card.url, 'https://quiz.test/?ref=match&quiz=gk&daily=2026-12-26')
+})
+
+test('Bollywood daily shares identify the quiz in both languages without giving away answers', () => {
+  for (const lang of ['en', 'hi'] as const) {
+    const card = scorecard(
+      {
+        quiz: 'bollywood',
+        label: lang === 'hi' ? 'द बिग टेन · बॉलीवुड' : 'The Big Ten · Bollywood',
+        lang,
+        correct: 8,
+        daily: {
+          quiz: 'bollywood',
+          day: '2026-12-31',
+          streak: 2,
+          phase: 'done',
+          results: [true, true, false, true, true, true, true, true, true, false],
+        },
+      },
+      'https://quiz.test',
+    )
+    const challenge =
+      lang === 'hi' ? 'आज का Big Head Club चैलेंज · बॉलीवुड' : "Today's Big Head Club Challenge · Bollywood"
+    assert.equal(card.text, challenge + '\n8/10\n🟩🟩⬜🟩🟩\n🟩🟩🟩🟩⬜')
+    assert.equal(card.url, 'https://quiz.test/?ref=match&quiz=bollywood&daily=2026-12-31')
+  }
 })

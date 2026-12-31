@@ -4,11 +4,11 @@ Measure success by how many people arrive from search and finish a game. A visit
 
 ## What players look for
 
-These English phrases appeared in a sample of [Google autocomplete](https://support.google.com/websearch/answer/7368877?hl=en) for India (`gl=in`, `hl=en`). Suggestions vary by place and time. They give us language to test. They do not measure monthly volume, competition or this site's traffic.
+Except for the new homepage target, these English phrases appeared in a sample of [Google autocomplete](https://support.google.com/websearch/answer/7368877?hl=en) for India (`gl=in`, `hl=en`). Suggestions vary by place and time. They give us language to test. They do not measure monthly volume, competition or this site's traffic.
 
 | Search phrase | Public path | What the visitor gets |
 | --- | --- | --- |
-| daily GK quiz, daily general knowledge quiz | `/` | The Big Ten, ten India questions and a daily streak |
+| daily Bollywood quiz (new target to test) | `/` | The Big Ten, ten Hindi film questions and a daily streak |
 | India GK quiz online, India GK quiz with answers | `/india-gk-quiz` | A five-question match and ten independent questions with sources |
 | Bollywood quiz online, Bollywood quiz questions with answers, Bollywood quiz for parties | `/bollywood-quiz` | A film match and ten read-aloud movie clues |
 | play quiz online with friends, quiz with friends online | `/quiz-with-friends` | A two-player setup, private link and instructions |

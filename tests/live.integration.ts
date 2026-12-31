@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { calendar } from '../server/src/engine.js'
+import { facts } from '../server/src/india.js'
+import { factCard, type Card } from '../server/src/questions.js'
 import { dailyCount, type DailyView } from '../shared/daily.js'
 import type { FriendAction, FriendResponse } from '../shared/friends.js'
 import { readFileSync } from 'node:fs'
@@ -93,7 +95,55 @@ test('Online count includes browsing sessions across hosts without duplicating g
   }
 })
 
-test('One shared daily edition, resume, duplicate answers, streaks and one unranked finish', async () => {
+const postDaily = (port: number, cookie: string, data: unknown) =>
+  fetch('http://127.0.0.1:' + port + '/api/daily', {
+    method: 'POST',
+    headers: { cookie, origin },
+    body: JSON.stringify(data),
+  })
+
+async function requestDaily(port: number, cookie: string, data: unknown) {
+  const res = await postDaily(port, cookie, data)
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('cache-control')!, /no-store/)
+  return (await res.json()).daily as DailyView
+}
+
+test('An India edition saved before the switch remains playable and correctly labelled', async () => {
+  const {
+    db,
+    ports: [one, two],
+    stop,
+  } = await fixture()
+  try {
+    const cookie = await login(one)
+    const status = { type: 'status' }
+    const { day } = await requestDaily(one, cookie, status)
+    const cards = facts.slice(0, dailyCount).map(factCard)
+    await db.query('insert into championship.daily_editions(day,deck) values($1,$2)', [
+      day,
+      JSON.stringify(cards),
+    ])
+    assert.equal((await requestDaily(two, cookie, status)).quiz, 'gk')
+    const start = { type: 'start', day }
+    let current = await requestDaily(one, cookie, start)
+    for (const [index, card] of cards.entries()) {
+      assert.equal(current.quiz, 'gk')
+      assert.equal(current.question?.stem, card.en.stem)
+      current = await requestDaily(two, cookie, { type: 'answer', day, index, choice: card.answer })
+      if (index === 0) current = await requestDaily(one, cookie, start)
+    }
+    assert.equal(current.completed, true)
+    assert.equal((await requestDaily(one, cookie, status)).quiz, 'gk')
+    assert.deepEqual((await db.query('select quiz,gk from championship.results')).rows, [
+      { quiz: 'gk', gk: 10 },
+    ])
+  } finally {
+    await stop()
+  }
+})
+
+test('One shared Bollywood daily edition, resume, duplicate answers, streaks and one unranked finish', async () => {
   const {
     db,
     ports: [one, two],
@@ -102,39 +152,30 @@ test('One shared daily edition, resume, duplicate answers, streaks and one unran
   try {
     const a = await login(one)
     const b = await login(two)
-    const post = (port: number, cookie: string, data: unknown) =>
-      fetch('http://127.0.0.1:' + port + '/api/daily', {
-        method: 'POST',
-        headers: { cookie, origin },
-        body: JSON.stringify(data),
-      })
-    async function request(port: number, cookie: string, data: unknown) {
-      const res = await post(port, cookie, data)
-      assert.equal(res.status, 200)
-      assert.match(res.headers.get('cache-control')!, /no-store/)
-      return (await res.json()).daily as DailyView
-    }
     const status = { type: 'status' }
-    const initial = await request(one, a, status)
+    const initial = await requestDaily(one, a, status)
     const { day } = initial
-    assert.deepEqual(initial, { day, phase: 'new', streak: 0, results: [] })
-    assert.equal((await post(one, '', status)).status, 403)
-    assert.equal((await post(one, a, { type: 'answer', day, index: 0, choice: 4 })).status, 400)
-    assert.deepEqual(await request(two, a, { type: 'start', day: '1999-01-01' }), initial)
+    assert.deepEqual(initial, { day, quiz: 'bollywood', phase: 'new', streak: 0, results: [] })
+    assert.equal((await postDaily(one, '', status)).status, 403)
+    assert.equal((await postDaily(one, a, { type: 'answer', day, index: 0, choice: 4 })).status, 400)
+    assert.deepEqual(await requestDaily(two, a, { type: 'start', day: '1999-01-01' }), initial)
     assert.equal((await db.query('select 1 from championship.daily_editions')).rowCount, 0)
     const start = { type: 'start', day }
     const [first, second, duplicate] = await Promise.all([
-      request(one, a, start),
-      request(two, b, start),
-      request(two, a, start),
+      requestDaily(one, a, start),
+      requestDaily(two, b, start),
+      requestDaily(two, a, start),
     ])
+    assert.equal(first.quiz, 'bollywood')
     assert.equal([first, duplicate].filter((r) => r.started).length, 1)
     assert.equal(second.started, true)
     assert.deepEqual(first.question, second.question)
     assert.deepEqual(first.question, duplicate.question)
     assert.equal((await db.query('select 1 from championship.daily_editions')).rowCount, 1)
-    const deck = (await db.query('select deck from championship.daily_editions')).rows[0].deck
+    const deck = (await db.query<{ deck: Card[] }>('select deck from championship.daily_editions')).rows[0]
+      .deck
     assert.equal(deck.length, 10)
+    assert.ok(deck.every((card) => card.id.startsWith('bollywood.')))
     const player = guestId(a)
     const other = guestId(b)
     // Model an existing streak and a missed day without overriding the server clock.
@@ -155,10 +196,10 @@ test('One shared daily edition, resume, duplicate answers, streaks and one unran
         [randomUUID(), { mode: 'daily', quiz: 'gk', phase: 'done', streak: 3, results: [] }, id, day, age],
       )
     }
-    assert.equal((await request(two, a, status)).streak, 3)
-    assert.equal((await request(one, b, status)).streak, 0)
-    let left = await request(one, a, start)
-    let right = await request(two, b, start)
+    assert.equal((await requestDaily(two, a, status)).streak, 3)
+    assert.equal((await requestDaily(one, b, status)).streak, 0)
+    let left = await requestDaily(one, a, start)
+    let right = await requestDaily(two, b, start)
     for (let i = 0; i < dailyCount; i++) {
       assert.ok(left.question)
       assert.deepEqual(left.question, right.question)
@@ -166,12 +207,12 @@ test('One shared daily edition, resume, duplicate answers, streaks and one unran
       assert.deepEqual(left.question.options, deck[i].en.options)
       assert.doesNotMatch(JSON.stringify(left.question), /"(answer|explanation|source|id)":/)
       const answer = { type: 'answer', day, index: i, choice: deck[i].answer }
-      const results = await Promise.all([request(two, a, answer), request(one, a, answer)])
+      const results = await Promise.all([requestDaily(two, a, answer), requestDaily(one, a, answer)])
       assert.equal(results.filter((v) => v.reveal).length, 1)
       assert.ok(results.every((v) => v.results.length === i + 1))
       assert.equal(results.filter((v) => v.completed).length, i === dailyCount - 1 ? 1 : 0)
-      right = await request(two, b, { ...answer, choice: (answer.choice + 1) % 4 })
-      left = await request(one, a, start)
+      right = await requestDaily(two, b, { ...answer, choice: (answer.choice + 1) % 4 })
+      left = await requestDaily(one, a, start)
       assert.equal(left.started, undefined)
       assert.equal(left.completed, undefined)
       assert.equal(left.results[i], true)
@@ -181,11 +222,12 @@ test('One shared daily edition, resume, duplicate answers, streaks and one unran
     assert.equal(right.streak, 1)
     assert.equal(left.phase, 'done')
     assert.equal(left.question, undefined)
-    assert.deepEqual(await request(two, a, status), left)
-    const scores = await db.query('select team,ranked,gk,attempts from championship.results order by gk')
+    assert.equal(left.quiz, 'bollywood')
+    assert.deepEqual(await requestDaily(two, a, status), left)
+    const scores = await db.query('select team,ranked,gk,quiz,attempts from championship.results order by gk')
     assert.deepEqual(scores.rows, [
-      { team: null, ranked: false, gk: 0, attempts: 10 },
-      { team: null, ranked: false, gk: 10, attempts: 10 },
+      { team: null, ranked: false, gk: 0, quiz: 'bollywood', attempts: 10 },
+      { team: null, ranked: false, gk: 10, quiz: 'bollywood', attempts: 10 },
     ])
     assert.deepEqual((await standings(one, a)).rows, [])
     const home = (await openClient(one, a).act({ type: 'sync' })).view
