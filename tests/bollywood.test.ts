@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bollywood } from '../server/src/bollywood.js'
-import { dailyDeck, deck, factCard, recentLimit } from '../server/src/questions.js'
+import { dailyDeck, dailyMatchIds, deck, factCard, recentLimit } from '../server/src/questions.js'
 import { dailyCount } from '../shared/daily.js'
 import { durations, isQuiz } from '../shared/game.js'
 
@@ -9,9 +9,10 @@ const ids = new Set(bollywood.map((q) => q.id))
 
 test('Bollywood questions have unique prompts, source pages and four distinct choices', () => {
   assert.ok(isQuiz('bollywood'))
-  assert.ok(bollywood.length >= 100)
+  assert.ok(bollywood.length >= 120)
   assert.equal(ids.size, bollywood.length)
-  assert.equal(new Set(bollywood.map((q) => q.stem)).size, bollywood.length)
+  const prompts = bollywood.map((q) => q.stem.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''))
+  assert.equal(new Set(prompts).size, bollywood.length)
   assert.equal(new Set(bollywood.map((q) => q.source)).size, bollywood.length)
   for (const fact of bollywood) {
     const card = factCard(fact)
@@ -25,9 +26,9 @@ test('Bollywood questions have unique prompts, source pages and four distinct ch
   }
 })
 
-test('A new player can complete 22 Bollywood matches before seeing a question twice', () => {
+test('A new player can complete 24 Bollywood matches before seeing a question twice', () => {
   const recent: string[] = []
-  for (let game = 0; game < 22; game++) {
+  for (let game = 0; game < 24; game++) {
     const cards = deck(recent, [], 'bollywood')
     assert.match(cards.map((card) => card.level).join(''), /^EME[MH]E$/)
     for (const { id } of cards) {
@@ -64,7 +65,7 @@ test('The Big Ten can run on Bollywood alone, with a week between repeats even a
     assert.equal(cards.filter((card) => card.level === 'E').length, 6)
     assert.equal(cards.filter((card) => card.level === 'M').length, 4)
     assert.ok(selected.every((id) => ids.has(id) && !history.slice(0, 7 * dailyCount).includes(id)))
-    if (day < 9) assert.ok(selected.every((id) => !history.includes(id)))
+    if (day < 10) assert.ok(selected.every((id) => !history.includes(id)))
     if (day === 0) assert.ok(new Set(cards.map((card) => card.en.topic)).size >= 6)
     history = [...new Set([...selected, ...history])]
   }
@@ -87,4 +88,8 @@ test('A reviewed batch supplies seven whole editions before falling back to unus
   assert.ok(dailyDeck(history, approved).every((card) => ids.has(card.id)))
   const partial = dailyDeck([], approved.slice(0, 2))
   assert.equal(partial.filter((card) => ids.has(card.id)).length, 8)
+  assert.deepEqual(
+    dailyMatchIds(partial),
+    partial.filter((card) => ids.has(card.id)).map((card) => card.id),
+  )
 })

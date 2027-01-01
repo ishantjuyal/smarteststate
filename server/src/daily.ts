@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg'
 import { dailyCount, type DailyAction, type DailyView } from '../../shared/daily.js'
 import { tx } from './db.js'
 import { calendar, now } from './engine.js'
-import { dailyDeck, type Card } from './questions.js'
+import { dailyDeck, dailyMatchIds, recentLimit, type Card } from './questions.js'
 
 type State = {
   mode: 'daily'
@@ -143,6 +143,13 @@ export function playDaily(player: string, action: DailyAction) {
            values ($1,$2,$3,$4,false,0,0,$5,0,$6,$7)`,
           [id, player, season, day, state.results.filter(Boolean).length, state.quiz, dailyCount],
         )
+        const recent = dailyMatchIds(cards)
+        if (recent.length) {
+          await db.query(
+            `update championship.guests set recent=($2::text[] || recent)[1:${recentLimit}] where id=$1`,
+            [player, recent],
+          )
+        }
         await db.query("select pg_notify('championship_daily','done')")
       }
       await db.query(

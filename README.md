@@ -85,9 +85,11 @@ For an optional load test, run `npm run load -- 1000` or `npm run load -- 10000`
 
 ### Question banks and Chip
 
-[India Trivia](server/src/india.ts) and the [starter bank](server/content/questions.json) supply 530 India questions. [Bollywood](server/src/bollywood.ts) adds 110 film questions. [Mental Maths](server/src/problems.ts) and the starter bank supply 11,459 maths problems. [Maths Sprint](server/src/sprint.ts) generates 74,624 variants and extends a shared sequence in blocks of 12. Counts exclude shuffled answer choices.
+[India Trivia](server/src/india.ts) and the [starter bank](server/content/questions.json) supply 530 India questions. [Bollywood](server/src/bollywood.ts) adds 120 film questions. [Mental Maths](server/src/problems.ts) and the starter bank supply 11,459 maths problems. [Maths Sprint](server/src/sprint.ts) generates 74,624 variants and extends a shared sequence in blocks of 12. Counts exclude shuffled answer choices.
 
 [Question selection](server/src/questions.ts) considers up to 500 recently played prompts per guest when starting a match. Trivia draws reuse the least recently seen questions when a difficulty runs out. [The Big Ten](server/src/daily.ts) saves a shared Bollywood edition on the first start each day. Each edition has six easy and four medium questions. Unused [approved daily questions](server/content/daily-bollywood.json) come first, followed by the Bollywood match bank and then older questions outside the most recent seven editions. Saved India editions remain playable until midnight IST. See the [weekly review workflow](docs/bollywood-review.md) to check and approve new questions.
+
+Finishing the daily adds any questions drawn from the match bank to the player's recent history. That keeps those questions out of the next match without using history slots for daily-only questions.
 
 Chip picks an answer and simulated response time before seeing your choice. Its chance of a correct answer is 70% on easy questions, 50% on medium and 30% on hard. In Sprint it advances on its own clock.
 

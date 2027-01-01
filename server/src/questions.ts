@@ -37,6 +37,13 @@ const knowledge = [
     })),
 ]
 const topicById = new Map([...knowledge, ...bollywood].map((f) => [f.id, f.topic]))
+
+// Reviewed daily-only cards cannot appear in a match. Keep the limited
+// match history for questions that can actually be drawn again.
+export function dailyMatchIds(cards: Card[]) {
+  return cards.map((card) => card.id).filter((id) => topicById.has(id))
+}
+
 function pick<T>(list: T[]) {
   return list[randomInt(list.length)]
 }

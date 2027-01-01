@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { calendar } from '../server/src/engine.js'
 import { facts } from '../server/src/india.js'
+import { bollywood } from '../server/src/bollywood.js'
 import { factCard, type Card } from '../server/src/questions.js'
 import { dailyCount, type DailyView } from '../shared/daily.js'
 import type { FriendAction, FriendResponse } from '../shared/friends.js'
@@ -235,6 +236,20 @@ test('One shared Bollywood daily edition, resume, duplicate answers, streaks and
     assert.equal(home.profile.played, 0)
     assert.equal(home.profile.totalPoints, 0)
     await waitForGameTotal(two, b, 4)
+
+    // Concurrent answers and reopening the result must record the shared
+    // questions just once, before the next match is dealt on either host.
+    const shared = deck.map((card) => card.id).filter((id) => bollywood.some((fact) => fact.id === id))
+    const history = await db.query('select recent from championship.guests where id=$1', [player])
+    assert.deepEqual(history.rows[0].recent, shared)
+    const next = (await openClient(two, a).act({ type: 'join', mode: 'bot', lang: 'en' })).view
+    assert.ok(next?.phase === 'paired')
+    assert.equal(next.quiz, 'bollywood')
+    const followup = await db.query<{ deck: Card[] }>('select deck from championship.matches where id=$1', [
+      next.id,
+    ])
+    assert.equal(followup.rows[0].deck.length, 5)
+    assert.ok(followup.rows[0].deck.every((card) => !shared.includes(card.id)))
   } finally {
     await stop()
   }

@@ -12,14 +12,15 @@ function film(
   correct: string,
   alternatives: [string, string, string],
   explanation: string,
-) {
-  const key = page
+  // Supply a film slug for sources whose URLs end in an opaque article or catalogue ID.
+  key = page
     .split('/')
     .filter(Boolean)
     .at(-1)!
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/-$/, '')
+    .replace(/-$/, ''),
+) {
   bollywood.push({
     id: 'bollywood.' + key,
     level,
@@ -1029,4 +1030,97 @@ film(
   'Psychologist',
   ['Photographer', 'Film director', 'Architect'],
   'He plays a psychologist who helps a young cinematographer rethink her life.',
+)
+film(
+  'https://www.hindustantimes.com/bollywood/30-years-of-maine-pyar-kiya-bhagyashree-thanks-salman-khan-and-fans-for-the-love-check-out-7-lesser-known-facts/story-ipEkkboIsfG79LOF7W2TEJ.html',
+  'E',
+  'plot',
+  'Which bird carries love letters between Prem and Suman in Maine Pyar Kiya?',
+  'Pigeon',
+  ['Parrot', 'Myna', 'Sparrow'],
+  'Their winged messenger is a white pigeon named Handsome.',
+  'maine-pyar-kiya',
+)
+film(
+  yrf + 'detective-byomkesh-bakshy',
+  'M',
+  'location',
+  'Which decade does Detective Byomkesh Bakshy! recreate in Calcutta?',
+  '1940s',
+  ['1920s', '1930s', '1950s'],
+  'The young detective takes on his first case in Calcutta during World War II.',
+)
+film(
+  wiki + 'Chandu_Champion',
+  'E',
+  'sport',
+  'In Chandu Champion, which sport earns Murlikant Petkar a Paralympic gold medal?',
+  'Swimming',
+  ['Archery', 'Table tennis', 'Weightlifting'],
+  'Petkar wins the 50-metre freestyle at the 1972 Paralympics.',
+)
+film(
+  yrf + 'mere-dad-ki-maruti',
+  'E',
+  'character',
+  'In Mere Dad Ki Maruti, who was supposed to receive the car Sameer loses?',
+  'His sister',
+  ['His mother', 'His girlfriend', 'His brother'],
+  'Sameer borrows the car for a date. His father bought it for his sister’s wedding.',
+)
+film(
+  excel + 'luck-by-chance-2/',
+  'M',
+  'director',
+  'Who directed Farhan Akhtar and Konkona Sen Sharma in Luck by Chance?',
+  'Zoya Akhtar',
+  ['Reema Kagti', 'Nitya Mehra', 'Kiran Rao'],
+  'Zoya Akhtar directed the film. Farhan also co-produced it with Ritesh Sidhwani.',
+)
+film(
+  'https://www.netflix.com/title/80097687',
+  'E',
+  'location',
+  'In Airlift, which country does Akshay Kumar’s character help Indians escape from?',
+  'Kuwait',
+  ['Libya', 'Yemen', 'Lebanon'],
+  'He plays an Indian businessman living in Kuwait when Iraq invades in 1990.',
+  'airlift',
+)
+film(
+  yrf + 'ishaqzaade',
+  'M',
+  'music',
+  'Who composed the songs for Ishaqzaade?',
+  'Amit Trivedi',
+  ['Pritam', 'Vishal Bhardwaj', 'Shantanu Moitra'],
+  'Amit Trivedi composed the music for Habib Faisal’s 2012 romance.',
+)
+film(
+  wiki + 'Bhediya_(film)',
+  'E',
+  'plot',
+  'What is Bhaskar sent to build through a forest in Bhediya?',
+  'A road',
+  ['A railway line', 'A power line', 'A pipeline'],
+  'Bhaskar is a road contractor on assignment in Arunachal Pradesh.',
+)
+film(
+  'https://www.berlinale.de/en/2015/programme/201504112.html',
+  'M',
+  'title',
+  'In which film does Pari set out to find Shah Rukh Khan to help her brother see again?',
+  'Dhanak',
+  ['Stanley Ka Dabba', 'I Am Kalam', 'Chillar Party'],
+  'A poster gives Pari the idea that the star can help her younger brother Chotu.',
+  'dhanak',
+)
+film(
+  yrf + 'bank-chor',
+  'E',
+  'cast',
+  'Who plays Champak, the hapless robber in Bank Chor?',
+  'Riteish Deshmukh',
+  ['Vivek Oberoi', 'Arshad Warsi', 'Kunal Kemmu'],
+  'Riteish Deshmukh plays Champak, while Vivek Oberoi plays the CBI officer on his trail.',
 )
