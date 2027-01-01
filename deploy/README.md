@@ -30,6 +30,16 @@ The report is private to the database administrator and reads existing records o
 
 See [metrics.sql](metrics.sql) for a breakdown by mode. To void a reviewed ranked match, run [void-match.sql](void-match.sql) as the migration owner. The update removes both awards from profiles, weekly standings and daily limits. Historical game counts remain intact.
 
+### Live match share
+
+Run [live-match-share.sql](live-match-share.sql) with `npx supabase db query --remote --read-only --file deploy/live-match-share.sql`. The report counts each non-voided head-to-head game once by its finish date in India. Active games require a finish and at least one answer from every human. Games with missing participation and early exits appear separately.
+
+Use **public_live_pct** to compare public live games against all bot games, including both chosen and automatic bots. **human_pct** also includes private friend games and rematches in both the numerator and denominator. A null percentage means there were no qualifying games.
+
+Open challenges launched on January 1, 2027 at approximately 10:46 pm IST. The report uses January 2 as `first_full_day` and sets `mixed_rollout` to true. Rows with a null `day_ist` give pooled baseline and post-launch totals. Today's partial results and the mixed rollout day appear only in the daily rows.
+
+Read `public_change_pp` as the percentage-point change from the pooled baseline. Compare `public_live_per_day` across the two totals as well. It includes zero-game days. Check the [waiting player funnel](../docs/mixpanel.md#open-challenges) to distinguish better matchmaking from changes in the number of players choosing bots.
+
 ## 1. Apply migrations and release the code
 
 Use the migration procedure below before deploying the new server. Include the [daily editions](../supabase/migrations/20261224195312_championship_daily_trivia.sql), [individual players](../supabase/migrations/20261226000100_championship_players.sql) and [activity view](../supabase/migrations/20261226000200_championship_player_stats.sql) migrations in that order. Existing guest rows receive public aliases. Older team results remain in the private ledger and contribute no personal points. Retired Mixed searches close. Drain active matches and release the server and frontend together because the new client and older match workers use different player fields.

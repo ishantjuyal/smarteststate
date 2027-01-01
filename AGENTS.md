@@ -34,6 +34,8 @@ UI events originate in [main.tsx](web/src/main.tsx), [DailyChallenge.tsx](web/sr
 | `match_aborted` | Server reports early termination | Match fields, `had_started`, `leave_requested`, `round` |
 | `share_clicked` | Share result tapped | `quiz`, `mode`, `language` |
 
+Joining from the open challenges list on the home page, a public quiz page or the leaderboard uses `entry_point = open_matches` through the confirmed outcome. The picker's Join button keeps `home` and an alternate during a search keeps `queue`. All three taps use `is_open_match = true`. Displaying or refreshing openings emits no event. Joining never changes the preferred quiz.
+
 Private matches use `mode = live`, `entry_point = friend` and `is_open_match = false`. The invitee taps Accept challenge and the host taps Start match. Rematch and Accept rematch each start a fresh private attempt for the player who tapped. Both players go directly from `play_clicked` to confirmed match events, without search events or `wait_ms`. Opening an invitation, sharing it, waiting, cancelling a rematch, registering and authenticating add no events. Visiting a public topic page or revealing a warm-up answer never counts as a quiz selection or play.
 
 The Big Ten uses `quiz = bollywood` with `mode = daily` and keeps its attempt separate from matches. For an India edition saved before the switch, preserve `quiz = gk` on daily play, start, finish and share. Count only the server's first start and finish for an edition. Reopening a result or resuming the daily never counts as a fresh play. Trivia offers `gk` and `bollywood`. Maths offers `maths` and `sprint`.

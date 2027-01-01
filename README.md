@@ -25,7 +25,9 @@ Bollywood is the default for new players. The picker remembers your last selecti
 | Maths | Mental Maths | 5 problems of increasing difficulty, 25 seconds each | [Play Mental Maths](http://127.0.0.1:5173/?quiz=maths) |
 | Maths | Maths Sprint | As many problems as you can solve in 60 seconds | [Play Maths Sprint](http://127.0.0.1:5173/?quiz=sprint) |
 
-Use **Play live** to find another player or **Play a bot** to start immediately. Each quiz has its own queue. A waiting count means you can try to join an open match. After four seconds the search widens to other skill levels and may offer a player waiting in another quiz. A missed opening leaves your original search in place. You can cancel while searching. If nobody joins within 15 seconds, Chip steps in for a bot match.
+Use **Play live** to find another player or **Play a bot** to start immediately. When someone is waiting, the home page, public quiz pages and leaderboard show open matches across both categories. Tap **Join** beside a quiz to play the longest-waiting eligible opponent. You keep your usual quiz selection.
+
+Each quiz has its own queue. After four seconds the search widens to other skill levels and shows all available alternatives. If someone else takes a spot first, your original search continues. You can cancel while searching. If nobody joins within 15 seconds, Chip steps in for a bot match.
 
 Tap an answer or press **1–4**. In five-question matches both players see the same question and choices. Once both answers are locked or the clock runs out, a two-second explanation appears. Against Chip the reveal starts as soon as you answer. In Sprint both players follow the same sequence at their own pace, with a shared deadline and a three-second pause after a wrong answer. The menus support English and Hindi. Questions, choices and explanations are in English.
 

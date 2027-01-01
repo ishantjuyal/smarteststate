@@ -25,6 +25,7 @@ async function serve(page: Page, deployment: string) {
   const events: Event[] = []
   const requests: string[] = []
   const errors: string[] = []
+  let openMatch = false
   const home = {
     phase: 'home',
     profile: { name: 'private-alias', played: 0, totalPoints: 0, wins: 0, losses: 0, draws: 0 },
@@ -64,10 +65,11 @@ async function serve(page: Page, deployment: string) {
     if (path === '/api/ticket') return route.abort()
     if (path === '/api/action') {
       const action = request.postDataJSON()
+      if (action.type === 'join' || action.type === 'joinOpen') openMatch = action.type === 'joinOpen'
       const match = {
         id: 'private-match',
         quiz: 'gk',
-        mode: 'bot',
+        mode: openMatch ? 'live' : 'bot',
         lang: 'en',
         round: 0,
         choice: null,
@@ -83,7 +85,7 @@ async function serve(page: Page, deployment: string) {
         elapsed: 3000,
         phase: action.type === 'answer' ? 'done' : 'round',
         verdict: 'win',
-        reason: 'bot',
+        reason: openMatch ? 'ranked' : 'bot',
         question: { stem: 'private-question', options: ['private-answer'] },
       }
       const view =
@@ -241,6 +243,37 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     assert.equal(events.at(-1)?.properties.referring_domain, 'www.google.co.in')
     assert.equal(events.filter((e) => e.event === 'site_visited').length, 3)
     assert.doesNotMatch(JSON.stringify(events.at(-1)), /private-|mental-maths-quiz|https?:/)
+
+    // Availability and repeat polls are silent. Only an explicit tap starts an attempt.
+    await page.route('**/api/open', (route) =>
+      route.fulfill({ json: { open: [{ quiz: 'gk', waiting: 2 }] } }),
+    )
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    const list = page.getByRole('region', { name: 'Open challenges' })
+    await list.getByText('2 players waiting').waitFor()
+    const beforeJoin = events.length
+    await Promise.all([
+      page.waitForResponse((r) => r.url() === origin + '/api/open'),
+      page.evaluate(() => window.dispatchEvent(new Event('online'))),
+    ])
+    const completion = sent('match_completed')
+    await list.getByRole('button', { name: 'Join India Trivia' }).click()
+    await page.locator('.answers button').first().click()
+    await completion
+    const joined = events.slice(beforeJoin)
+    assert.deepEqual(
+      joined.map((e) => e.event),
+      ['play_clicked', 'search_started', 'match_started', 'match_completed'],
+    )
+    assert.equal(joined[1].properties.is_queued, false)
+    assert.equal(new Set(joined.map((e) => e.properties.attempt_id)).size, 1)
+    for (const { properties } of joined) {
+      assert.equal(properties.entry_point, 'open_matches')
+      assert.equal(properties.is_open_match, true)
+      assert.equal(properties.quiz, 'gk')
+      assert.equal(properties.mode, 'live')
+    }
+    assert.doesNotMatch(JSON.stringify(joined), /private-|waiting|https?:/)
     assert.deepEqual(errors, [])
 
     for (const deployment of ['preview', 'production']) {

@@ -39,10 +39,63 @@ export function quizName(quiz: Quiz | 'overall', lang: Lang) {
     mixed: l('Mixed', 'मिश्रित'),
   }[quiz]
 }
-export function joinLabel(quiz: Quiz, lang: Lang) {
+function joinLabel(quiz: Quiz, lang: Lang) {
   const label = quizName(quiz, lang)
   return lang === 'hi' ? label + ' खेलें' : 'Join ' + label
 }
+
+export function OpenChallenges({
+  openings,
+  current,
+  lang,
+  disabled,
+  join,
+}: {
+  openings: Opening[]
+  current?: Quiz
+  lang: Lang
+  disabled: boolean
+  join: (target: ActiveQuiz) => void
+}) {
+  const l = labels(lang)
+  const source = current && quizName(current, lang)
+  return (
+    <section
+      className={current ? 'open-offer' : 'open-challenges'}
+      aria-label={l('Open challenges', 'खुले मैच')}
+      aria-live="polite"
+      data-nosnippet=""
+    >
+      {source && <p>{l(`Your ${source} search stays active.`, `${source} में आपकी खोज जारी है।`)}</p>}
+      {openings.map(({ quiz, waiting }) => (
+        <button
+          key={quiz}
+          className="open-quiz"
+          disabled={disabled}
+          aria-label={joinLabel(quiz, lang)}
+          aria-describedby={'waiting-' + quiz}
+          onClick={() => join(quiz)}
+        >
+          <QuizArt quiz={quiz} />
+          <span>
+            {quizName(quiz, lang)}
+            <small id={'waiting-' + quiz}>
+              {l(
+                waiting === 1 ? '1 player waiting' : `${waiting} players waiting`,
+                `${waiting} खिलाड़ी इंतज़ार में`,
+              )}
+            </small>
+          </span>
+          <b>
+            {l('Join', 'खेलें')}
+            <ArrowRight aria-hidden="true" />
+          </b>
+        </button>
+      ))}
+    </section>
+  )
+}
+
 const groups = { trivia: [defaultQuiz, 'gk'], maths: ['maths', 'sprint'] } as const
 export function MatchSetup({
   intro,

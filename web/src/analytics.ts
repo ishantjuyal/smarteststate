@@ -3,7 +3,7 @@ import type { Lang, MatchView, Mode, Quiz } from '../../shared/game'
 type Selection = { quiz: Quiz; language: Lang }
 export type Play = Selection & {
   mode: Mode | 'daily'
-  entry_point: 'home' | 'queue' | 'replay' | 'friend'
+  entry_point: 'home' | 'open_matches' | 'queue' | 'replay' | 'friend'
   is_open_match: boolean
 }
 type Attempt = Play & {

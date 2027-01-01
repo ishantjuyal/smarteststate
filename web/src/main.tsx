@@ -28,8 +28,6 @@ import {
   botFallbackMs,
   matchAwards,
   isQuiz,
-  type Opening,
-  type Quiz,
   type ActiveQuiz,
   type Lang,
   type MatchView,
@@ -46,7 +44,7 @@ import { DailyChallenge } from './DailyChallenge'
 import { Account } from './Account'
 import { FriendChallenge } from './FriendChallenge'
 import { Dialog } from './Dialog'
-import { labels, quizName, joinLabel, PlayerCard, MatchSetup, Standings, Avatar } from './Competition'
+import { labels, quizName, OpenChallenges, PlayerCard, MatchSetup, Standings, Avatar } from './Competition'
 import { Explore, TopicGuide, TopicIntro, Breadcrumb } from './Explore'
 import { siteName, type Topic } from './pages'
 
@@ -488,34 +486,6 @@ function Game({
     </div>
   )
 }
-function OpenOffer({
-  opening,
-  current,
-  lang,
-  disabled,
-  join,
-}: {
-  opening: Opening
-  current: Quiz
-  lang: Lang
-  disabled: boolean
-  join: (target: ActiveQuiz) => void
-}) {
-  const l = labels(lang)
-  const target = quizName(opening.quiz, lang)
-  const source = quizName(current, lang)
-  return (
-    <div className="open-offer">
-      <strong role="status">
-        {l(`${opening.waiting} waiting in ${target}`, `${target} में ${opening.waiting} इंतज़ार में`)}
-      </strong>
-      <p>{l(`Your ${source} search stays active.`, `${source} में आपकी खोज जारी है।`)}</p>
-      <button className="primary" disabled={disabled} onClick={() => join(opening.quiz)}>
-        {joinLabel(opening.quiz, lang)}
-      </button>
-    </div>
-  )
-}
 export function App({
   topic,
   initialQuiz = isQuiz(topic) ? topic : defaultQuiz,
@@ -603,22 +573,20 @@ export function App({
   const home = !v || v.phase === 'home'
   const searching = v?.phase === 'queue'
   const searchingQuiz = (searching && v.quiz) || quiz
+  const browsing = v?.phase === 'home' && (page === 'board' || (page === 'play' && topic !== 'friends'))
   const openings = useOpenMatches(
-    !offline && !modal && (searching || (v?.phase === 'home' && page === 'play' && topic !== 'friends')),
+    !offline && !modal && (searching || browsing),
     searching ? v.since! : 0,
     error === 'filled',
   )
-  const alternate = openings.find((o) => o.quiz !== searchingQuiz)
+  const alternatives = openings.filter((o) => o.quiz !== searchingQuiz)
   const messages: Record<string, string> = {
     filled: searching
       ? l(
           `That spot just filled. Still looking in ${quizName(searchingQuiz, lang)}.`,
           `वह मैच भर गया। ${quizName(searchingQuiz, lang)} में आपकी खोज जारी है।`,
         )
-      : l(
-          'That spot just filled. Tap Play live to start a search.',
-          'वह मैच भर गया। खोज शुरू करने के लिए लाइव खेलें दबाएँ।',
-        ),
+      : l('That spot just filled. Try another match.', 'वह मैच भर गया। कोई और मैच आज़माएँ।'),
     connection: l(
       'Could not connect to the game. Please try again.',
       'मैच से जुड़ नहीं पाए। फिर कोशिश करें।',
@@ -651,12 +619,12 @@ export function App({
       return () => clearTimeout(id)
     }
   }, [notice])
-  function joinOpen(target: ActiveQuiz) {
+  function joinOpen(target: ActiveQuiz, entry_point: 'open_matches' | 'home' | 'queue') {
     gameAnalytics?.play({
       quiz: target,
       language: lang,
       mode: 'live',
-      entry_point: searching ? 'queue' : 'home',
+      entry_point,
       is_open_match: true,
     })
     send({
@@ -763,6 +731,14 @@ export function App({
         </div>
       </header>
       <main className="wrap">
+        {browsing && (
+          <OpenChallenges
+            openings={openings}
+            lang={lang}
+            disabled={!ready || pending}
+            join={(target) => joinOpen(target, 'open_matches')}
+          />
+        )}
         {home ? (
           page === 'board' ? (
             <>
@@ -803,7 +779,9 @@ export function App({
                       disabled={!ready || pending}
                       unavailable={unconfigured}
                       play={(mode) =>
-                        mode === 'live' && openings.some((o) => o.quiz === quiz) ? joinOpen(quiz) : join(mode)
+                        mode === 'live' && openings.some((o) => o.quiz === quiz)
+                          ? joinOpen(quiz, 'home')
+                          : join(mode)
                       }
                     />
                     {topic && <TopicGuide topic={topic} lang={lang} />}
@@ -849,14 +827,13 @@ export function App({
                       />
                       <span>{botFallbackMs / 1000}s</span>
                     </div>
-                    {alternate && elapsed >= offerDelayMs && elapsed < botFallbackMs && (
-                      <OpenOffer
-                        key={alternate.quiz}
-                        opening={alternate}
+                    {alternatives.length > 0 && elapsed >= offerDelayMs && elapsed < botFallbackMs && (
+                      <OpenChallenges
+                        openings={alternatives}
                         current={searchingQuiz}
                         lang={lang}
                         disabled={pending || offline}
-                        join={joinOpen}
+                        join={(target) => joinOpen(target, 'queue')}
                       />
                     )}
                   </>
@@ -964,8 +941,8 @@ export function App({
             <h3>{l('Head-to-head matches', 'आमने-सामने मैच')}</h3>
             <p>
               {l(
-                'Choose Trivia or Maths, then a quiz. Play a bot immediately or find a player. After 15 seconds without a match, a bot steps in. If another quiz opens up, you can switch while waiting.',
-                'ट्रिविया या गणित में क्विज़ चुनें। बॉट से तुरंत खेलें या खिलाड़ी खोजें। 15 सेकंड में कोई न मिला तो बॉट खेलेगा। इंतज़ार में दूसरी क्विज़ भी चुन सकते हैं।',
+                'Tap Join next to a quiz to play someone who’s waiting. Or choose your own quiz and play a bot or search for a player. You can switch to another open match while you wait. After 15 seconds without a match, a bot steps in.',
+                'किसी खिलाड़ी के साथ जुड़ने के लिए उसकी क्विज़ के आगे खेलें दबाएँ। या अपनी क्विज़ चुनकर बॉट से खेलें या खिलाड़ी खोजें। इंतज़ार में दूसरा खुला मैच चुन सकते हैं। 15 सेकंड में कोई न मिला तो बॉट खेलेगा।',
               )}
             </p>
             <p>

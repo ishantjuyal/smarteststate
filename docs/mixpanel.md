@@ -16,7 +16,7 @@ Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and 
 | --- | --- |
 | `site_visited` | `quiz`, `language`. The daily homepage reports `bollywood`. A match link, topic page or friend setup page reports the selected match quiz. |
 | `quiz_selected` | `previous_quiz`, `quiz`, `language`. Counts manual changes in the picker or from a daily result. Choosing the already selected quiz sends no event. The player still chooses how to play before a match attempt starts. |
-| `play_clicked` | Play fields. `entry_point` is `home`, `queue`, `friend` or `replay`. The Big Ten starts at home with `mode=daily`, `quiz=bollywood` and `is_open_match=false`. An India edition saved before rollout keeps `quiz=gk` through its last completion and share. |
+| `play_clicked` | Play fields. `entry_point` is `home`, `open_matches`, `queue`, `friend` or `replay`. The Big Ten starts at home with `mode=daily`, `quiz=bollywood` and `is_open_match=false`. An India edition saved before rollout keeps `quiz=gk` through its last completion and share. |
 | `search_started` | Search fields plus `is_queued`. Only public live searches. |
 | `search_cancelled` | Search fields plus `wait_ms`. |
 | `match_started` | Match fields. A live search adds `wait_ms`, including the automatic switch to `mode=bot` and `entry_point=queue`. |
@@ -25,6 +25,14 @@ Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and 
 | `share_clicked` | `quiz`, `mode`, `language`. Counts the tap, independent of whether someone sent the result. |
 | `rankings_viewed` | `language` and `entry_point` (`header` or `home_preview`). |
 | `rules_viewed` | `language` and `entry_point` (`header` or `footer`). |
+
+### Open challenges
+
+Use the private [live match share report](../deploy/live-match-share.sql) to compare public live games as a percentage of active public live and bot games. Check the number of public games per day alongside the percentage. A fall in deliberate bot play alone can raise the percentage.
+
+For the waiting player's experience, start with `search_started` where `is_queued=true`. Measure the fraction reaching `match_completed` with `mode=live` within ten minutes, holding `attempt_id` constant. Compare against automatic bot starts (`match_started` with `mode=bot`, `entry_point=queue`) and cancellations. Keep instant joiners out of this denominator.
+
+For the joining player, follow `play_clicked` → `search_started` → `match_started` → `match_completed` with `entry_point=open_matches` and the same attempt ID. This covers the open challenges list on the home page, public quiz pages and leaderboard. The existing picker uses `home`. Switching from a search uses `queue` and keeps the first attempt. A filled spot can leave just a click. Seeing the list or refreshing it sends no event, so these counts cannot tell how often another eligible player saw a challenge.
 
 ### Friend matches
 
