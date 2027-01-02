@@ -81,10 +81,6 @@ h2 {
   font: 850 30px/1.08 var(--title);
   letter-spacing: -0.045em;
 }
-:lang(hi) :is(h1, h2, h3) {
-  letter-spacing: 0;
-  line-height: 1.35;
-}
 h3 {
   font-weight: 800;
 }
@@ -573,7 +569,29 @@ textarea {
   gap: 14px;
   text-align: center;
 }
-.share-card img {
+.share-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.share-name input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--purple);
+}
+.share-placeholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow-wrap: anywhere;
+  background: var(--lavender);
+  padding: 18px;
+}
+.share-card img,
+.share-placeholder {
   width: min(100%, 42vh, 365px);
   height: auto;
   border-radius: 14px;

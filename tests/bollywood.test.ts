@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bollywood } from '../server/src/bollywood.js'
-import { dailyDeck, dailyMatchIds, deck, factCard, recentLimit } from '../server/src/questions.js'
+import {
+  approvedDaily,
+  completeEditions,
+  dailyDeck,
+  dailyMatchIds,
+  deck,
+  factCard,
+  recentLimit,
+  releasedFilms,
+} from '../server/src/questions.js'
 import { dailyCount } from '../shared/daily.js'
 import { durations, isQuiz } from '../shared/game.js'
 
@@ -31,6 +40,7 @@ test('A new player can complete 24 Bollywood matches before seeing a question tw
   for (let game = 0; game < 24; game++) {
     const cards = deck(recent, [], 'bollywood')
     assert.match(cards.map((card) => card.level).join(''), /^EME[MH]E$/)
+    assert.ok(cards.every((card) => !card.expert))
     for (const { id } of cards) {
       assert.ok(ids.has(id))
       assert.ok(!recent.includes(id), id)
@@ -56,40 +66,55 @@ test('Bollywood considers both histories and recycles old questions within their
   assert.ok(india.every((card) => card.category === 'gk' && !ids.has(card.id)))
 })
 
-test('The Big Ten can run on Bollywood alone, with a week between repeats even after the bank runs out', () => {
-  let history: string[] = []
-  for (let day = 0; day < 30; day++) {
-    const cards = dailyDeck(history, [])
-    const selected = cards.map((card) => card.id)
-    assert.equal(new Set(selected).size, dailyCount)
-    assert.equal(cards.filter((card) => card.level === 'E').length, 6)
-    assert.equal(cards.filter((card) => card.level === 'M').length, 4)
-    assert.ok(selected.every((id) => ids.has(id) && !history.slice(0, 7 * dailyCount).includes(id)))
-    if (day < 10) assert.ok(selected.every((id) => !history.includes(id)))
-    if (day === 0) assert.ok(new Set(cards.map((card) => card.en.topic)).size >= 6)
-    history = [...new Set([...selected, ...history])]
+test('The Big Ten uses only fresh questions, reserving the final slot for an expert', () => {
+  const used = new Set<string>()
+  const stems = new Set(bollywood.map((q) => q.stem))
+  const editions = completeEditions(approvedDaily)
+  assert.ok(editions >= 28)
+  for (let day = 0; day < editions; day++) {
+    const cards = dailyDeck(used)
+    assert.ok(cards)
+    assert.equal(cards.length, dailyCount)
+    assert.equal(cards.map((card) => (card.expert ? 'X' : card.level)).join(''), 'EEEMMMMHHX')
+    assert.deepEqual(
+      dailyMatchIds(cards),
+      cards.map((c) => c.id),
+    )
+    for (const card of cards) {
+      assert.ok(!ids.has(card.id) && !used.has(card.id), card.id)
+      assert.ok(!stems.has(card.en.stem), card.en.stem)
+      assert.ok(card.en.topic && card.en.explanation)
+      assert.equal(new Set(card.en.options).size, 4)
+      used.add(card.id)
+      stems.add(card.en.stem)
+    }
+  }
+  assert.equal(dailyDeck(used), undefined)
+})
+
+test('A short tier holds the edition for more stock, even with a full match bank', () => {
+  assert.equal(dailyDeck(new Set(), []), undefined)
+  for (const level of ['E', 'M', 'H', 'X']) {
+    assert.equal(completeEditions(approvedDaily.filter((f) => f.level !== level)), 0)
+    const used = new Set(approvedDaily.filter((f) => f.level === level).map((f) => f.id))
+    assert.equal(dailyDeck(used), undefined)
   }
 })
 
-test('A reviewed batch supplies seven whole editions before falling back to unused match questions', () => {
-  const approved = [
-    ...bollywood.filter((f) => f.level === 'E').slice(0, 42),
-    ...bollywood.filter((f) => f.level === 'M').slice(0, 28),
-  ].map((f) => ({ ...f, id: 'bollywood.reviewed.' + f.id }))
-  const pending = new Set(approved.map((f) => f.id))
-  let history: string[] = []
-  for (let day = 0; day < 7; day++) {
-    const cards = dailyDeck(history, approved)
-    assert.equal(cards.length, dailyCount)
-    for (const card of cards) assert.ok(pending.delete(card.id))
-    history = [...cards.map((card) => card.id), ...history]
+test('Closed editions expand matches, respect both histories and keep expert cards on the bot scale', () => {
+  const cards = dailyDeck(new Set())!
+  const closed = new Set(cards.map((c) => c.id))
+  assert.deepEqual(releasedFilms(new Set()), bollywood)
+  const films = releasedFilms(closed)
+  assert.equal(films.length, bollywood.length + dailyCount)
+  assert.equal(films.find((q) => q.id === cards[9].id)?.level, 'H')
+  const fresh = deck([...ids], [], 'bollywood', films)
+  assert.ok(fresh.every((card) => closed.has(card.id) && !card.expert))
+  for (const [a, b] of [
+    [[], [...closed]],
+    [[...closed], []],
+  ]) {
+    assert.ok(deck(a, b, 'bollywood', films).every((card) => ids.has(card.id)))
   }
-  assert.equal(pending.size, 0)
-  assert.ok(dailyDeck(history, approved).every((card) => ids.has(card.id)))
-  const partial = dailyDeck([], approved.slice(0, 2))
-  assert.equal(partial.filter((card) => ids.has(card.id)).length, 8)
-  assert.deepEqual(
-    dailyMatchIds(partial),
-    partial.filter((card) => ids.has(card.id)).map((card) => card.id),
-  )
+  assert.ok(deck([], [], 'gk', films).every((card) => !closed.has(card.id)))
 })

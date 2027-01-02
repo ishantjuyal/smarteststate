@@ -27,6 +27,15 @@ export function sessionAuth(secret: string) {
     signedCookie(id: string) {
       return id + '.' + sign(id)
     },
+    returnCookie(id: string) {
+      return id + '.' + sign('return:' + id)
+    },
+    returningGuest(cookie?: string) {
+      const value = cookie?.match(/(?:^|;\s*)state_return=([^;]*)/)?.[1]
+      if (!value) return
+      const [id, signature, ...rest] = value.split('.')
+      if (!rest.length && validId(id) && equalSecret(signature, sign('return:' + id))) return id
+    },
     fromCookie(cookie?: string) {
       const raw = cookie?.match(/(?:^|;\s*)state_guest=([^;]*)/)?.[1]
       if (!raw) return

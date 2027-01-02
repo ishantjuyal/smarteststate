@@ -1,15 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import type { PoolClient } from 'pg'
 import { dailyCount, type DailyAction, type DailyView } from '../../shared/daily.js'
 import { tx } from './db.js'
 import { calendar, now } from './engine.js'
-import { dailyDeck, dailyMatchIds, recentLimit, type Card } from './questions.js'
+import { dailyUnavailable, edition } from './dailySchedule.js'
+import { dailyMatchIds, recentLimit } from './questions.js'
+import { playerFor } from './accountStore.js'
+import { GameError } from './service.js'
+import { dailyRecord } from './imports.js'
+import { dailyBoard } from './dailyBoard.js'
 
-type State = {
+export type DailyState = {
   mode: 'daily'
   quiz: 'gk' | 'bollywood'
   phase: 'playing' | 'done'
   begin: number
+  // Missing on attempts that predate per-question timing.
+  answerMs?: number
+  openedAt?: number
+  visibleAt?: number
   picks: number[]
   results: boolean[]
   streak: number
@@ -17,7 +25,7 @@ type State = {
 
 // A shared India edition that started before the switch stays open until
 // midnight, even for players opening the app for the first time today.
-const editionQuiz = (firstId: string): State['quiz'] =>
+const editionQuiz = (firstId: string): DailyState['quiz'] =>
   firstId.startsWith('bollywood.') ? 'bollywood' : 'gk'
 
 export function parseDaily(body: string): DailyAction | undefined {
@@ -28,8 +36,11 @@ export function parseDaily(body: string): DailyAction | undefined {
     return
   }
   if (a?.type === 'status') return { type: 'status' }
+  if (a?.type === 'board' && typeof a.previous === 'boolean') return { type: 'board', previous: a.previous }
   if (typeof a?.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(a.day)) return
-  if (a.type === 'start') return { type: 'start', day: a.day }
+  if (a.type === 'start') return { type: 'start', day: a.day, timed: a.timed === true }
+  if ((a.type === 'pause' || a.type === 'visible') && Number.isSafeInteger(a.openedAt) && a.openedAt > 0)
+    return { type: a.type, day: a.day, openedAt: a.openedAt }
   if (
     a.type === 'answer' &&
     Number.isInteger(a.index) &&
@@ -39,52 +50,60 @@ export function parseDaily(body: string): DailyAction | undefined {
     a.choice >= 0 &&
     a.choice < 4
   )
-    return a
+    return { type: 'answer', day: a.day, index: a.index, choice: a.choice }
 }
 
-// Concurrent starts on different servers must all read the winning insert,
-// including the shuffled distractors, even after a restart or a bank update.
-async function edition(db: PoolClient, day: string) {
-  const read = async () =>
-    (await db.query<{ deck: Card[] }>('select deck from championship.daily_editions where day=$1', [day]))
-      .rows[0]?.deck
-  const saved = await read()
-  if (saved) return saved
-  const history = await db.query<{ id: string }>(
-    `select card->>'id' id from championship.daily_editions, jsonb_array_elements(deck) card
-     where day < $1 and card->>'id' like 'bollywood.%'
-     group by 1 order by max(day) desc`,
-    [day],
-  )
-  const cards = dailyDeck(history.rows.map((r) => r.id))
-  const inserted = await db.query(
-    'insert into championship.daily_editions (day,deck) values ($1,$2) on conflict (day) do nothing',
-    [day, JSON.stringify(cards)],
-  )
-  return inserted.rowCount ? cards : read()
+function stopClock(state: DailyState, received: number) {
+  if (state.answerMs === undefined || state.openedAt === undefined) return
+  state.answerMs += Math.max(0, received - (state.visibleAt ?? state.openedAt))
+  delete state.openedAt
+  delete state.visibleAt
 }
 
-export function playDaily(player: string, action: DailyAction) {
+export function playDaily(player: string, action: DailyAction, key: string, received = now()) {
   return tx<DailyView>(async (db) => {
+    // Recheck the session after taking the same lock used for account claims.
+    // A request that started before an import must not modify a claimed guest.
+    await db.query('select id from championship.guests where id=$1 for update', [player])
+    if ((await playerFor(key, db)) !== player) throw new GameError('session')
     const time = now()
     const { day, season } = calendar(time)
-    const current = action.type !== 'status' && action.day === day
-    const status = await db.query<{ id: string; state: State; today: boolean }>(
-      `select id,state,daily_day=$2::date as today from championship.matches
-       where daily_player=$1 and daily_day in ($2::date, $2::date-1)
-       order by daily_day desc limit 1 ${action.type === 'answer' && current ? 'for update' : ''} `,
-      [player, day],
-    )
-    const row = status.rows[0]
-    const previous = row && !row.today && row.state.phase === 'done' ? row.state.streak : 0
-    let match = row?.today ? row : undefined
-    const view = (state?: State): DailyView => ({
+    const yesterday = calendar(time - 86400000).day
+    const current = 'day' in action && action.day === day
+    const resolved = await dailyRecord(db, player, day)
+    let match: { id: string; state: DailyState; daily_player: string } | undefined = resolved.match
+    const view = (state?: DailyState): DailyView => ({
       day,
       quiz: state?.quiz ?? 'bollywood',
       results: state?.results ?? [],
       phase: state?.phase ?? 'new',
-      streak: state?.streak ?? previous,
+      streak: state?.streak ?? resolved.streak,
+      ...(state?.phase === 'done' && { answerMs: state.answerMs }),
     })
+    if (action.type === 'board') {
+      const board = await dailyBoard(db, action.previous ? yesterday : day, player, true)
+      return { ...view(match?.state), board }
+    }
+    // Measure between two incoming requests so a normal network round trip
+    // and the previous transaction's commit don't count as thinking time.
+    // The server allows one bounded adjustment per opening, never a client
+    // duration. A late or missing acknowledgement cannot stop the clock.
+    if (action.type === 'visible' || action.type === 'pause') {
+      if (!current || !match || match.state.openedAt !== action.openedAt) return view(match?.state)
+      const { state } = match
+      if (action.type === 'visible') {
+        if (state.visibleAt !== undefined) return view(state)
+        state.visibleAt = Math.min(received, action.openedAt + 1000)
+      } else {
+        stopClock(state, received)
+      }
+      await db.query('update championship.matches set state=$2 where id=$1', [match.id, state])
+      return view(state)
+    }
+    async function position(date: string) {
+      const { rank, total } = await dailyBoard(db, date, player, false)
+      return rank ? { rank, total } : undefined
+    }
     if (!current || match?.state.phase === 'done' || (!match && action.type !== 'start')) {
       const summary = view(match?.state)
       if (!match) {
@@ -93,21 +112,30 @@ export function playDaily(player: string, action: DailyAction) {
           [day],
         )
         if (saved.rows[0]) summary.quiz = editionQuiz(saved.rows[0].first)
+        else if (dailyUnavailable(day)) summary.unavailable = true
+      }
+      if (player !== key) {
+        if (summary.answerMs !== undefined) summary.standing = await position(day)
+        else if (summary.phase !== 'done' && summary.streak) summary.yesterday = await position(yesterday)
       }
       return summary
     }
 
     const cards = await edition(db, day)
+    if (!cards) return { ...view(), unavailable: true }
     let started = false
     if (!match) {
-      const state: State = {
+      const state: DailyState = {
         mode: 'daily',
         quiz: editionQuiz(cards[0].id),
         phase: 'playing',
         begin: time,
+        // Older clients prefetch the next question during the explanation.
+        // Preserve their streaks without mixing wall time into the standings.
+        ...(action.type === 'start' && action.timed && { answerMs: 0, openedAt: now() }),
         picks: [],
         results: [],
-        streak: previous,
+        streak: resolved.streak,
       }
       const id = randomUUID()
       const added = await db.query(
@@ -117,18 +145,30 @@ export function playDaily(player: string, action: DailyAction) {
       )
       started = !!added.rowCount
       match = started
-        ? { id, state, today: true }
+        ? { id, state, daily_player: player }
         : (
             await db.query(
-              'select id,state from championship.matches where daily_player=$1 and daily_day=$2',
+              'select id,state,daily_player from championship.matches where daily_player=$1 and daily_day=$2',
               [player, day],
             )
           ).rows[0]
     }
-    const { id, state } = match!
+    const { id, state, daily_player } = match!
     const result = view(state)
     if (started) result.started = true
-    if (action.type === 'answer' && action.index === state.picks.length && state.phase === 'playing') {
+    let changed = false
+    if (action.type === 'start' && state.answerMs !== undefined && !started) {
+      // An extra start cannot erase time already spent on this question.
+      stopClock(state, received)
+      state.openedAt = now()
+      changed = true
+    } else if (
+      action.type === 'answer' &&
+      action.index === state.picks.length &&
+      (state.answerMs === undefined || state.openedAt !== undefined)
+    ) {
+      stopClock(state, received)
+      changed = true
       const card = cards[action.index]
       state.picks.push(action.choice)
       state.results.push(action.choice === card.answer)
@@ -138,10 +178,11 @@ export function playDaily(player: string, action: DailyAction) {
         result.streak = ++state.streak
         result.completed = true
         result.duration = Math.max(0, time - state.begin)
+        result.answerMs = state.answerMs
         await db.query(
           `insert into championship.results(match_id, player, season, day, ranked, outcome, maths, gk, logic, quiz, attempts)
            values ($1,$2,$3,$4,false,0,0,$5,0,$6,$7)`,
-          [id, player, season, day, state.results.filter(Boolean).length, state.quiz, dailyCount],
+          [id, daily_player, season, day, state.results.filter(Boolean).length, state.quiz, dailyCount],
         )
         const recent = dailyMatchIds(cards)
         if (recent.length) {
@@ -152,14 +193,26 @@ export function playDaily(player: string, action: DailyAction) {
         }
         await db.query("select pg_notify('championship_daily','done')")
       }
+    }
+    if (changed) {
       await db.query(
         'update championship.matches set state=$2, finished_at=case when $3 then now() end where id=$1',
         [id, state, state.phase === 'done'],
       )
     }
-    if (state.phase === 'playing') {
-      const { stem, options, topic } = cards[state.picks.length].en
+    if (result.completed && result.answerMs !== undefined && player !== key)
+      result.standing = await position(day)
+    // A reveal never exposes the next timed prompt. The next start request
+    // opens that question, however long the player spends on the explanation.
+    if (state.phase === 'playing' && (action.type === 'start' || state.answerMs === undefined)) {
+      const card = cards[state.picks.length]
+      const { stem, options, topic } = card.en
       result.question = { stem, options, topic }
+      result.openedAt = state.openedAt
+      if (state.quiz === 'bollywood')
+        result.difficulty = card.expert
+          ? 'expert'
+          : ({ E: 'easy', M: 'moderate', H: 'difficult' } as const)[card.level]
     }
     return result
   })

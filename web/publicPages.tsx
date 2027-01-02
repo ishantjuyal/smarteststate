@@ -54,6 +54,7 @@ export function publicPages(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0]
+        if (path === '/privacy') req.url = '/privacy.html'
         if (path === '/sitemap.xml' || path === '/robots.txt') {
           res.setHeader('Content-Type', path === '/sitemap.xml' ? 'application/xml' : 'text/plain')
           res.end(resources[path])

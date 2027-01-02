@@ -4,7 +4,8 @@ import { isQuiz, type ActiveQuiz, type Lang } from '../../shared/game.js'
 import type { FriendAction, FriendResponse, FriendView } from '../../shared/friends.js'
 import { tx } from './db.js'
 import { now } from './engine.js'
-import { playerName } from './rankings.js'
+import { gameplayName, type PlayerAlias } from './rankings.js'
+import { playerFor } from './accountStore.js'
 import { startFriendMatch } from './service.js'
 
 const lifetime = 10 * 60_000
@@ -47,11 +48,11 @@ function roleOf(room: Room, id: string): FriendView['role'] {
 }
 
 async function describe(db: PoolClient, room: Room, id: string, time: number): Promise<FriendResponse> {
-  const { rows } = await db.query<{ id: string; player_number: string; username: string | null }>(
-    'select id,player_number,username from championship.guests where id in ($1,$2)',
+  const { rows } = await db.query<{ id: string } & PlayerAlias>(
+    'select id,player_number,username,guest_alias from championship.guests where id in ($1,$2)',
     [room.host, room.guest],
   )
-  const names = new Map(rows.map((p) => [p.id, p.username ?? playerName(p.player_number)]))
+  const names = new Map(rows.map((p) => [p.id, gameplayName(p)]))
   const hostOnline = present(room.host_seen, time)
   const guestOnline = present(room.guest_seen, time)
   return {
@@ -70,7 +71,7 @@ async function describe(db: PoolClient, room: Room, id: string, time: number): P
   }
 }
 
-export async function playFriend(id: string, a: FriendAction): Promise<FriendResponse> {
+export async function playFriend(id: string, a: FriendAction, key: string): Promise<FriendResponse> {
   return tx<FriendResponse>(async (db) => {
     // Lock players before invitations, always in id order. Public play takes
     // the same guest lock before retiring an invite. Recheck the guest and
@@ -95,7 +96,7 @@ export async function playFriend(id: string, a: FriendAction): Promise<FriendRes
       [ids],
     )
     const me = players.find((p) => p.id === id)
-    if (!me) return { error: 'session' }
+    if (!me || (await playerFor(key, db)) !== id) return { error: 'session' }
     const managing = a.type === 'create' || a.type === 'accept'
     const { rows: rooms } = await db.query<Room>(
       `select * from championship.friend_rooms where token=$1 or ($2 and (host=$3 or guest=$3))

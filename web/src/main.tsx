@@ -1,9 +1,8 @@
-import { useCallback, useState, useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   ArrowRight,
   ChevronDown,
   Check,
-  Globe2,
   Gamepad2,
   Trophy,
   HelpCircle,
@@ -16,6 +15,7 @@ import {
   RotateCcw,
   CheckCircle2,
   Star,
+  UserRound,
 } from 'lucide-react'
 import {
   dailyRankedLimits,
@@ -31,6 +31,7 @@ import {
   type ActiveQuiz,
   type Lang,
   type MatchView,
+  type Profile,
   type Action,
   type Reason,
 } from '../../shared/game'
@@ -41,6 +42,7 @@ import { gameAnalytics } from './gameAnalytics'
 import { SiteActivity } from './SiteActivity'
 import { ShareCard } from './ShareCard'
 import { DailyChallenge } from './DailyChallenge'
+import { DailyLeaderboard } from './DailyLeaderboard'
 import { Account } from './Account'
 import { FriendChallenge } from './FriendChallenge'
 import { Dialog } from './Dialog'
@@ -48,6 +50,8 @@ import { labels, quizName, OpenChallenges, PlayerCard, MatchSetup, Standings, Av
 import { Explore, TopicGuide, TopicIntro, Breadcrumb } from './Explore'
 import { siteName, type Topic } from './pages'
 
+// Keep the UI, shares and new plays in English even when resuming an older match.
+const lang = 'en'
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
 function Clock({ time, children }: { time: () => number; children: (t: number) => ReactNode }) {
   const [, tick] = useState(0)
@@ -72,7 +76,7 @@ function Game({
   report: () => void
   saveProfile: () => void
 }) {
-  const { lang, question, solution, players: ids, scores } = v
+  const { question, solution, players: ids, scores } = v
   const l = labels(lang)
   const [sharing, setSharing] = useState(false)
   // In-progress games from older clients can still have no rival or a recording.
@@ -274,7 +278,7 @@ function Game({
               <Share2 />
               {l('Share result', 'नतीजा शेयर करें')}
             </button>
-            {!v.profile?.username && (
+            {v.profile?.account === 'guest' && (
               <button className="text" onClick={saveProfile}>
                 {l('Save my points', 'मेरे अंक सहेजें')}
               </button>
@@ -282,6 +286,7 @@ function Game({
             {sharing && (
               <Dialog title={l('Share your score', 'अपना स्कोर शेयर करें')} onClose={() => setSharing(false)}>
                 <ShareCard
+                  defaultName={v.profile?.name ?? ids[0]}
                   quiz={isQuiz(v.quiz) ? v.quiz : 'gk'}
                   label={quizName(isQuiz(v.quiz) ? v.quiz : 'gk', lang)}
                   lang={lang}
@@ -486,19 +491,81 @@ function Game({
     </div>
   )
 }
+
+function ProfileMenu({
+  profile,
+  open,
+  show,
+}: {
+  profile?: Profile
+  open: boolean
+  show: (view: '' | 'profile' | 'points' | 'account') => void
+}) {
+  const menu = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (!open) return
+    function dismiss(e: Event) {
+      if (!menu.current?.contains(e.target as Node)) show('')
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        show('')
+        trigger.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open, show])
+
+  function openDialog(view: 'points' | 'account') {
+    // Return focus to the persistent trigger when the dialog closes.
+    trigger.current?.focus()
+    show(view)
+  }
+  const initial = profile?.name.match(/\p{L}\p{M}*/u)?.[0]
+  return (
+    <div className="profile-menu" ref={menu} data-nosnippet="">
+      <button
+        className="profile-trigger"
+        ref={trigger}
+        disabled={!profile}
+        aria-label="Your profile"
+        aria-expanded={open}
+        title={profile?.name}
+        onClick={() => show(open ? '' : 'profile')}
+      >
+        <span aria-hidden="true">{initial?.toUpperCase() ?? <UserRound />}</span>
+        <ChevronDown />
+      </button>
+      {open && profile && (
+        <PlayerCard
+          profile={profile}
+          lang={lang}
+          account={() => openDialog('account')}
+          details={() => openDialog('points')}
+        />
+      )}
+    </div>
+  )
+}
+
 export function App({
   topic,
   initialQuiz = isQuiz(topic) ? topic : defaultQuiz,
-  initialLang = 'en',
   initialInvite,
 }: {
   topic?: Topic
   initialQuiz?: ActiveQuiz
-  initialLang?: Lang
   initialInvite?: string
 }) {
   const { view: v, send, error, pending, offline, unconfigured, time } = useGame()
-  const [lang, language] = useState(initialLang)
   const [quiz, selectQuiz] = useState(initialQuiz)
   function chooseQuiz(target: ActiveQuiz) {
     if (target === quiz) return
@@ -575,7 +642,7 @@ export function App({
   const searchingQuiz = (searching && v.quiz) || quiz
   const browsing = v?.phase === 'home' && (page === 'board' || (page === 'play' && topic !== 'friends'))
   const openings = useOpenMatches(
-    !offline && !modal && (searching || browsing),
+    !offline && (!modal || modal === 'profile') && (searching || browsing),
     searching ? v.since! : 0,
     error === 'filled',
   )
@@ -602,10 +669,6 @@ export function App({
     setRound(v && 'round' in v ? v.round : undefined)
     show('report')
   }
-  useEffect(() => {
-    document.documentElement.lang = lang
-    localStorage.setItem('lang', lang)
-  }, [lang])
   useEffect(() => {
     if (!home) {
       setPage('play')
@@ -661,6 +724,7 @@ export function App({
   }
   const ready = v?.phase === 'home' && !offline && !unconfigured
   const profile = v?.profile
+  const saveProfile = profile?.account === 'guest' ? () => show('account') : undefined
   function openBoard(entry_point: 'header' | 'home_preview') {
     if (page === 'board') return
     trackEvent('rankings_viewed', { entry_point, language: lang })
@@ -714,19 +778,7 @@ export function App({
           )}
           <div className="tools">
             {v && !offline && !unconfigured && <SiteActivity lang={lang} />}
-            <label className="language dropdown">
-              <Globe2 />
-              <select
-                aria-label="Language"
-                disabled={!home}
-                value={lang}
-                onChange={(e) => language(e.target.value as Lang)}
-              >
-                <option value="en">EN</option>
-                <option value="hi">हिन्दी</option>
-              </select>
-              <ChevronDown />
-            </label>
+            {home && <ProfileMenu profile={profile} open={modal === 'profile'} show={show} />}
           </div>
         </div>
       </header>
@@ -742,11 +794,14 @@ export function App({
         {home ? (
           page === 'board' ? (
             <>
-              <button className="text back" onClick={() => setPage('play')}>
-                <ArrowRight />
-                {l('Back to play', 'खेलें')}
-              </button>
-              <Standings lang={lang} ready={ready} />
+              <div className="board-links">
+                <button className="text back" onClick={() => setPage('play')}>
+                  <ArrowRight />
+                  {l('Back to play', 'खेलें')}
+                </button>
+                <DailyLeaderboard lang={lang} saveProfile={saveProfile} />
+              </div>
+              <Standings lang={lang} ready={ready} saveProfile={saveProfile} />
             </>
           ) : (
             <>
@@ -756,8 +811,10 @@ export function App({
                 <DailyChallenge
                   lang={lang}
                   ready={ready && !pending}
-                  saveProfile={profile && !profile.username ? () => show('account') : undefined}
+                  saveProfile={saveProfile}
+                  playerName={profile?.name}
                   active={page === 'daily'}
+                  obscured={!!modal}
                   onActive={setDaily}
                   onSelect={chooseQuiz}
                 />
@@ -786,13 +843,12 @@ export function App({
                     />
                     {topic && <TopicGuide topic={topic} lang={lang} />}
                     <aside>
-                      <PlayerCard
-                        account={() => show('account')}
-                        profile={profile}
+                      <Standings
                         lang={lang}
-                        details={() => show('profile')}
+                        ready={ready}
+                        more={() => openBoard('home_preview')}
+                        saveProfile={saveProfile}
                       />
-                      <Standings lang={lang} ready={ready} more={() => openBoard('home_preview')} />
                     </aside>
                   </div>
                   <Explore topic={topic} lang={lang} />
@@ -860,6 +916,7 @@ export function App({
         <footer className="wrap">
           <span>{siteName}</span>
           <button onClick={() => openRules('footer')}>{l('Rules & privacy', 'नियम और गोपनीयता')}</button>
+          <a href="/privacy">{l('Privacy policy', 'गोपनीयता नीति')}</a>
           <button onClick={report}>{l('Feedback', 'सुझाव')}</button>
         </footer>
       )}
@@ -895,7 +952,7 @@ export function App({
           onDeleted={deletedProfile}
         />
       )}
-      {modal === 'profile' && profile && (
+      {modal === 'points' && profile && (
         <Dialog title={profile.name} onClose={() => show('')}>
           <div className="rules">
             <p>
@@ -908,15 +965,27 @@ export function App({
               {l('losses', 'हार')}
             </p>
             <p>
-              {l(
-                profile.username
-                  ? 'Log in on another device to continue with your username, points and daily streak.'
-                  : 'Save your profile to keep your points and daily streak across devices.',
-                profile.username
-                  ? 'दूसरे डिवाइस पर भी इसी खाते से खेलें।'
-                  : 'अंक और डेली स्ट्रीक रखने के लिए प्रोफ़ाइल सहेजें।',
-              )}
+              {profile.account === 'guest'
+                ? l(
+                    'Save your profile to keep your points and daily streak across devices.',
+                    'अंक और डेली स्ट्रीक रखने के लिए प्रोफ़ाइल सहेजें।',
+                  )
+                : l(
+                    'Sign in on another device to continue with your points and daily streak.',
+                    'दूसरे डिवाइस पर भी अपने अंक और डेली स्ट्रीक के साथ खेलने के लिए लॉग इन करें।',
+                  )}
             </p>
+            {profile.imported && (
+              <>
+                <h3>{l('Imported guest history', 'जोड़ा गया गेस्ट इतिहास')}</h3>
+                <p>
+                  {l(
+                    `${profile.imported.played} matches · ${profile.imported.totalPoints} points. These stay separate from your profile totals and weekly rank.`,
+                    `${profile.imported.played} मैच · ${profile.imported.totalPoints} अंक। ये प्रोफ़ाइल के कुल अंक और साप्ताहिक रैंक से अलग हैं।`,
+                  )}
+                </p>
+              </>
+            )}
             <PointRules lang={lang} />
           </div>
         </Dialog>
@@ -927,8 +996,14 @@ export function App({
             <h3>{l('The Big Ten', 'द बिग टेन')}</h3>
             <p>
               {l(
-                'Everyone gets the same ten Bollywood questions each day. Play once, take your time and finish by midnight IST to build a streak. Daily scores stay separate from the leaderboard.',
-                'रोज़ सभी को बॉलीवुड के वही दस सवाल मिलते हैं। दिन में एक बार, बिना टाइमर के खेलें। रात 12 बजे (IST) से पहले पूरा करें और स्ट्रीक बढ़ाएँ। डेली स्कोर लीडरबोर्ड से अलग है।',
+                'Everyone gets the same ten Bollywood questions, from easy to expert. Play once a day and finish by midnight IST to keep your streak. There’s no countdown. Only time spent answering counts. Take breaks between questions or go back home to pause.',
+                'सबको रोज़ बॉलीवुड के वही दस सवाल मिलते हैं, आसान से लेकर विशेषज्ञ स्तर तक। रोज़ एक बार खेलें और रात 12 बजे (IST) तक पूरा करके स्ट्रीक बनाए रखें। कोई उलटी गिनती नहीं है। सिर्फ़ जवाब देने का समय जुड़ता है। सवालों के बीच या होम पर जाकर ब्रेक लें।',
+              )}
+            </p>
+            <p>
+              {l(
+                'Sign in to appear on the daily leaderboard. More correct answers always win. Faster times break ties, and identical scores and times share a rank. Check back tomorrow for your final rank. Weekly match points stay separate.',
+                'डेली लीडरबोर्ड पर दिखने के लिए लॉग इन करें। ज़्यादा सही जवाब हमेशा जीतते हैं। बराबर स्कोर पर कम समय लेने वाला आगे रहता है। स्कोर और समय दोनों बराबर हों तो रैंक भी एक ही है। कल अपनी अंतिम रैंक देखें। साप्ताहिक मैच के अंक अलग हैं।',
               )}
             </p>
             <h3>{l('Challenge a friend', 'दोस्त को चुनौती दें')}</h3>
@@ -967,11 +1042,32 @@ export function App({
             <h3>{l('Privacy', 'गोपनीयता')}</h3>
             <p>
               {l(
-                'A 30-day cookie remembers your session. Guests have an automatic name and can lose progress if cookies are cleared. Optional accounts store a public username and hashes of your password and recovery code. Anyone with your private invite link can see the room names. Account deletion removes your login and sessions. Names in past matches can remain. We store gameplay, language, reports and usage events. We use Google Tag Manager and Mixpanel. Mixpanel uses a random browser ID to measure visits, referring sites, campaigns and gameplay, and estimates country, state and city from your IP. Deletion clears the guest cookie, profile, reports and our usage events and resets the analytics ID. Past match records and Mixpanel events remain.',
-                '30 दिन की कुकी इस ब्राउज़र को पहचानती है। कुकी हटाने पर गेस्ट की प्रगति खो सकती है। वैकल्पिक खाते में सार्वजनिक यूज़रनेम, पासवर्ड व रिकवरी कोड के हैश रखे जाते हैं। लिंक पाने वाले कमरे के नाम देख सकते हैं। खाता हटाने पर लॉग इन और सत्र हटते हैं। पुराने मैच में नाम रह सकते हैं। हम खेल, भाषा, रिपोर्ट और उपयोग के आँकड़े रखते हैं। हम Google Tag Manager और Mixpanel का इस्तेमाल करते हैं। Mixpanel रैंडम ब्राउज़र आईडी से विज़िट, रेफ़रल, अभियान और खेल के आँकड़े मापता है। आईपी से देश, राज्य और शहर का अनुमान लगता है। प्रोफ़ाइल हटाने पर अतिथि कुकी, रिपोर्ट और हमारे उपयोग के आँकड़े हटते हैं और ब्राउज़र आईडी बदलती है। पुराने Mixpanel आँकड़े और मैच रिकॉर्ड रहते हैं।',
+                'A 30-day cookie remembers this browser. Guests get an automatic name and can lose progress when cookies expire or are cleared. Anyone with a private invite link can see the players’ game names.',
+                '30 दिन की कुकी इस ब्राउज़र को पहचानती है। गेस्ट को अपने आप नाम मिलता है। कुकी हटने या उसकी अवधि खत्म होने पर गेस्ट की प्रगति खो सकती है। निजी लिंक पाने वाले खिलाड़ियों के गेम वाले नाम देख सकते हैं।',
               )}
             </p>
-            {profile?.username ? (
+            <p>
+              {l(
+                'If you connect Google, we keep your Google ID and email private. For new profiles, we fill in your Google name when available. You can edit or clear it before saving. Leaderboards show your display name or, if blank, your username. Your username replaces your guest name in new matches and invitations. You choose whether to show a name on a shared scorecard. Password accounts store hashes of the password and recovery code until you connect Google.',
+                'Google जोड़ने पर हम आपका Google आईडी और ईमेल निजी रखते हैं। नई प्रोफ़ाइल में हम Google से मिला नाम भर देते हैं। सहेजने से पहले आप इसे बदल या मिटा सकते हैं। लीडरबोर्ड पर चुना हुआ नाम दिखता है। नाम खाली छोड़ने पर यूज़रनेम दिखेगा। नए मैच और निमंत्रण में गेस्ट नाम की जगह आपका यूज़रनेम दिखता है। शेयर कार्ड पर नाम दिखे या नहीं, आप चुनते हैं। पासवर्ड वाले खाते में Google जोड़ने तक पासवर्ड और रिकवरी कोड के हैश रखे जाते हैं।',
+              )}
+            </p>
+            <p>
+              {l(
+                'We store gameplay, language, reports and usage events. We use Google Tag Manager and Mixpanel. Mixpanel uses a random browser ID to measure visits, referring sites, campaigns and gameplay, and estimates country, state and city from your IP.',
+                'हम खेल, भाषा, रिपोर्ट और उपयोग के आँकड़े रखते हैं। हम Google Tag Manager और Mixpanel का इस्तेमाल करते हैं। Mixpanel रैंडम ब्राउज़र आईडी से विज़िट, रेफ़रल, अभियान और खेल के आँकड़े मापता है। आईपी से देश, राज्य और शहर का अनुमान लगता है।',
+              )}
+            </p>
+            <p>
+              {l(
+                'Deleting your profile removes its sign-in details, sessions, imported profiles, reports and private usage events, and resets your analytics ID. Past match records, game names and Mixpanel events can remain.',
+                'प्रोफ़ाइल हटाने पर उसकी लॉग इन जानकारी, सत्र, जोड़ी गई प्रोफ़ाइल, रिपोर्ट और निजी उपयोग के आँकड़े हटते हैं और एनालिटिक्स आईडी बदलती है। पुराने मैच, खेल के नाम और Mixpanel के आँकड़े रह सकते हैं।',
+              )}
+            </p>
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">
+              {l('Privacy policy', 'गोपनीयता नीति')}
+            </a>
+            {profile && profile.account !== 'guest' ? (
               <button className="text" onClick={() => show('account')}>
                 {l('Manage or delete account', 'खाता प्रबंधित करें या हटाएँ')}
               </button>
@@ -1028,8 +1124,8 @@ function PointRules({ lang }: { lang: Lang }) {
       <h3>{l('Personal points', 'व्यक्तिगत अंक')}</h3>
       <p>
         {l(
-          'Your result earns points for your profile and weekly rank. Get at least one answer right.',
-          'आपके नतीजे से प्रोफ़ाइल और साप्ताहिक रैंक के अंक मिलते हैं। कम से कम एक सही जवाब दें।',
+          'Get at least one answer right to earn profile points. Eligible matches count toward weekly rankings for members.',
+          'प्रोफ़ाइल अंक पाने के लिए कम से कम एक सही जवाब दें। सदस्यों के पात्र मैच साप्ताहिक रैंकिंग में गिने जाते हैं।',
         )}
       </p>
       <table>

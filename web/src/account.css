@@ -101,3 +101,48 @@
 .account .text {
   min-height: 40px;
 }
+.account .text.danger {
+  color: var(--red);
+}
+.account .primary.danger {
+  background: var(--red);
+}
+.account a {
+  color: var(--purple);
+  font-weight: 700;
+}
+.account-record {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  background: var(--lavender);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.account-record strong {
+  font-size: 18px;
+}
+.account-record p {
+  font-size: 14px;
+  color: var(--ink);
+}
+.google-signin {
+  width: min(100%, 400px);
+  min-height: 44px;
+  justify-self: center;
+  text-align: center;
+}
+.account-names dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.account-names dd {
+  font-weight: 800;
+  font-size: 18px;
+}
+.account-names dd + dt {
+  margin-top: 10px;
+}
+.account-field input[aria-invalid='true'] {
+  border-color: var(--red);
+}

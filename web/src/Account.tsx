@@ -1,69 +1,66 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Check, Copy, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, Trash2, UserRound } from 'lucide-react'
-import type { Lang, Profile } from '../../shared/game'
+import { Check, Copy, KeyRound, LoaderCircle, LogOut, Trash2, UserRound } from 'lucide-react'
+import type { AccountOptions } from '../../shared/account'
+import { Password, Username, RecoveryCode } from './AccountFields'
+import { GoogleAccount } from './GoogleAccount'
+import { accountRequest, type AccountProps, type Failure } from './accountApi'
 import { labels } from './Competition'
 import { Dialog } from './Dialog'
 
 type Screen = 'register' | 'login' | 'recover' | 'password' | 'manage' | 'delete'
-type Failure = 'invalid' | 'taken' | 'credentials' | 'active' | 'slow' | 'session' | 'retry'
-type Response = { ok: true; code?: string } | { error: Failure }
-
-function Password({
-  lang,
-  label,
-  purpose,
-}: {
-  lang: Lang
-  label: string
-  purpose: 'login' | 'current' | 'new'
-}) {
-  const [visible, setVisible] = useState(false)
+export function Account(props: AccountProps) {
+  const { profile, lang, onClose } = props
   const l = labels(lang)
-  const field = purpose === 'current' ? 'current' : 'password'
-  const id = 'account-' + field
-  return (
-    <div className="account-field">
-      <label htmlFor={id}>{label}</label>
-      <div className="account-secret">
-        <input
-          id={id}
-          name={field}
-          type={visible ? 'text' : 'password'}
-          autoComplete={purpose === 'new' ? 'new-password' : 'current-password'}
-          minLength={10}
-          maxLength={128}
-          required
-          aria-describedby={purpose === 'new' ? 'password-guide' : undefined}
-        />
-        <button
-          type="button"
-          aria-label={visible ? l('Hide password', 'पासवर्ड छिपाएँ') : l('Show password', 'पासवर्ड दिखाएँ')}
-          aria-controls={id}
-          onClick={() => setVisible(!visible)}
-        >
-          {visible ? <EyeOff /> : <Eye />}
-        </button>
-      </div>
-      {purpose === 'new' && <small id="password-guide">{l('10–128 characters', '10 से 128 अक्षर')}</small>}
-    </div>
-  )
+  const [options, setOptions] = useState<AccountOptions>()
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [legacy, setLegacy] = useState(profile.account === 'legacy')
+  useEffect(() => {
+    let closed = false
+    setFailed(false)
+    void accountRequest<AccountOptions>({ type: 'options' }).then((result) => {
+      if (closed) return
+      if ('error' in result) setFailed(true)
+      else setOptions(result)
+    })
+    return () => {
+      closed = true
+    }
+  }, [retry])
+  if (!options)
+    return (
+      <Dialog title={l('Your account', 'आपका खाता')} onClose={onClose}>
+        {failed ? (
+          <button className="text" onClick={() => setRetry((v) => v + 1)}>
+            {l('Couldn’t load account options. Retry', 'खाते के विकल्प नहीं मिले। फिर कोशिश करें')}
+          </button>
+        ) : (
+          <p role="status">{l('Loading…', 'लोड हो रहा है…')}</p>
+        )}
+      </Dialog>
+    )
+  if (
+    legacy ||
+    (!options.googleClientId && profile.account !== 'google' && (options.registration || options.legacyLogin))
+  ) {
+    return <PasswordAccount {...props} options={options} onGoogle={() => setLegacy(false)} />
+  }
+  return <GoogleAccount {...props} options={options} onLegacy={() => setLegacy(true)} />
 }
 
-export function Account({
+function PasswordAccount({
   lang,
   profile,
   onClose,
   onChanged,
   onDeleted,
-}: {
-  lang: Lang
-  profile: Profile
-  onClose: () => void
-  onChanged: () => void
-  onDeleted: () => void
-}) {
+  options,
+  onGoogle,
+}: AccountProps & { options: AccountOptions; onGoogle: () => void }) {
   const l = labels(lang)
-  const [screen, setScreen] = useState<Screen>(profile.username ? 'manage' : 'register')
+  const [screen, setScreen] = useState<Screen>(
+    profile.account === 'legacy' ? 'manage' : options.registration ? 'register' : 'login',
+  )
   const [username, setUsername] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Failure>()
@@ -83,7 +80,7 @@ export function Account({
         manage: l('Your account', 'आपका खाता'),
         delete: deleteLabel,
       }[screen]
-  const errors = {
+  const errors: Partial<Record<Failure, string>> = {
     invalid: l('Check the fields and try again.', 'जानकारी जाँचें और फिर कोशिश करें।'),
     taken: l('That username is taken or reserved. Try another.', 'यह यूज़रनेम उपलब्ध नहीं है। दूसरा चुनें।'),
     credentials:
@@ -92,7 +89,14 @@ export function Account({
         : confirmPassword
           ? l('Check your current password.', 'अपना मौजूदा पासवर्ड जाँचें।')
           : l('Check your username and password.', 'यूज़रनेम और पासवर्ड जाँचें।'),
-    active: l('Finish your match or cancel your search first.', 'पहले मैच पूरा करें या खोज रद्द करें।'),
+    active: l(
+      'Finish your match, cancel your search or leave your invitation first.',
+      'पहले मैच पूरा करें, खोज रद्द करें या आमंत्रण से बाहर निकलें।',
+    ),
+    disabled: l(
+      'Password sign-in is no longer available. Connect Google to keep your player.',
+      'पासवर्ड से लॉग इन अब उपलब्ध नहीं है। प्रोफ़ाइल बनाए रखने के लिए Google जोड़ें।',
+    ),
     slow: l(
       'Too many attempts. Wait a moment and try again.',
       'बहुत सारे प्रयास हुए। थोड़ा रुककर फिर कोशिश करें।',
@@ -100,14 +104,6 @@ export function Account({
     session: l('Your session changed. Reload the page to continue.', 'आपका सत्र बदल गया है। पेज फिर खोलें।'),
     retry: l('Couldn’t reach the server. Please try again.', 'सर्वर से संपर्क नहीं हुआ। फिर कोशिश करें।'),
   }
-  // A native dialog otherwise closes on Escape even if its React callback does nothing.
-  useEffect(() => {
-    if (!locked) return
-    const dialog = content.current?.closest('dialog')
-    const preventClose = (event: Event) => event.preventDefault()
-    dialog?.addEventListener('cancel', preventClose)
-    return () => dialog?.removeEventListener('cancel', preventClose)
-  }, [locked])
   useEffect(() => {
     const container = content.current
     container?.closest('dialog')?.scrollTo(0, 0)
@@ -136,25 +132,13 @@ export function Account({
             }
     setBusy(true)
     setError(undefined)
-    try {
-      const response = await fetch('/api/account', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action),
-        signal: AbortSignal.timeout(20_000),
-      })
-      const result: Response = await response.json()
-      if ('error' in result) setError(result.error)
-      else if (!response.ok || !result.ok) setError('retry')
-      else if (screen === 'delete') onDeleted()
-      else if (result.code) setCode(result.code)
-      else if (screen === 'login' || screen === 'manage') onChanged()
-      else setError('retry')
-    } catch {
-      setError('retry')
-    } finally {
-      setBusy(false)
-    }
+    const result = await accountRequest<{ code?: string }>(action)
+    if ('error' in result) setError(result.error)
+    else if (screen === 'delete') onDeleted()
+    else if (result.code) setCode(result.code)
+    else if (screen === 'login' || screen === 'manage') onChanged()
+    else setError('retry')
+    setBusy(false)
   }
 
   async function copyCode() {
@@ -167,12 +151,7 @@ export function Account({
   }
 
   return (
-    <Dialog
-      title={title}
-      onClose={() => {
-        if (!locked) onClose()
-      }}
-    >
+    <Dialog title={title} locked={locked} onClose={onClose}>
       <div className="account" ref={content} data-locked={locked}>
         {code ? (
           <div className="account-stack">
@@ -210,10 +189,25 @@ export function Account({
                     <UserRound />
                     <strong>{profile.name}</strong>
                   </p>
-                  <button type="button" className="secondary" onClick={() => select('password')}>
-                    <KeyRound />
-                    {l('Change password', 'पासवर्ड बदलें')}
-                  </button>
+                  {options.googleClientId && (
+                    <>
+                      <p>
+                        {l(
+                          'Keep your points and streak when password sign-in ends.',
+                          'पासवर्ड से लॉग इन बंद होने पर भी अपने अंक और स्ट्रीक बनाए रखें।',
+                        )}
+                      </p>
+                      <button type="button" className="primary" onClick={onGoogle}>
+                        {l('Connect Google', 'Google जोड़ें')}
+                      </button>
+                    </>
+                  )}
+                  {options.legacyLogin && (
+                    <button type="button" className="secondary" onClick={() => select('password')}>
+                      <KeyRound />
+                      {l('Change password', 'पासवर्ड बदलें')}
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
@@ -232,8 +226,8 @@ export function Account({
                   {(screen === 'login' || screen === 'recover') && (
                     <p>
                       {l(
-                        'Signing in replaces this browser’s guest profile. Guest points and matches won’t transfer.',
-                        'लॉग इन करने पर इस ब्राउज़र की गेस्ट प्रोफ़ाइल बदल जाएगी। गेस्ट के अंक और मैच खाते में नहीं जुड़ेंगे।',
+                        'Guest progress stays separate on this browser. Sign out to return to it while the guest cookie is valid.',
+                        'गेस्ट की प्रगति इस ब्राउज़र में अलग रहेगी। गेस्ट कुकी की अवधि खत्म होने से पहले लॉग आउट करके वापस आ सकते हैं।',
                       )}
                     </p>
                   )}
@@ -267,45 +261,14 @@ export function Account({
                       />
                     </>
                   ) : (
-                    <div className="account-field">
-                      <label htmlFor="account-username">{l('Username', 'यूज़रनेम')}</label>
-                      <input
-                        id="account-username"
-                        name="username"
-                        autoComplete="username"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        required
-                        minLength={3}
-                        maxLength={18}
-                        pattern="[A-Za-z][A-Za-z0-9_]{2,17}"
-                        value={username}
-                        onChange={(event) => setUsername(event.target.value)}
-                        aria-describedby={screen === 'register' ? 'username-guide' : undefined}
-                      />
-                      {screen === 'register' && (
-                        <small id="username-guide">
-                          {l(
-                            '3–18 characters. Start with A–Z. Use letters, numbers or underscores. Case doesn’t matter.',
-                            '3 से 18 अक्षर। अंग्रेज़ी अक्षर से शुरू करें। अक्षर, अंक और _ मान्य हैं। बड़े और छोटे अक्षर एक जैसे हैं।',
-                          )}
-                        </small>
-                      )}
-                    </div>
+                    <Username
+                      lang={lang}
+                      username={username}
+                      onChange={setUsername}
+                      register={screen === 'register'}
+                    />
                   )}
-                  {screen === 'recover' && (
-                    <div className="account-field">
-                      <label htmlFor="account-code">{l('Recovery code', 'रिकवरी कोड')}</label>
-                      <input
-                        id="account-code"
-                        name="code"
-                        autoComplete="off"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        required
-                      />
-                    </div>
-                  )}
+                  {screen === 'recover' && <RecoveryCode lang={lang} />}
                   {screen !== 'delete' && (
                     <Password
                       lang={lang}
@@ -350,17 +313,22 @@ export function Account({
                     </button>
                   ) : (
                     <>
-                      {screen !== 'register' && (
+                      {options.googleClientId && (
+                        <button type="button" className="text" onClick={onGoogle}>
+                          {l('Back to Google sign-in', 'Google लॉग इन पर वापस जाएँ')}
+                        </button>
+                      )}
+                      {options.registration && screen !== 'register' && (
                         <button type="button" className="text" onClick={() => select('register')}>
                           {l('Create account', 'खाता बनाएँ')}
                         </button>
                       )}
-                      {screen !== 'login' && (
+                      {options.legacyLogin && screen !== 'login' && (
                         <button type="button" className="text" onClick={() => select('login')}>
                           {l('Log in', 'लॉग इन करें')}
                         </button>
                       )}
-                      {screen !== 'recover' && (
+                      {options.legacyLogin && screen !== 'recover' && (
                         <button type="button" className="text" onClick={() => select('recover')}>
                           {l('Recover account', 'खाता वापस पाएँ')}
                         </button>

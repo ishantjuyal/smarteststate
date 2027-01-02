@@ -2,11 +2,19 @@
 
 Pick **Trivia** or **Maths**, face another player or challenge Chip, and earn points under your own name. Each browser gets a public alias and a personal record. The leaderboard starts fresh every Monday. Your all-time points stay on your profile.
 
-**The Big Ten** is a separate daily Bollywood quiz. Everyone gets the same ten questions in the same order. Play once a day, take as long as you like and finish by midnight in India to keep your streak. Each answer is saved, so you can close the quiz and resume that day's edition. Share your score to invite friends to play the same questions. The daily quiz keeps its own streak and has no effect on match points.
+**The Big Ten** is a separate daily Bollywood quiz. Everyone gets the same ten questions in the same order. Play once a day and finish by midnight IST to keep your streak. There’s no countdown. You can read explanations at your own pace or return home to pause. Share your score, answer time and ten result tiles to challenge friends without revealing any answers.
+
+**Daily leaderboard** ranks signed-in players by correct answers first, then by total answering time. Exact ties share a rank. Guests can play and share privately. Saving or importing today’s guest result before midnight can put it on the board, provided the account has no earlier attempt for that edition. Come back the next day to see your final rank and the number of ranked finishers. Daily results never affect weekly match points.
 
 ## Save a profile
 
-You can play everything as a guest. Choose **Save profile or log in** on your player card to register with a username and password. A new account keeps your guest record, streak and daily answers. Save the single-use recovery code somewhere private. If you lose both password and code, there is no email recovery. Signing in to an existing account replaces the current guest session without merging records. Use **Manage account** to sign out, change your password or delete your account.
+You can play everything as a guest. Tap your initial in the top right to see your stats and points. Choose **Save profile or log in** to open Google sign-in when enabled. Save your current player to keep your points, streak and unfinished quiz across devices. On a shared browser you can also start fresh.
+
+Choose a unique **Username** to replace your guest name in matches and invitations. Add an optional **Display name** for leaderboards or leave it blank to use your username. Google players can change both under **Manage account → Edit username and display name**. You decide whether to include a name each time you share a scorecard.
+
+Returning with a username? Choose **I already have a username** or **Manage account → Connect Google**. Prove ownership with your password or most recent recovery code. Confirming disables both and signs out previous sessions. Before the [Google rollout](deploy/README.md#google-sign-in), the existing username and password registration flow remains available.
+
+If you sign in to an existing Google profile with guest progress, you can keep that guest separate or bring its history into the account. Guest match points remain separate. For overlapping daily quizzes the existing account attempt wins, even if unfinished. See the [migration rules](docs/google-account-migration.md) and [privacy notice](web/public/privacy.html).
 
 ## Challenge a friend
 
@@ -29,7 +37,7 @@ Use **Play live** to find another player or **Play a bot** to start immediately.
 
 Each quiz has its own queue. After four seconds the search widens to other skill levels and shows all available alternatives. If someone else takes a spot first, your original search continues. You can cancel while searching. If nobody joins within 15 seconds, Chip steps in for a bot match.
 
-Tap an answer or press **1–4**. In five-question matches both players see the same question and choices. Once both answers are locked or the clock runs out, a two-second explanation appears. Against Chip the reveal starts as soon as you answer. In Sprint both players follow the same sequence at their own pace, with a shared deadline and a three-second pause after a wrong answer. The menus support English and Hindi. Questions, choices and explanations are in English.
+Tap an answer or press **1–4**. In five-question matches both players see the same question and choices. Once both answers are locked or the clock runs out, a two-second explanation appears. Against Chip the reveal starts as soon as you answer. In Sprint both players follow the same sequence at their own pace, with a shared deadline and a three-second pause after a wrong answer. Menus, questions, choices and explanations are in English.
 
 ### Match scores and personal points
 
@@ -84,14 +92,16 @@ For an optional load test, run `npm run load -- 1000` or `npm run load -- 10000`
 - **Game service.** The [Node server](server/src/main.ts) owns match state and deadlines. [Matchmaking](server/src/matchmaking.ts) batches availability reads for `POST /api/open` separately from game heartbeats. At 15 seconds the server checks for a recent heartbeat and locks the guest row before assigning Chip. A cancelled search or completed pairing clears that row's queue entry. A disconnected search expires after 25 seconds without a heartbeat.
 - **Persistence.** Supabase Postgres stores player profiles, optional accounts, revocable sessions, private invitations, matches, results, daily editions, reports and events in the private `championship` schema. Row locks and `SKIP LOCKED` coordinate workers. Each server has a bounded pool and a dedicated `LISTEN` connection. Committed notifications supply each player with a separate view. Reconnects on any replica use the saved questions and answer order.
 - **Scoring.** The [engine](server/src/engine.ts) decides each match. [Rankings](server/src/rankings.ts) writes one result per human in the same transaction as the finish. The profile and board read from that ledger. Historical team results, practice games and recordings earn no personal points. `GET /api/rankings` includes a private `me` row when available, so keep it out of shared caches.
+- **Daily timing.** The [daily game](server/src/daily.ts) starts a server clock when it serves a question and stops it at answer or pause. The server adjusts for up to one second of delivery time when the browser confirms the question is visible. The next prompt stays on the server until requested. Leaving the quiz or hiding the tab sends a pause. If a lost connection prevents that request from reaching the server, the break can count toward the total.
+- **Daily results.** The [daily board](server/src/dailyBoard.ts) reads the chosen attempt per account, returns the top 100 plus your own row, and excludes untimed attempts from older clients. Apply the [daily board migration](supabase/migrations/20270102053000_championship_daily_board.sql) after the Google accounts migration. Membership and imports after midnight cannot add a result to a closed edition.
 
 ### Question banks and Chip
 
-[India Trivia](server/src/india.ts) and the [starter bank](server/content/questions.json) supply 530 India questions. [Bollywood](server/src/bollywood.ts) adds 120 film questions. [Mental Maths](server/src/problems.ts) and the starter bank supply 11,459 maths problems. [Maths Sprint](server/src/sprint.ts) generates 74,624 variants and extends a shared sequence in blocks of 12. Counts exclude shuffled answer choices.
+[India Trivia](server/src/india.ts) and the [starter bank](server/content/questions.json) supply 530 India questions. [Bollywood](server/src/bollywood.ts) starts with 120 match questions. The first 280 [daily questions](server/content/daily-bollywood.json) add four weeks of exclusive editions and grow the match pool to 400 as they close. [Mental Maths](server/src/problems.ts) and the starter bank supply 11,459 maths problems. [Maths Sprint](server/src/sprint.ts) generates 74,624 variants and extends a shared sequence in blocks of 12. Counts exclude shuffled answer choices.
 
-[Question selection](server/src/questions.ts) considers up to 500 recently played prompts per guest when starting a match. Trivia draws reuse the least recently seen questions when a difficulty runs out. [The Big Ten](server/src/daily.ts) saves a shared Bollywood edition on the first start each day. Each edition has six easy and four medium questions. Unused [approved daily questions](server/content/daily-bollywood.json) come first, followed by the Bollywood match bank and then older questions outside the most recent seven editions. Saved India editions remain playable until midnight IST. See the [weekly review workflow](docs/bollywood-review.md) to check and approve new questions.
+[Question selection](server/src/questions.ts) considers up to 500 recently played prompts per guest when starting a match. Trivia draws reuse the least recently seen questions when a difficulty runs out. [The Big Ten](server/src/dailySchedule.ts) saves a shared Bollywood edition for each IST day. Questions 1–3 are easy, 4–7 moderate, 8–9 difficult and 10 Bollywood expert. The scheduler draws each tier from unused [approved daily questions](server/content/daily-bollywood.json). Existing editions keep their saved questions and option order. See the [weekly review workflow](docs/bollywood-review.md) to check and approve new questions.
 
-Finishing the daily adds any questions drawn from the match bank to the player's recent history. That keeps those questions out of the next match without using history slots for daily-only questions.
+Finishing the daily adds the questions to the player's recent history. After the edition closes, its questions can appear in Bollywood matches.
 
 Chip picks an answer and simulated response time before seeing your choice. Its chance of a correct answer is 70% on easy questions, 50% on medium and 30% on hard. In Sprint it advances on its own clock.
 
@@ -103,6 +113,6 @@ The site activity counter uses `POST /api/online` every 15 seconds while the tab
 
 The [Mixpanel guide](docs/mixpanel.md) covers acquisition, quiz selection, searches and completed matches. Configure `VITE_MIXPANEL_TOKEN` only in Vercel Production. The anonymous browser SDK respects Do Not Track and Global Privacy Control. Google Tag Manager and [private game metrics](deploy/metrics.sql) stay separate.
 
-Deleting a profile removes the cookie, player row, login credentials, sessions, invitations, reports, private client events and public ranking. Account deletion requires the current password. It rotates the analytics identity. Historical match records (including names at match time), results and prior Mixpanel events remain. Operators can [void a reviewed ranked match](deploy/void-match.sql) to remove its contributions from profiles, leaderboards and caps.
+Deleting a profile removes the player, any imported guests, credentials, sessions, invitations, reports, private client events and public ranking. Confirm with the linked Google account or existing password. Deletion rotates the analytics identity. Historical match records (including game names at match time), results and prior Mixpanel events remain. Operators can [void a reviewed ranked match](deploy/void-match.sql) to remove its contributions from profiles, leaderboards and caps.
 
 See the [launch plan](docs/launch.md), [organic search guide](docs/seo.md) and [artwork notes](docs/artwork.md) for the rollout and brand materials.

@@ -1,6 +1,8 @@
 import { validId } from './auth.js'
+import { playerFor } from './accountStore.js'
 import type { PoolClient } from 'pg'
 import { pool, tx } from './db.js'
+import { matchFilms } from './dailySchedule.js'
 import {
   advance,
   answer,
@@ -15,7 +17,7 @@ import {
   type Card,
   type Player,
 } from './engine.js'
-import { playerName, profiles, record } from './rankings.js'
+import { gameplayName, profiles, randomAlias, record, type PlayerAlias } from './rankings.js'
 import { compatible, cutoffs, queueTtlMs } from './matchmaking.js'
 import {
   botFallbackMs,
@@ -26,26 +28,26 @@ import {
   type Action,
   type ActiveQuiz,
   type Lang,
+  type MatchView,
   type Quiz,
   type Profile,
   type View,
 } from '../../shared/game.js'
 
-type Guest = Omit<Player, 'name'> & {
-  player_number: string
-  username: string | null
-  quiz: Quiz
-  season: string | null
-  match_id: string | null
-  queued_at: string | null
-  seen_at: string
-  rating: number
-  recent: string[]
-  cooldown: string
-}
+type Guest = Omit<Player, 'name'> &
+  PlayerAlias & {
+    quiz: Quiz
+    season: string | null
+    match_id: string | null
+    queued_at: string | null
+    seen_at: string
+    rating: number
+    recent: string[]
+    cooldown: string
+  }
 type Match = { state: Game; deck: Card[]; extended?: boolean }
 const guestFields =
-  'id,player_number,username,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
+  'id,player_number,username,guest_alias,quiz,lang,season::text,match_id,queued_at,seen_at,rating,cooldown'
 const matchmakingFields = guestFields + ',recent'
 const candidateFields = matchmakingFields
   .split(',')
@@ -53,6 +55,10 @@ const candidateFields = matchmakingFields
   .join(',')
 const terminal = (g: Game) => g.phase === 'aborted' || g.phase === 'done'
 export class GameError extends Error {}
+async function checkSession(id: string, key: string, db: PoolClient | typeof pool = pool) {
+  if ((await playerFor(key, db)) !== id) throw new GameError('session')
+}
+
 export function parseAction(input: string): Action {
   let a
   try {
@@ -115,15 +121,22 @@ function lobby(p: Guest, profile: Profile): View {
     since: Number(p.queued_at),
   }
 }
+export async function insertGuest(db: PoolClient | typeof pool, id: string) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const { rows } = await db.query<Guest>(
+      `insert into championship.guests(id,seen_at,quiz,guest_alias) values($1,$2,$3,$4)
+       on conflict (guest_alias) where guest_alias is not null do nothing returning ${guestFields}`,
+      [id, now(), defaultQuiz, randomAlias(attempt)],
+    )
+    if (rows[0]) return rows[0]
+  }
+  throw new GameError('retry')
+}
 export async function createGuest(id: string): Promise<View> {
-  const {
-    rows: [guest],
-  } = await pool.query<Guest>(
-    `insert into championship.guests(id,seen_at,quiz) values($1,$2,$3) returning ${guestFields}`,
-    [id, now(), defaultQuiz],
-  )
+  const guest = await insertGuest(pool, id)
   return lobby(guest, {
-    name: guest.username ?? playerName(guest.player_number),
+    account: 'guest',
+    name: gameplayName(guest),
     totalPoints: 0,
     played: 0,
     wins: 0,
@@ -138,7 +151,14 @@ async function currentProfile(id: string, db: PoolClient | typeof pool = pool) {
   return profile
 }
 
-export async function snapshot(id: string): Promise<View> {
+function attachProfile(result: MatchView, profile: Profile | undefined) {
+  result.profile = profile
+  // The player can save or rename their profile from the result screen.
+  // Seat zero is the viewer. Leave the opponent's view and recorded game intact.
+  if (profile?.username) result.players[0] = profile.username
+}
+
+export async function snapshot(id: string, key: string): Promise<View> {
   const {
     rows: [row],
   } = await pool.query<Guest & Match>(
@@ -150,13 +170,16 @@ export async function snapshot(id: string): Promise<View> {
     [id],
   )
   if (!row) throw new GameError('session')
-  if (!row.state) return lobby(row, await currentProfile(id))
-  const result = view(
-    row.state,
-    row.deck,
-    row.state.players.findIndex((p) => p.id === id),
-  )
-  if (result.phase === 'done') result.profile = await currentProfile(id)
+  const result = row.state
+    ? view(
+        row.state,
+        row.deck,
+        row.state.players.findIndex((p) => p.id === id),
+      )
+    : lobby(row, await currentProfile(id))
+  if (result.phase === 'done') attachProfile(result, await currentProfile(id))
+  // A claim may have committed while this snapshot was being assembled.
+  await checkSession(id, key)
   return result
 }
 async function notify(db: PoolClient, id: string, v: View) {
@@ -164,16 +187,16 @@ async function notify(db: PoolClient, id: string, v: View) {
 }
 async function create(db: PoolClient, guests: Guest[], opponent?: Match | 'bot' | 'friend') {
   const season = calendar(now()).season
-  const players = guests.map(({ id, username, player_number, lang }) => ({
-    id,
-    name: username ?? playerName(player_number),
-    lang,
+  const players = guests.map((p) => ({
+    id: p.id,
+    name: gameplayName(p),
+    lang: p.lang,
   }))
   const bot = opponent === 'bot'
   const recorded = typeof opponent === 'object' ? opponent : undefined
   const mode = bot ? 'bot' : recorded ? 'recorded' : guests.length === 2 ? 'live' : 'practice'
   const quiz = guests[0].quiz
-  const cards = recorded?.deck ?? deck(guests[0].recent, guests[1]?.recent, quiz)
+  const cards = recorded?.deck ?? deck(guests[0].recent, guests[1]?.recent, quiz, matchFilms())
   if (bot || recorded) players.push({ id: '', lang: players[0].lang, name: bot ? 'Chip' : 'Replay' })
   const g = createGame(players, mode, season, now(), quiz)
   if (opponent === 'friend') g.friend = true
@@ -238,12 +261,12 @@ async function updateRematch(db: PoolClient, { state: g, deck }: Match, leaving?
   for (const [side, player] of g.players.entries()) {
     if (player.id === leaving) continue
     const result = view(g, deck, side)
-    if (records) result.profile = records.get(player.id)
+    if (records) attachProfile(result, records.get(player.id))
     await notify(db, player.id, result)
   }
 }
 
-async function rematch(db: PoolClient, id: string, matchId: string, cancel: boolean) {
+async function rematch(db: PoolClient, id: string, matchId: string, cancel: boolean, key: string) {
   // Lock both seats in the same order as friend invitations. Leaving the
   // result or starting another game invalidates all requests for this match.
   const { rows } = await db.query<Pick<Guest, 'id' | 'cooldown' | 'seen_at'>>(
@@ -256,6 +279,7 @@ async function rematch(db: PoolClient, id: string, matchId: string, cancel: bool
     [matchId, id],
   )
   const other = rows.find((p) => p.id !== id)
+  await checkSession(id, key, db)
   if (rows.length !== 2 || !other || !rows.some((p) => p.id === id)) throw new GameError('rematchClosed')
   const {
     rows: [match],
@@ -311,6 +335,7 @@ async function queue(
   db: PoolClient,
   id: string,
   a: Extract<Action, { type: 'join' | 'joinOpen' | 'cancel' }>,
+  key: string,
 ) {
   const time = now(),
     { season } = calendar(time)
@@ -318,6 +343,7 @@ async function queue(
     rows: [p],
   } = await db.query<Guest>(`select ${guestFields} from championship.guests where id=$1 for update`, [id])
   if (!p) throw new GameError('session')
+  await checkSession(id, key, db)
   if (p.match_id) {
     const {
       rows: [match],
@@ -433,7 +459,7 @@ async function save(db: PoolClient, matches: Match[]) {
             )
               return []
             const result = view(g, cards, i)
-            if (g.phase === 'done') result.profile = finished.get(p.id)
+            if (g.phase === 'done') attachProfile(result, finished.get(p.id))
             return [{ id: p.id, view: result }]
           }),
   }))
@@ -471,16 +497,16 @@ export async function flushPresence() {
   }
 }
 
-export async function command(id: string, a: Action, received: number) {
+export async function command(id: string, a: Action, received: number, key: string) {
   if (a.type === 'pulse') {
     heartbeats.set(id, received)
     return
   }
   if (a.type === 'sync') return
   await tx(async (db) => {
-    if (a.type === 'join' || a.type === 'joinOpen' || a.type === 'cancel') return queue(db, id, a)
+    if (a.type === 'join' || a.type === 'joinOpen' || a.type === 'cancel') return queue(db, id, a, key)
     if (a.type === 'rematch' || a.type === 'cancelRematch')
-      return rematch(db, id, a.id, a.type === 'cancelRematch')
+      return rematch(db, id, a.id, a.type === 'cancelRematch', key)
     if (!('id' in a)) return
     const {
       rows: [match],
@@ -490,6 +516,7 @@ export async function command(id: string, a: Action, received: number) {
       [a.id, id],
     )
     if (!match) throw new GameError('stale')
+    await checkSession(id, key, db)
     const { state: g, deck: cards } = match
     const length = cards.length
     const side = g.players.findIndex((p) => p.id === id)

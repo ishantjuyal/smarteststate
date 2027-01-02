@@ -10,7 +10,7 @@ The new picker offers India Trivia (`gk`), Bollywood (`bollywood`), Mental Maths
 
 ### Event parameters
 
-Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and `is_open_match`. The attempt ID connects one play across events. A search or match also includes `starting_quiz`, the original choice even if the player switches. `language` is `en` or `hi`. The page acquisition fields below accompany each event.
+Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and `is_open_match`. The attempt ID connects one play across events. A search or match also includes `starting_quiz`, the original choice even if the player switches. The English-only app starts plays with `language=en`. Earlier clients and matches can still report `hi`. The page acquisition fields below accompany each event.
 
 | Event | Parameters and interpretation |
 | --- | --- |

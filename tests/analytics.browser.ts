@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium, type Page } from 'playwright'
 import { build } from 'vite'
+import { openProfile, profileName } from './profile.flow.js'
 
 const origin = 'https://quiz.test'
 const token = 'offline-test-only'
@@ -28,7 +29,15 @@ async function serve(page: Page, deployment: string) {
   let openMatch = false
   const home = {
     phase: 'home',
-    profile: { name: 'private-alias', played: 0, totalPoints: 0, wins: 0, losses: 0, draws: 0 },
+    profile: {
+      account: 'guest',
+      name: 'private-alias',
+      played: 0,
+      totalPoints: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+    },
     season: 'week',
   }
   page.on('pageerror', (e) => errors.push(e.message))
@@ -116,7 +125,9 @@ async function serve(page: Page, deployment: string) {
       referer: 'https://news.example.org/private-article?q=private-query',
     },
   )
-  await page.getByText('private-alias').waitFor()
+  await openProfile(page)
+  assert.equal(await profileName(page).textContent(), 'private-alias')
+  await page.keyboard.press('Escape')
   return { events, requests, errors }
 }
 
@@ -256,10 +267,13 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
       page.waitForResponse((r) => r.url() === origin + '/api/open'),
       page.evaluate(() => window.dispatchEvent(new Event('online'))),
     ])
-    const completion = sent('match_completed')
-    await list.getByRole('button', { name: 'Join India Trivia' }).click()
-    await page.locator('.answers button').first().click()
-    await completion
+    // Independent HTTP requests may arrive out of order. Observe the start
+    // before finishing the one-question fixture, just as in a live match.
+    await Promise.all([
+      sent('match_started'),
+      list.getByRole('button', { name: 'Join India Trivia' }).click(),
+    ])
+    await Promise.all([sent('match_completed'), page.locator('.answers button').first().click()])
     const joined = events.slice(beforeJoin)
     assert.deepEqual(
       joined.map((e) => e.event),
@@ -283,7 +297,7 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
           Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }),
         )
       const offline = await serve(other, deployment)
-      await other.getByRole('button', { name: 'Leaderboard' }).click()
+      await other.getByRole('button', { name: 'Leaderboard', exact: true }).click()
       assert.deepEqual(
         await other.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('mp_'))),
         [],

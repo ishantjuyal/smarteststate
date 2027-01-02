@@ -96,17 +96,54 @@ nav .active:after {
   right: 10px;
   width: 15px;
 }
-.language select {
-  padding-left: 34px;
-  padding-right: 22px;
+.profile-menu {
+  position: relative;
 }
-.language svg:first-child {
-  left: 10px;
-  right: auto;
+.profile-trigger {
+  min-height: 44px;
+  border-radius: 24px;
+  gap: 7px;
+}
+.profile-trigger span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  box-shadow: 1px 2px var(--ink);
+  background: var(--yellow);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+}
+.profile-trigger:enabled:hover span,
+.profile-trigger[aria-expanded='true'] span {
+  background: var(--lavender);
+}
+.profile-trigger > .lucide {
   width: 17px;
+  stroke-width: 2.5;
 }
-.language svg:last-child {
-  right: 6px;
+.profile-trigger[aria-expanded='true'] > .lucide {
+  transform: rotate(180deg);
+}
+.profile-menu .player-card {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 4;
+  width: min(390px, 92vw);
+  padding: 20px;
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.player-card .fine {
+  margin-top: 16px;
+}
+.player-card .row {
+  flex-wrap: wrap;
 }
 .lobby {
   display: grid;
@@ -117,8 +154,6 @@ nav .active:after {
 }
 .lobby aside {
   min-width: 0;
-  display: grid;
-  gap: 20px;
 }
 .match-options {
   scroll-margin: 25px;
@@ -252,7 +287,7 @@ aside .box {
   padding: 21px 23px;
 }
 .profile-name {
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   line-height: 1.25;
 }
@@ -264,13 +299,13 @@ aside .box {
   margin-bottom: 3px;
 }
 .profile-name strong {
-  font-size: 19px;
+  font-size: 18px;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
   font-weight: 850;
 }
-.avatar {
-  width: 46px;
+.profile-name .avatar {
+  width: 40px;
 }
 .points {
   min-height: 36px;
@@ -496,6 +531,10 @@ footer.wrap {
 footer > span {
   margin-right: auto;
 }
+footer.wrap a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
 @media (min-width: 531px) and (max-width: 1149px) {
   .site-activity {
     flex-direction: column;
@@ -588,9 +627,6 @@ footer > span {
   .lobby {
     grid-template-columns: 1fr;
   }
-  .lobby aside {
-    grid-template-columns: 1fr 1fr;
-  }
   .full :is(td, th) {
     padding: 11px 8px;
   }
@@ -599,10 +635,6 @@ footer > span {
   .lobby {
     gap: 16px;
     margin-top: 18px;
-  }
-  .lobby aside {
-    grid-template-columns: 1fr;
-    gap: 16px;
   }
   .lobby .box,
   .standings.full {
@@ -731,17 +763,14 @@ footer > span {
     width: 7px;
     height: 7px;
   }
-  .language.dropdown select {
-    font-size: 12px;
-    padding: 8px 20px 8px 27px;
-    border-radius: 10px;
+  .profile-trigger span {
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
   }
-  .language.dropdown svg:first-child {
-    left: 7px;
-    width: 15px;
-  }
-  .language.dropdown svg:last-child {
-    width: 13px;
+  .profile-menu .player-card {
+    top: calc(100% + 6px);
+    padding: 16px;
   }
   .full h2 {
     font-size: 22px;
@@ -756,6 +785,10 @@ footer > span {
   .profile-name strong {
     font-size: 17px;
   }
+  .points {
+    font-size: 13px;
+    padding: 4px 8px;
+  }
   .preview h2 {
     font-size: 22px;
   }
@@ -764,16 +797,15 @@ footer > span {
   }
 }
 @media (max-width: 375px) {
+  .profile-name .avatar {
+    display: none;
+  }
   nav button {
     font-size: 12px;
     gap: 3px;
   }
   .nav .brand {
     font-size: 19px;
-  }
-  .points {
-    font-size: 13px;
-    padding: 4px 8px;
   }
   .site-activity {
     font-size: 12px;

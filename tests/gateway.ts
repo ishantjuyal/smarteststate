@@ -50,7 +50,11 @@ export function testGateway(base: string): Plugin {
           }
           const body = method === 'POST' ? (await buffer(req)).toString() : undefined
           const result = await route(new Request(url, { method, headers, body }))
-          res.writeHead(result.status, Object.fromEntries(result.headers))
+          const cookies = result.headers.getSetCookie()
+          res.writeHead(result.status, {
+            ...Object.fromEntries(result.headers),
+            ...(cookies.length && { 'set-cookie': cookies }),
+          })
           res.end(Buffer.from(await result.arrayBuffer()))
         } catch (e) {
           next(e)

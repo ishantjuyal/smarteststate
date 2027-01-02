@@ -35,7 +35,7 @@ const live: Play = {
 const home: View = {
   phase: 'home',
   season: 'week',
-  profile: { name: 'private-user', played: 0, totalPoints: 0, wins: 0, losses: 0, draws: 0 },
+  profile: { account: 'guest', name: 'private-user', played: 0, totalPoints: 0, wins: 0, losses: 0, draws: 0 },
 }
 const queue: View = { ...home, phase: 'queue', quiz: 'maths', since: 1000 }
 const game: MatchView = {

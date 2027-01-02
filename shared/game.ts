@@ -67,6 +67,9 @@ export const matchAwards = {
 } as const
 export const onlineWindowSeconds = 35
 export type Profile = {
+  account: 'guest' | 'legacy' | 'google'
+  migration?: { lastLoginDay?: string }
+  imported?: { played: number; totalPoints: number }
   username?: string
   name: string
   played: number
@@ -75,8 +78,11 @@ export type Profile = {
   draws: number
   losses: number
 }
-export type Standing = Profile & { rank: number }
+export type Standing = Pick<Profile, 'name' | 'played' | 'totalPoints' | 'wins' | 'draws' | 'losses'> & {
+  rank: number
+}
 export type Board = {
+  membersOnly?: boolean
   quiz: RankingScope
   season: string
   previous: string

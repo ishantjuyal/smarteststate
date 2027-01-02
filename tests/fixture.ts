@@ -8,8 +8,18 @@ import { WebSocket } from 'ws'
 import { setTimeout as delay } from 'node:timers/promises'
 
 export const origin = 'http://127.0.0.1:5173'
+// Give concurrent test runs disjoint loopback ports. A health check must
+// never attach a test to a server backed by another run's database.
+export const testPort = (port: number) => port + Number(process.env.TEST_PORT_OFFSET || 0)
 // Always use a new, isolated database on the project's local socket. No arbitrary load target.
-export async function fixture(browserOrigin = origin, gatewaySecret = '') {
+export async function fixture(
+  browserOrigin = origin,
+  gatewaySecret = '',
+  accountSettings: Record<string, string> = {},
+  ports = [19471, 19472],
+  seed?: (db: pg.Pool) => Promise<void>,
+) {
+  ports = ports.map(testPort)
   const database = 'test_' + randomBytes(8).toString('hex')
   const host = resolve('.local')
   const admin = new pg.Client({ host, port: 55438, database: 'postgres', user: 'quiz' })
@@ -21,6 +31,13 @@ export async function fixture(browserOrigin = origin, gatewaySecret = '') {
   const url = 'postgresql://' + role + '@localhost:55438/' + database + '?host=' + encodeURIComponent(host)
   const env = {
     ...process.env,
+    GOOGLE_CLIENT_ID: '',
+    LEGACY_LOGIN_UNTIL: '',
+    MEMBERS_BOARD_FROM: '',
+    GOOGLE_LINKS_PAUSED: '',
+    // Most suites seed their own historical editions. The scheduler suite runs both workers.
+    DAILY_JOB: 'off',
+    ...accountSettings,
     NODE_ENV: 'test',
     GATEWAY_SECRET: gatewaySecret,
     RAILWAY_ENVIRONMENT_ID: gatewaySecret ? 'test' : '',
@@ -37,7 +54,6 @@ export async function fixture(browserOrigin = origin, gatewaySecret = '') {
       ? ['server/dist/server/src/' + name + '.js']
       : ['--import', 'tsx', 'server/src/' + name + '.ts']
   const db = new pg.Pool({ connectionString: url, max: 3 })
-  const ports = [19471, 19472]
   const start = (port: number) =>
     spawn(process.execPath, command('main'), {
       env: { ...env, PORT: String(port) },
@@ -73,6 +89,7 @@ export async function fixture(browserOrigin = origin, gatewaySecret = '') {
         await bootstrap.end()
       }
     }
+    await seed?.(db)
     await Promise.all(
       ports.map(async (port) => {
         const p = start(port)

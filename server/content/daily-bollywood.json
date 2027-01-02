@@ -1,1 +1,3922 @@
-[]
+[
+  {
+    "id": "bollywood.iqbal-fielders",
+    "level": "H",
+    "topic": "sport",
+    "stem": "In Iqbal (2005), which animals stand in for fielders during cricket practice?",
+    "correct": "Buffaloes",
+    "alternatives": [
+      "Goats",
+      "Sheep",
+      "Camels"
+    ],
+    "explanation": "Iqbal names the buffaloes after real members of the Indian cricket team.",
+    "source": "https://en.wikipedia.org/wiki/Iqbal_(film)"
+  },
+  {
+    "id": "bollywood.parineeta-novella",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Whose Bengali novella became the 2005 film Parineeta?",
+    "correct": "Sarat Chandra Chattopadhyay",
+    "alternatives": [
+      "Rabindranath Tagore",
+      "Bankim Chandra Chatterjee",
+      "Bibhutibhushan Bandyopadhyay"
+    ],
+    "explanation": "Pradeep Sarkar adapted Sarat Chandra’s story for his first feature as director.",
+    "source": "https://en.wikipedia.org/wiki/Parineeta_(2005_film)"
+  },
+  {
+    "id": "bollywood.paheli-trade-destination",
+    "level": "X",
+    "topic": "location",
+    "stem": "In Paheli (2005), where does Kishanlal set off to do business just after his wedding?",
+    "correct": "Jamnagar",
+    "alternatives": [
+      "Jodhpur",
+      "Bikaner",
+      "Bhuj"
+    ],
+    "explanation": "His trip to Jamnagar is supposed to keep him away from Lachchi for five years.",
+    "source": "https://en.wikipedia.org/wiki/Paheli_(2005_film)"
+  },
+  {
+    "id": "bollywood.raincoat-story",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Which O. Henry story inspired Rituparno Ghosh’s Raincoat?",
+    "correct": "The Gift of the Magi",
+    "alternatives": [
+      "The Last Leaf",
+      "After Twenty Years",
+      "A Retrieved Reformation"
+    ],
+    "explanation": "Ghosh reworked The Gift of the Magi as a reunion between two former sweethearts.",
+    "source": "https://en.wikipedia.org/wiki/Raincoat_(film)"
+  },
+  {
+    "id": "bollywood.saathiya-title-singer",
+    "level": "M",
+    "topic": "music",
+    "stem": "Whose voice do we hear on the title song of Saathiya (2002)?",
+    "correct": "Sonu Nigam",
+    "alternatives": [
+      "Shaan",
+      "Kumar Sanu",
+      "Udit Narayan"
+    ],
+    "explanation": "Sonu Nigam sang the title track, with music by A. R. Rahman and lyrics by Gulzar.",
+    "source": "https://en.wikipedia.org/wiki/Saathiya_(film)"
+  },
+  {
+    "id": "bollywood.aankhen-heist",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What does Vijay Singh Rajput plan to rob in Aankhen (2002)?",
+    "correct": "A bank",
+    "alternatives": [
+      "A jewellery shop",
+      "A museum",
+      "A casino"
+    ],
+    "explanation": "Vijay wants revenge on the bank that fired him as its manager.",
+    "source": "https://en.wikipedia.org/wiki/Aankhen_(2002_film)"
+  },
+  {
+    "id": "bollywood.nayak-challenge",
+    "level": "E",
+    "topic": "title",
+    "stem": "A TV interviewer is challenged to be chief minister for a day. Which Anil Kapoor film is this?",
+    "correct": "Nayak",
+    "alternatives": [
+      "Pukar",
+      "Virasat",
+      "Laadla"
+    ],
+    "explanation": "In Nayak, Shivaji Rao gets the challenge during a live interview with the chief minister.",
+    "source": "https://en.wikipedia.org/wiki/Nayak:_The_Real_Hero"
+  },
+  {
+    "id": "bollywood.kaho-naa-pyaar-hai-raj",
+    "level": "M",
+    "topic": "location",
+    "stem": "In Kaho Naa... Pyaar Hai, which country is Sonia visiting when she meets Raj?",
+    "correct": "New Zealand",
+    "alternatives": [
+      "Australia",
+      "Canada",
+      "South Africa"
+    ],
+    "explanation": "In New Zealand, Sonia is startled by how much Raj looks like Rohit.",
+    "source": "https://en.wikipedia.org/wiki/Kaho_Naa..._Pyaar_Hai"
+  },
+  {
+    "id": "bollywood.baghban-pooja",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who stars opposite Amitabh Bachchan as Pooja in Baghban (2003)?",
+    "correct": "Hema Malini",
+    "alternatives": [
+      "Jaya Bachchan",
+      "Rekha",
+      "Sharmila Tagore"
+    ],
+    "explanation": "Hema Malini plays Pooja, whose family must decide how to support her and her husband after he retires.",
+    "source": "https://en.wikipedia.org/wiki/Baghban_(2003_film)"
+  },
+  {
+    "id": "bollywood.koi-mil-gaya-power",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What gives Jadoo his powers in Koi... Mil Gaya?",
+    "correct": "Sunlight",
+    "alternatives": [
+      "Moonlight",
+      "Lightning",
+      "Radio waves"
+    ],
+    "explanation": "Jadoo draws energy from sunlight and uses his powers to help Rohit.",
+    "source": "https://en.wikipedia.org/wiki/Koi..._Mil_Gaya"
+  },
+  {
+    "id": "bollywood.munna-bhai-mbbs-father",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Sanjay Dutt’s father in Munna Bhai M.B.B.S.?",
+    "correct": "Sunil Dutt",
+    "alternatives": [
+      "Boman Irani",
+      "Anupam Kher",
+      "Paresh Rawal"
+    ],
+    "explanation": "Sunil Dutt played father to his real-life son Sanjay in the film.",
+    "source": "https://en.wikipedia.org/wiki/Munna_Bhai_M.B.B.S."
+  },
+  {
+    "id": "bollywood.kal-ho-naa-ho-director",
+    "level": "M",
+    "topic": "director",
+    "stem": "Who made his directing debut with Kal Ho Naa Ho?",
+    "correct": "Nikhil Advani",
+    "alternatives": [
+      "Karan Johar",
+      "Siddharth Anand",
+      "Kunal Kohli"
+    ],
+    "explanation": "Nikhil Advani directed the film from a script by Karan Johar.",
+    "source": "https://en.wikipedia.org/wiki/Kal_Ho_Naa_Ho"
+  },
+  {
+    "id": "bollywood.mujhse-shaadi-karogi-lifeguard",
+    "level": "M",
+    "topic": "character",
+    "stem": "What job does Sameer take when he moves to Goa in Mujhse Shaadi Karogi?",
+    "correct": "Lifeguard",
+    "alternatives": [
+      "Surf instructor",
+      "Hotel chef",
+      "Tour guide"
+    ],
+    "explanation": "Sameer makes a fresh start as a lifeguard after his temper costs him a relationship.",
+    "source": "https://en.wikipedia.org/wiki/Mujhse_Shaadi_Karogi"
+  },
+  {
+    "id": "bollywood.chalte-chalte-trucks",
+    "level": "M",
+    "topic": "character",
+    "stem": "What business does Shah Rukh Khan’s Raj run in Chalte Chalte (2003)?",
+    "correct": "A trucking company",
+    "alternatives": [
+      "A travel agency",
+      "A car showroom",
+      "A driving school"
+    ],
+    "explanation": "Raj owns a small fleet of trucks. He meets Priya when her car hits one of them.",
+    "source": "https://en.wikipedia.org/wiki/Chalte_Chalte_(2003_film)"
+  },
+  {
+    "id": "bollywood.dhoom-kabir",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who leads the gang as Kabir in the first Dhoom?",
+    "correct": "John Abraham",
+    "alternatives": [
+      "Hrithik Roshan",
+      "Aamir Khan",
+      "Arjun Rampal"
+    ],
+    "explanation": "John Abraham plays Kabir, the man Inspector Jai Dixit is chasing.",
+    "source": "https://www.yashrajfilms.com/movies/dhoom"
+  },
+  {
+    "id": "bollywood.mohabbatein-apples",
+    "level": "X",
+    "topic": "plot",
+    "stem": "What is Ishika taking from the Gurukul gardens when Vikram spots her in Mohabbatein?",
+    "correct": "Apples",
+    "alternatives": [
+      "Roses",
+      "Mangoes",
+      "Guavas"
+    ],
+    "explanation": "Vikram catches Ishika helping herself to apples. Uday Chopra and Shamita Shetty play the pair.",
+    "source": "https://www.yashrajfilms.com/movies/mohabbatein"
+  },
+  {
+    "id": "bollywood.ddlj-raj-father",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Raj’s supportive father in Dilwale Dulhania Le Jayenge?",
+    "correct": "Anupam Kher",
+    "alternatives": [
+      "Amrish Puri",
+      "Om Puri",
+      "Alok Nath"
+    ],
+    "explanation": "Anupam Kher plays Dharamvir, who encourages Raj to go to India and win over Simran’s family.",
+    "source": "https://www.yashrajfilms.com/movies/dilwale-dulhania-le-jayenge"
+  },
+  {
+    "id": "bollywood.veer-zaara-lawyer",
+    "level": "H",
+    "topic": "character",
+    "stem": "What is the name of the lawyer who takes up Veer’s case in Veer-Zaara?",
+    "correct": "Saamiya Siddiqui",
+    "alternatives": [
+      "Shabana Ali",
+      "Sakina Ahmed",
+      "Shazia Khan"
+    ],
+    "explanation": "Saamiya Siddiqui meets Veer on her first case, after he has spent 22 years in prison.",
+    "source": "https://www.yashrajfilms.com/movies/veer-zaara"
+  },
+  {
+    "id": "bollywood.dil-to-pagal-hai-story",
+    "level": "X",
+    "topic": "credits",
+    "stem": "Who gets the sole story credit on Dil To Pagal Hai?",
+    "correct": "Pamela Chopra",
+    "alternatives": [
+      "Honey Irani",
+      "Tanuja Chandra",
+      "Aditya Chopra"
+    ],
+    "explanation": "Pamela Chopra also shares the screenplay credit with Yash Chopra and Tanuja Chandra.",
+    "source": "https://www.yashrajfilms.com/movies/dil-to-pagal-hai"
+  },
+  {
+    "id": "bollywood.lamhe-roles",
+    "level": "M",
+    "topic": "character",
+    "stem": "How are Pallavi and Pooja, the two women played by Sridevi in Lamhe, related?",
+    "correct": "Mother and daughter",
+    "alternatives": [
+      "Twin sisters",
+      "Aunt and niece",
+      "First cousins"
+    ],
+    "explanation": "Years after meeting Pallavi, Viren is struck by how much her daughter Pooja resembles her.",
+    "source": "https://www.yashrajfilms.com/movies/lamhe"
+  },
+  {
+    "id": "bollywood.kabhi-kabhie-lyrics",
+    "level": "H",
+    "topic": "music",
+    "stem": "Who wrote the lyrics for the songs in Kabhi Kabhie (1976)?",
+    "correct": "Sahir Ludhianvi",
+    "alternatives": [
+      "Kaifi Azmi",
+      "Anand Bakshi",
+      "Majrooh Sultanpuri"
+    ],
+    "explanation": "Sahir Ludhianvi wrote the words and Khayyam composed the music for the film.",
+    "source": "https://www.yashrajfilms.com/movies/kabhi-kabhie"
+  },
+  {
+    "id": "bollywood.mere-yaar-ki-shaadi-hai-city",
+    "level": "H",
+    "topic": "location",
+    "stem": "Where does Sanjay go for Anjali’s wedding in Mere Yaar Ki Shaadi Hai?",
+    "correct": "Dehradun",
+    "alternatives": [
+      "Shimla",
+      "Nainital",
+      "Chandigarh"
+    ],
+    "explanation": "In Dehradun, Sanjay comes face to face with Rohit, the man Anjali plans to marry.",
+    "source": "https://www.yashrajfilms.com/movies/mere-yaar-ki-shaadi-hai"
+  },
+  {
+    "id": "bollywood.trishul-industry",
+    "level": "M",
+    "topic": "character",
+    "stem": "Which industry does Raj work in as an engineer in Trishul (1978)?",
+    "correct": "Construction",
+    "alternatives": [
+      "Mining",
+      "Textiles",
+      "Car manufacturing"
+    ],
+    "explanation": "Raj is an engineer at a large construction firm when he falls in love with Shanti.",
+    "source": "https://www.yashrajfilms.com/movies/trishul"
+  },
+  {
+    "id": "bollywood.noorie-yusuf",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays Yusuf opposite Poonam Dhillon in Noorie (1979)?",
+    "correct": "Farooq Shaikh",
+    "alternatives": [
+      "Amol Palekar",
+      "Rishi Kapoor",
+      "Naseeruddin Shah"
+    ],
+    "explanation": "Farooq Shaikh plays Yusuf, who dreams of starting a family with Noorie.",
+    "source": "https://www.yashrajfilms.com/movies/noorie"
+  },
+  {
+    "id": "bollywood.aaina-sisters",
+    "level": "M",
+    "topic": "title",
+    "stem": "Roma walks out on her wedding day and her sister Reema steps in as the bride. Which 1993 film is this?",
+    "correct": "Aaina",
+    "alternatives": [
+      "Hum Hain Rahi Pyar Ke",
+      "Darr",
+      "Rang"
+    ],
+    "explanation": "In Aaina, Amrita Singh and Juhi Chawla play the sisters who both love Ravi.",
+    "source": "https://www.yashrajfilms.com/movies/aaina"
+  },
+  {
+    "id": "bollywood.kaala-patthar-service",
+    "level": "M",
+    "topic": "character",
+    "stem": "Which service did Amitabh Bachchan’s Vijay belong to before working at the mine in Kaala Patthar?",
+    "correct": "The Navy",
+    "alternatives": [
+      "The Army",
+      "The Air Force",
+      "The police"
+    ],
+    "explanation": "Vijay starts working underground after a court martial ends his naval career.",
+    "source": "https://www.yashrajfilms.com/movies/kaala-patthar"
+  },
+  {
+    "id": "bollywood.shree-420-director",
+    "level": "E",
+    "topic": "director",
+    "stem": "Which actor also directed and produced Shree 420 (1955)?",
+    "correct": "Raj Kapoor",
+    "alternatives": [
+      "Dev Anand",
+      "Dilip Kumar",
+      "Guru Dutt"
+    ],
+    "explanation": "Raj Kapoor directed, produced and starred in the film opposite Nargis.",
+    "source": "https://www.zee5.com/movies/details/shree-420/0-0-6946"
+  },
+  {
+    "id": "bollywood.madhumati-writer",
+    "level": "H",
+    "topic": "credits",
+    "stem": "Which filmmaker wrote the story of Bimal Roy’s Madhumati?",
+    "correct": "Ritwik Ghatak",
+    "alternatives": [
+      "Satyajit Ray",
+      "Mrinal Sen",
+      "Tapan Sinha"
+    ],
+    "explanation": "Ritwik Ghatak wrote the 1958 film starring Dilip Kumar and Vyjayanthimala.",
+    "source": "https://www.bfi.org.uk/film/cc7aea88-906b-5760-a384-c84a0dad06ec/madhumati"
+  },
+  {
+    "id": "bollywood.kaagaz-ke-phool-camera",
+    "level": "X",
+    "topic": "credits",
+    "stem": "Who was the cinematographer on Guru Dutt’s Kaagaz Ke Phool?",
+    "correct": "V. K. Murthy",
+    "alternatives": [
+      "Radhu Karmakar",
+      "Fali Mistry",
+      "Dilip Gupta"
+    ],
+    "explanation": "V. K. Murthy used CinemaScope to create the film’s sweeping widescreen images.",
+    "source": "https://indiancinema.sites.uiowa.edu/kaagaz-ke-phool"
+  },
+  {
+    "id": "bollywood.do-bigha-zamin-city",
+    "level": "M",
+    "topic": "location",
+    "stem": "In Do Bigha Zamin, where does Shambhu go to earn the money to save his land?",
+    "correct": "Calcutta",
+    "alternatives": [
+      "Bombay",
+      "Delhi",
+      "Lucknow"
+    ],
+    "explanation": "Shambhu takes a train to Calcutta and discovers his son Kanhaiya has sneaked aboard.",
+    "source": "https://en.wikipedia.org/wiki/Do_Bigha_Zamin"
+  },
+  {
+    "id": "bollywood.baiju-bawra-marble",
+    "level": "H",
+    "topic": "plot",
+    "stem": "What melts during the singing contest in Baiju Bawra (1952)?",
+    "correct": "Marble",
+    "alternatives": [
+      "Glass",
+      "Silver",
+      "Iron"
+    ],
+    "explanation": "Baiju and Tansen compete in a musical duel powerful enough to melt marble.",
+    "source": "https://indiancinema.sites.uiowa.edu/baiju-bawra"
+  },
+  {
+    "id": "bollywood.naya-daur-race",
+    "level": "M",
+    "topic": "plot",
+    "stem": "In Naya Daur (1957), what vehicle does Shankar race against with his horse-drawn tonga?",
+    "correct": "A bus",
+    "alternatives": [
+      "A train",
+      "A motorbike",
+      "A tractor"
+    ],
+    "explanation": "The bus threatens the local drivers’ livelihood, so Shankar agrees to a race.",
+    "source": "https://en.wikipedia.org/wiki/Naya_Daur_(1957_film)"
+  },
+  {
+    "id": "bollywood.sahib-bibi-aur-ghulam-pets",
+    "level": "X",
+    "topic": "plot",
+    "stem": "In Sahib Bibi Aur Ghulam, which pets do the wealthy brothers throw weddings for?",
+    "correct": "Cats",
+    "alternatives": [
+      "Pigeons",
+      "Parrots",
+      "Dogs"
+    ],
+    "explanation": "The brothers keep pigeons, but it’s their cats that get elaborate wedding ceremonies.",
+    "source": "https://indiancinema.sites.uiowa.edu/sahib-bibi-aur-ghulam"
+  },
+  {
+    "id": "bollywood.teesri-manzil-rocky",
+    "level": "M",
+    "topic": "music",
+    "stem": "Which instrument does Rocky play at the Park Hotel in Teesri Manzil?",
+    "correct": "Drums",
+    "alternatives": [
+      "Saxophone",
+      "Piano",
+      "Guitar"
+    ],
+    "explanation": "Shammi Kapoor plays Rocky, the singing drummer who draws a crowd at the hotel.",
+    "source": "https://indiancinema.sites.uiowa.edu/teesri-manzil"
+  },
+  {
+    "id": "bollywood.padosan-singing",
+    "level": "M",
+    "topic": "title",
+    "stem": "Bhola mouths the words while his friend sings to impress their neighbour Bindu. Which comedy is this?",
+    "correct": "Padosan",
+    "alternatives": [
+      "Gol Maal",
+      "Chupke Chupke",
+      "Bawarchi"
+    ],
+    "explanation": "In Padosan, Kishore Kumar’s Guru lends his singing voice to Sunil Dutt’s Bhola.",
+    "source": "https://indiancinema.sites.uiowa.edu/padosan"
+  },
+  {
+    "id": "bollywood.mera-naam-joker-young-raju",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays the young Raju before Raj Kapoor takes over in Mera Naam Joker?",
+    "correct": "Rishi Kapoor",
+    "alternatives": [
+      "Randhir Kapoor",
+      "Rajiv Kapoor",
+      "Kunal Kapoor"
+    ],
+    "explanation": "Rishi Kapoor played the younger version of his father Raj Kapoor’s character.",
+    "source": "https://indianexpress.com/photos/entertainment-gallery/rishi-kapoor-death-photos-express-archive-6386383/"
+  },
+  {
+    "id": "bollywood.guddi-crush",
+    "level": "M",
+    "topic": "plot",
+    "stem": "Which real film star does the schoolgirl in Guddi have a crush on?",
+    "correct": "Dharmendra",
+    "alternatives": [
+      "Rajesh Khanna",
+      "Shashi Kapoor",
+      "Jeetendra"
+    ],
+    "explanation": "Her uncle asks Dharmendra himself to help Guddi see what a movie star’s life is really like.",
+    "source": "https://mubi.com/en/in/films/guddi"
+  },
+  {
+    "id": "bollywood.lagaan-narrator",
+    "level": "M",
+    "topic": "credits",
+    "stem": "Whose voice introduces the village of Champaner at the start of Lagaan?",
+    "correct": "Amitabh Bachchan",
+    "alternatives": [
+      "Om Puri",
+      "Naseeruddin Shah",
+      "Amrish Puri"
+    ],
+    "explanation": "Amitabh Bachchan narrates the opening, taking us back to 1893.",
+    "source": "https://indiancinema.sites.uiowa.edu/lagaan"
+  },
+  {
+    "id": "bollywood.sholay-basanti",
+    "level": "E",
+    "topic": "character",
+    "stem": "What does Basanti drive for a living in Sholay?",
+    "correct": "A tonga",
+    "alternatives": [
+      "A jeep",
+      "A bus",
+      "An auto-rickshaw"
+    ],
+    "explanation": "Jai and Veeru meet the chatty tonga driver as they arrive by train.",
+    "source": "https://indiancinema.sites.uiowa.edu/sholay"
+  },
+  {
+    "id": "bollywood.bawarchi-raghu",
+    "level": "M",
+    "topic": "title",
+    "stem": "Raghu shows up as the new cook in a house called Shanti Niwas. Which Rajesh Khanna film is this?",
+    "correct": "Bawarchi",
+    "alternatives": [
+      "Anand",
+      "Namak Haraam",
+      "Amar Prem"
+    ],
+    "explanation": "In Bawarchi, Raghu has a knack for bringing the quarrelling Sharma family together.",
+    "source": "https://indiancinema.sites.uiowa.edu/bawarchi"
+  },
+  {
+    "id": "bollywood.amar-akbar-anthony-singer",
+    "level": "M",
+    "topic": "music",
+    "stem": "What kind of music does Rishi Kapoor’s Akbar perform in Amar Akbar Anthony?",
+    "correct": "Qawwali",
+    "alternatives": [
+      "Disco",
+      "Ghazals",
+      "Rock"
+    ],
+    "explanation": "Akbar is a qawwali singer in love with Salma, a doctor played by Neetu Singh.",
+    "source": "https://indiancinema.sites.uiowa.edu/amar-akbar-anthony"
+  },
+  {
+    "id": "bollywood.mr-india-mogambo",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Mogambo, the villain with an island fortress in Mr. India?",
+    "correct": "Amrish Puri",
+    "alternatives": [
+      "Pran",
+      "Amjad Khan",
+      "Danny Denzongpa"
+    ],
+    "explanation": "Amrish Puri plays the commander plotting to take over India from his island base.",
+    "source": "https://indiancinema.sites.uiowa.edu/mr-india"
+  },
+  {
+    "id": "bollywood.shatranj-ke-khilari-story",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Satyajit Ray’s Shatranj Ke Khilari adapts a short story by which writer?",
+    "correct": "Munshi Premchand",
+    "alternatives": [
+      "Saadat Hasan Manto",
+      "Ismat Chughtai",
+      "Krishan Chander"
+    ],
+    "explanation": "Ray kept the title of Premchand’s story for his 1977 film, also known as The Chess Players.",
+    "source": "https://en.wikipedia.org/wiki/The_Chess_Players_(film)"
+  },
+  {
+    "id": "bollywood.gol-maal-match",
+    "level": "M",
+    "topic": "sport",
+    "stem": "In Gol Maal (1979), Ramprasad skips work to watch which sport?",
+    "correct": "Hockey",
+    "alternatives": [
+      "Cricket",
+      "Football",
+      "Tennis"
+    ],
+    "explanation": "His boss spots him at the hockey match, so Ramprasad invents a twin brother.",
+    "source": "https://en.wikipedia.org/wiki/Gol_Maal"
+  },
+  {
+    "id": "bollywood.seeta-aur-geeta-twins",
+    "level": "E",
+    "topic": "title",
+    "stem": "In which film does Hema Malini play twin sisters who swap places?",
+    "correct": "Seeta Aur Geeta",
+    "alternatives": [
+      "Dream Girl",
+      "Jugnu",
+      "Satte Pe Satta"
+    ],
+    "explanation": "Seeta and Geeta grow up apart and develop very different personalities.",
+    "source": "https://en.wikipedia.org/wiki/Seeta_Aur_Geeta"
+  },
+  {
+    "id": "bollywood.bobby-debut",
+    "level": "E",
+    "topic": "title",
+    "stem": "Which 1973 romance paired newcomer Dimple Kapadia with Rishi Kapoor in his first leading role?",
+    "correct": "Bobby",
+    "alternatives": [
+      "Karz",
+      "Khel Khel Mein",
+      "Saagar"
+    ],
+    "explanation": "Raj Kapoor directed his son Rishi and debutante Dimple Kapadia in Bobby.",
+    "source": "https://en.wikipedia.org/wiki/Bobby_(1973_film)"
+  },
+  {
+    "id": "bollywood.angoor-shakespeare",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "The mix-ups in Gulzar’s Angoor trace back to which Shakespeare play?",
+    "correct": "The Comedy of Errors",
+    "alternatives": [
+      "Twelfth Night",
+      "As You Like It",
+      "Much Ado About Nothing"
+    ],
+    "explanation": "The plot goes back to The Comedy of Errors. Sanjeev Kumar and Deven Verma each play twins.",
+    "source": "https://en.wikipedia.org/wiki/Angoor_(1982_film)"
+  },
+  {
+    "id": "bollywood.jaane-bhi-do-yaaro-cameo",
+    "level": "X",
+    "topic": "cast",
+    "stem": "Which filmmaker plays Dushasana in the Mahabharata stage scene in Jaane Bhi Do Yaaro?",
+    "correct": "Vidhu Vinod Chopra",
+    "alternatives": [
+      "Sudhir Mishra",
+      "Kundan Shah",
+      "Saeed Mirza"
+    ],
+    "explanation": "Vidhu Vinod Chopra also worked behind the scenes as the film’s production controller.",
+    "source": "https://en.wikipedia.org/wiki/Jaane_Bhi_Do_Yaaro"
+  },
+  {
+    "id": "bollywood.chashme-buddoor-sales",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What does Neha demonstrate at Siddharth’s flat in Chashme Buddoor (1981)?",
+    "correct": "Washing powder",
+    "alternatives": [
+      "A vacuum cleaner",
+      "A pressure cooker",
+      "Shoe polish"
+    ],
+    "explanation": "Siddharth’s flatmates hide, leaving him to answer the door for the washing powder demonstration.",
+    "source": "https://en.wikipedia.org/wiki/Chashme_Buddoor_(1981_film)"
+  },
+  {
+    "id": "bollywood.qayamat-se-qayamat-tak-director",
+    "level": "M",
+    "topic": "director",
+    "stem": "Who directed Aamir Khan and Juhi Chawla in Qayamat Se Qayamat Tak?",
+    "correct": "Mansoor Khan",
+    "alternatives": [
+      "Nasir Hussain",
+      "Mahesh Bhatt",
+      "Rajkumar Santoshi"
+    ],
+    "explanation": "Mansoor Khan made his directing debut with this 1988 romance written by Nasir Hussain.",
+    "source": "https://en.wikipedia.org/wiki/Qayamat_Se_Qayamat_Tak"
+  },
+  {
+    "id": "bollywood.chaalbaaz-characters",
+    "level": "E",
+    "topic": "title",
+    "stem": "Sridevi plays long-lost twins Anju and Manju in which comedy?",
+    "correct": "ChaalBaaz",
+    "alternatives": [
+      "Chandni",
+      "Nagina",
+      "Lamhe"
+    ],
+    "explanation": "ChaalBaaz follows two sisters separated at birth, both played by Sridevi.",
+    "source": "https://en.wikipedia.org/wiki/ChaalBaaz"
+  },
+  {
+    "id": "bollywood.raja-hindustani-job",
+    "level": "E",
+    "topic": "character",
+    "stem": "How does Aamir Khan’s Raja earn a living in Raja Hindustani?",
+    "correct": "Driving a taxi",
+    "alternatives": [
+      "Running a hotel",
+      "Repairing cars",
+      "Selling newspapers"
+    ],
+    "explanation": "Raja drives a taxi in the hills, where he meets a visitor named Aarti.",
+    "source": "https://indiancinema.sites.uiowa.edu/raja-hindustani"
+  },
+  {
+    "id": "bollywood.kuch-kuch-hota-hai-birthdays",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What does Tina leave for her daughter to open on each of her first eight birthdays in Kuch Kuch Hota Hai?",
+    "correct": "A letter",
+    "alternatives": [
+      "A photo album",
+      "A diary",
+      "A music box"
+    ],
+    "explanation": "The eighth letter tells little Anjali about the college friend she’s named after.",
+    "source": "https://indiancinema.sites.uiowa.edu/kuch-kuch-hota-hai"
+  },
+  {
+    "id": "bollywood.andaz-apna-apna-gogo",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Crime Master Gogo in Andaz Apna Apna?",
+    "correct": "Shakti Kapoor",
+    "alternatives": [
+      "Paresh Rawal",
+      "Gulshan Grover",
+      "Johnny Lever"
+    ],
+    "explanation": "Shakti Kapoor’s Gogo joins the scramble for Ram Gopal’s diamonds.",
+    "source": "https://en.wikipedia.org/wiki/Andaz_Apna_Apna"
+  },
+  {
+    "id": "bollywood.devdas-chandramukhi",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Chandramukhi in Sanjay Leela Bhansali’s Devdas?",
+    "correct": "Madhuri Dixit",
+    "alternatives": [
+      "Aishwarya Rai",
+      "Rani Mukerji",
+      "Manisha Koirala"
+    ],
+    "explanation": "In the 2002 film, Madhuri Dixit plays Chandramukhi and Aishwarya Rai plays Paro.",
+    "source": "https://indiancinema.sites.uiowa.edu/devdas"
+  },
+  {
+    "id": "bollywood.baadshah-agency",
+    "level": "E",
+    "topic": "character",
+    "stem": "What sort of agency does Shah Rukh Khan’s Raj run in Baadshah (1999)?",
+    "correct": "A detective agency",
+    "alternatives": [
+      "A travel agency",
+      "A modelling agency",
+      "An advertising agency"
+    ],
+    "explanation": "Raj runs a detective agency with plenty of gadgets and very few clients.",
+    "source": "https://en.wikipedia.org/wiki/Baadshah_(1999_film)"
+  },
+  {
+    "id": "bollywood.judwaa-twins",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays both Raja and Prem in the original Judwaa (1997)?",
+    "correct": "Salman Khan",
+    "alternatives": [
+      "Govinda",
+      "Akshay Kumar",
+      "Sanjay Dutt"
+    ],
+    "explanation": "Salman Khan plays the twins, including Prem, a rock star raised in the US.",
+    "source": "https://en.wikipedia.org/wiki/Judwaa"
+  },
+  {
+    "id": "bollywood.dil-chahta-hai-road-trip",
+    "level": "E",
+    "topic": "location",
+    "stem": "Where do Akash, Sameer and Sid head on their famous road trip in Dil Chahta Hai?",
+    "correct": "Goa",
+    "alternatives": [
+      "Kerala",
+      "Rajasthan",
+      "Gujarat"
+    ],
+    "explanation": "The three friends take off for Goa, where they run into Deepa on holiday.",
+    "source": "https://en.wikipedia.org/wiki/Dil_Chahta_Hai"
+  },
+  {
+    "id": "bollywood.hum-aapke-hain-koun-dog",
+    "level": "E",
+    "topic": "character",
+    "stem": "In Hum Aapke Hain Koun, what’s the name of the dog that delivers Nisha’s letter?",
+    "correct": "Tuffy",
+    "alternatives": [
+      "Moti",
+      "Tommy",
+      "Pluto"
+    ],
+    "explanation": "Tuffy takes the letter to Rajesh even though Nisha meant it for Prem.",
+    "source": "https://en.wikipedia.org/wiki/Hum_Aapke_Hain_Koun..!"
+  },
+  {
+    "id": "bollywood.chachi-420-nanny",
+    "level": "E",
+    "topic": "title",
+    "stem": "In which comedy does Kamal Haasan disguise himself as a nanny to be near his daughter?",
+    "correct": "Chachi 420",
+    "alternatives": [
+      "Hindustani",
+      "Pushpak",
+      "Appu Raja"
+    ],
+    "explanation": "In Chachi 420, Jai applies to look after his daughter under the name Lakshmi Godbole.",
+    "source": "https://en.wikipedia.org/wiki/Chachi_420"
+  },
+  {
+    "id": "bollywood.dil-se-reporter",
+    "level": "M",
+    "topic": "character",
+    "stem": "Which organisation sends Amar out to gather stories in Dil Se?",
+    "correct": "All India Radio",
+    "alternatives": [
+      "Doordarshan",
+      "The Times of India",
+      "Press Trust of India"
+    ],
+    "explanation": "Amar reports for All India Radio on what 50 years of independence mean to people.",
+    "source": "https://indiancinema.sites.uiowa.edu/dil-se"
+  },
+  {
+    "id": "bollywood.ghulam-boxer",
+    "level": "M",
+    "topic": "sport",
+    "stem": "In Ghulam (1998), Aamir Khan’s Siddhu is a champion at which sport?",
+    "correct": "Boxing",
+    "alternatives": [
+      "Wrestling",
+      "Kickboxing",
+      "Weightlifting"
+    ],
+    "explanation": "Aamir Khan plays Siddharth Marathe, a young boxing champion from Mumbai.",
+    "source": "https://en.wikipedia.org/wiki/Ghulam_(1998_film)"
+  },
+  {
+    "id": "bollywood.baazigar-race",
+    "level": "M",
+    "topic": "sport",
+    "stem": "What does Vicky deliberately let Madan Chopra win in Baazigar?",
+    "correct": "A car race",
+    "alternatives": [
+      "A tennis match",
+      "A horse race",
+      "A golf tournament"
+    ],
+    "explanation": "Vicky lets Madan win the race in Madras to earn his trust.",
+    "source": "https://en.wikipedia.org/wiki/Baazigar"
+  },
+  {
+    "id": "bollywood.rangeela-tickets",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What does Aamir Khan’s character sell outside cinemas in Rangeela?",
+    "correct": "Film tickets",
+    "alternatives": [
+      "Posters",
+      "Snacks",
+      "Music cassettes"
+    ],
+    "explanation": "He makes money by reselling tickets to popular films at a markup.",
+    "source": "https://indiancinema.sites.uiowa.edu/rangeela"
+  },
+  {
+    "id": "bollywood.hum-dil-de-chuke-sanam-search",
+    "level": "M",
+    "topic": "location",
+    "stem": "Where do Vanraj and Nandini go looking for Sameer in Hum Dil De Chuke Sanam?",
+    "correct": "Italy",
+    "alternatives": [
+      "Spain",
+      "France",
+      "Switzerland"
+    ],
+    "explanation": "The couple travel to Italy in the story. Budapest stood in for Italy during filming.",
+    "source": "https://en.wikipedia.org/wiki/Hum_Dil_De_Chuke_Sanam"
+  },
+  {
+    "id": "bollywood.border-battle",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Which battle of the 1971 war inspired J. P. Dutta’s Border?",
+    "correct": "Longewala",
+    "alternatives": [
+      "Basantar",
+      "Hilli",
+      "Garibpur"
+    ],
+    "explanation": "Border dramatises the Battle of Longewala, with Sunny Deol as Major Kuldip Singh Chandpuri.",
+    "source": "https://en.wikipedia.org/wiki/Border_(1997_film)"
+  },
+  {
+    "id": "bollywood.jo-jeeta-wohi-sikandar-devika",
+    "level": "H",
+    "topic": "character",
+    "stem": "Which college does Devika join in Jo Jeeta Wohi Sikandar?",
+    "correct": "Queens College",
+    "alternatives": [
+      "Model College",
+      "Rajput College",
+      "Lawrence College"
+    ],
+    "explanation": "Devika is new to Queens when she starts seeing Shekhar from Rajput College.",
+    "source": "https://en.wikipedia.org/wiki/Jo_Jeeta_Wohi_Sikandar"
+  },
+  {
+    "id": "bollywood.khamoshi-grandmother",
+    "level": "H",
+    "topic": "cast",
+    "stem": "Who plays Annie’s grandmother Maria in Khamoshi: The Musical?",
+    "correct": "Helen",
+    "alternatives": [
+      "Waheeda Rehman",
+      "Dina Pathak",
+      "Shammi"
+    ],
+    "explanation": "Helen plays Maria Braganza, the grandmother who inspires Annie’s love of music.",
+    "source": "https://en.wikipedia.org/wiki/Khamoshi:_The_Musical"
+  },
+  {
+    "id": "bollywood.gadar-parting-gift",
+    "level": "H",
+    "topic": "plot",
+    "stem": "In Gadar: Ek Prem Katha, Tara gives Sakina a model of which monument?",
+    "correct": "The Taj Mahal",
+    "alternatives": [
+      "The Red Fort",
+      "India Gate",
+      "The Qutub Minar"
+    ],
+    "explanation": "Tara gives her a little Taj Mahal as a parting gift when she graduates.",
+    "source": "https://en.wikipedia.org/wiki/Gadar:_Ek_Prem_Katha"
+  },
+  {
+    "id": "bollywood.taal-school-statue",
+    "level": "X",
+    "topic": "plot",
+    "stem": "In Taal, which goddess does the statue that Jagmohan gives Tarababu represent?",
+    "correct": "Saraswati",
+    "alternatives": [
+      "Lakshmi",
+      "Durga",
+      "Parvati"
+    ],
+    "explanation": "Jagmohan Mehta brings the statue of Saraswati as a gift for Tarababu’s music school.",
+    "source": "https://indiancinema.sites.uiowa.edu/taal"
+  },
+  {
+    "id": "bollywood.3-idiots-farhan-dream",
+    "level": "E",
+    "topic": "character",
+    "stem": "What would Farhan in 3 Idiots love to photograph for a living?",
+    "correct": "Wildlife",
+    "alternatives": [
+      "Weddings",
+      "Fashion",
+      "Sports"
+    ],
+    "explanation": "Rancho encourages Farhan to tell his family he wants to be a wildlife photographer.",
+    "source": "https://en.wikipedia.org/wiki/3_Idiots"
+  },
+  {
+    "id": "bollywood.chak-de-india-captain",
+    "level": "X",
+    "topic": "sport",
+    "stem": "Which player captains the women’s team in Chak De! India?",
+    "correct": "Vidya Sharma",
+    "alternatives": [
+      "Preeti Sabarwal",
+      "Komal Chautala",
+      "Bindia Naik"
+    ],
+    "explanation": "Vidya Sharma has two jobs on the field. She captains India and keeps goal.",
+    "source": "https://en.wikipedia.org/wiki/Chak_De!_India"
+  },
+  {
+    "id": "bollywood.jab-we-met-geet-home",
+    "level": "M",
+    "topic": "location",
+    "stem": "In Jab We Met, which city does Geet ask Aditya to help her get home to?",
+    "correct": "Bathinda",
+    "alternatives": [
+      "Amritsar",
+      "Jalandhar",
+      "Patiala"
+    ],
+    "explanation": "Geet’s family lives in Bathinda, where Aditya’s arrival sets off a romantic misunderstanding.",
+    "source": "https://en.wikipedia.org/wiki/Jab_We_Met"
+  },
+  {
+    "id": "bollywood.taare-zameen-par-ishaan",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays young Ishaan in Taare Zameen Par?",
+    "correct": "Darsheel Safary",
+    "alternatives": [
+      "Parzan Dastur",
+      "Tanay Chheda",
+      "Siddharth Nigam"
+    ],
+    "explanation": "Darsheel Safary won the role of Ishaan after a screen test without dialogue.",
+    "source": "https://en.wikipedia.org/wiki/Taare_Zameen_Par"
+  },
+  {
+    "id": "bollywood.zindagi-na-milegi-dobara-laila",
+    "level": "M",
+    "topic": "plot",
+    "stem": "In Zindagi Na Milegi Dobara, what does Laila teach the three friends?",
+    "correct": "Scuba diving",
+    "alternatives": [
+      "Skydiving",
+      "Surfing",
+      "Rock climbing"
+    ],
+    "explanation": "Laila helps Arjun face his fear of water during the dive off the Costa Brava.",
+    "source": "https://en.wikipedia.org/wiki/Zindagi_Na_Milegi_Dobara"
+  },
+  {
+    "id": "bollywood.english-vinglish-wedding",
+    "level": "M",
+    "topic": "location",
+    "stem": "Which city does Shashi fly to for her niece’s wedding in English Vinglish?",
+    "correct": "New York",
+    "alternatives": [
+      "London",
+      "Toronto",
+      "Chicago"
+    ],
+    "explanation": "Shashi travels to New York ahead of her husband and children to help with the wedding.",
+    "source": "https://en.wikipedia.org/wiki/English_Vinglish"
+  },
+  {
+    "id": "bollywood.barfi-jhilmil",
+    "level": "E",
+    "topic": "cast",
+    "stem": "In Barfi!, who plays the hero’s childhood friend Jhilmil?",
+    "correct": "Priyanka Chopra",
+    "alternatives": [
+      "Katrina Kaif",
+      "Ileana D’Cruz",
+      "Anushka Sharma"
+    ],
+    "explanation": "Priyanka Chopra plays Jhilmil Chatterjee, the heiress who travels to Kolkata with Barfi.",
+    "source": "https://en.wikipedia.org/wiki/Barfi!"
+  },
+  {
+    "id": "bollywood.rock-on-band-name",
+    "level": "H",
+    "topic": "music",
+    "stem": "In Rock On!!, what is the name of Aditya and Joe’s band?",
+    "correct": "Magik",
+    "alternatives": [
+      "Euphoria",
+      "Parikrama",
+      "Agnee"
+    ],
+    "explanation": "Aditya sings lead and Joe plays lead guitar for the Mumbai band Magik.",
+    "source": "https://en.wikipedia.org/wiki/Rock_On!!"
+  },
+  {
+    "id": "bollywood.queen-food-contest",
+    "level": "H",
+    "topic": "plot",
+    "stem": "Which Indian street snack does Rani sell at a food contest in Queen?",
+    "correct": "Gol gappas",
+    "alternatives": [
+      "Vada pav",
+      "Aloo tikki",
+      "Kathi rolls"
+    ],
+    "explanation": "Selling gol gappas at the contest shows Rani she can earn money on her own.",
+    "source": "https://en.wikipedia.org/wiki/Queen_(2013_film)"
+  },
+  {
+    "id": "bollywood.kahaani-bagchi",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Vidya Bagchi, the woman searching Kolkata for her husband in Kahaani?",
+    "correct": "Vidya Balan",
+    "alternatives": [
+      "Konkona Sen Sharma",
+      "Rani Mukerji",
+      "Tabu"
+    ],
+    "explanation": "Vidya Balan’s character arrives from London looking for a man named Arnab Bagchi.",
+    "source": "https://en.wikipedia.org/wiki/Kahaani"
+  },
+  {
+    "id": "bollywood.rab-ne-bana-di-jodi-taani",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Taani opposite Shah Rukh Khan in Rab Ne Bana Di Jodi?",
+    "correct": "Anushka Sharma",
+    "alternatives": [
+      "Deepika Padukone",
+      "Katrina Kaif",
+      "Sonam Kapoor"
+    ],
+    "explanation": "Anushka Sharma’s lively Taani is a world away from Shah Rukh Khan’s quiet Surinder.",
+    "source": "https://www.yashrajfilms.com/movies/rab-ne-bana-di-jodi"
+  },
+  {
+    "id": "bollywood.fan-birthday",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What occasion brings Gaurav to Mumbai to meet his idol in Fan?",
+    "correct": "Aryan’s birthday",
+    "alternatives": [
+      "A film premiere",
+      "An awards show",
+      "Aryan’s wedding"
+    ],
+    "explanation": "Gaurav travels from Delhi because he wants to wish Aryan Khanna a happy birthday in person.",
+    "source": "https://www.yashrajfilms.com/movies/fan"
+  },
+  {
+    "id": "bollywood.dil-bole-hadippa-rohan",
+    "level": "M",
+    "topic": "sport",
+    "stem": "In Dil Bole Hadippa!, where does Rohan captain a cricket team before returning to India?",
+    "correct": "England",
+    "alternatives": [
+      "Australia",
+      "New Zealand",
+      "South Africa"
+    ],
+    "explanation": "Shahid Kapoor’s Rohan captains an English county team before taking charge of his father’s side in India.",
+    "source": "https://www.yashrajfilms.com/movies/dil-bole-hadippa"
+  },
+  {
+    "id": "bollywood.roadside-romeo-voice",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Whose voice do we hear as the pampered pet turned street dog in Roadside Romeo?",
+    "correct": "Saif Ali Khan",
+    "alternatives": [
+      "Shahid Kapoor",
+      "Ranbir Kapoor",
+      "Abhishek Bachchan"
+    ],
+    "explanation": "Saif Ali Khan voices Romeo and Kareena Kapoor voices Laila, the dog he falls for in Mumbai.",
+    "source": "https://www.yashrajfilms.com/movies/roadside-romeo"
+  },
+  {
+    "id": "bollywood.pyaar-impossible-writer",
+    "level": "X",
+    "topic": "credits",
+    "stem": "In Pyaar Impossible!, which member of the cast also wrote the screenplay?",
+    "correct": "Uday Chopra",
+    "alternatives": [
+      "Jugal Hansraj",
+      "Dino Morea",
+      "Anupam Kher"
+    ],
+    "explanation": "Uday Chopra wrote the part he plays, the shy Abhay. Jugal Hansraj directed the film.",
+    "source": "https://www.yashrajfilms.com/movies/pyaar-impossible"
+  },
+  {
+    "id": "bollywood.bewakoofiyaan-money",
+    "level": "E",
+    "topic": "character",
+    "stem": "In Bewakoofiyaan, what does Mayera’s father wish Mohit had more of?",
+    "correct": "Money",
+    "alternatives": [
+      "Free time",
+      "Patience",
+      "Education"
+    ],
+    "explanation": "V. K. Sehgal thinks his daughter can only be happy with a wealthy husband.",
+    "source": "https://www.yashrajfilms.com/movies/bewakoofiyaan"
+  },
+  {
+    "id": "bollywood.ladies-vs-ricky-bahl-dimple",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays Delhi student Dimple Chaddha in Ladies vs Ricky Bahl?",
+    "correct": "Parineeti Chopra",
+    "alternatives": [
+      "Anushka Sharma",
+      "Aditi Sharma",
+      "Dipannita Sharma"
+    ],
+    "explanation": "Parineeti Chopra plays Dimple, who falls for a man posing as a fitness trainer.",
+    "source": "https://www.yashrajfilms.com/movies/ladies-vs-ricky-bahl"
+  },
+  {
+    "id": "bollywood.aurangzeb-city",
+    "level": "H",
+    "topic": "location",
+    "stem": "Which fast-growing city sets the scene for the real estate rivalry in Aurangzeb (2013)?",
+    "correct": "Gurgaon",
+    "alternatives": [
+      "Noida",
+      "Pune",
+      "Navi Mumbai"
+    ],
+    "explanation": "Gurgaon’s building boom forms the backdrop to a power struggle involving two families.",
+    "source": "https://www.yashrajfilms.com/movies/aurangzeb"
+  },
+  {
+    "id": "bollywood.gunday-bikram-bala",
+    "level": "E",
+    "topic": "title",
+    "stem": "Bikram and Bala grow up together in Calcutta and fall for the same dancer. Which film is this?",
+    "correct": "Gunday",
+    "alternatives": [
+      "Kill Dil",
+      "Ishaqzaade",
+      "Tevar"
+    ],
+    "explanation": "In Gunday, a dancer named Nandita comes between the two childhood friends.",
+    "source": "https://www.yashrajfilms.com/movies/gunday"
+  },
+  {
+    "id": "bollywood.tashan-jimmy-work",
+    "level": "H",
+    "topic": "character",
+    "stem": "Where does Saif Ali Khan’s Jimmy work in Tashan?",
+    "correct": "A call centre",
+    "alternatives": [
+      "A travel agency",
+      "A radio station",
+      "A car showroom"
+    ],
+    "explanation": "Jimmy Cliff works at a call centre before setting off on a road trip with a pair of unlikely travel companions.",
+    "source": "https://www.yashrajfilms.com/movies/tashan"
+  },
+  {
+    "id": "bollywood.dangal-adult-geeta",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays the grown-up Geeta Phogat in Dangal?",
+    "correct": "Fatima Sana Shaikh",
+    "alternatives": [
+      "Sanya Malhotra",
+      "Zaira Wasim",
+      "Suhani Bhatnagar"
+    ],
+    "explanation": "Fatima Sana Shaikh takes over from Zaira Wasim as Geeta, the eldest Phogat daughter.",
+    "source": "https://en.wikipedia.org/wiki/Dangal_(2016_film)"
+  },
+  {
+    "id": "bollywood.ms-dhoni-railway-posting",
+    "level": "H",
+    "topic": "location",
+    "stem": "In M.S. Dhoni: The Untold Story, at which station does Mahi work as a ticket examiner?",
+    "correct": "Kharagpur",
+    "alternatives": [
+      "Ranchi",
+      "Dhanbad",
+      "Jamshedpur"
+    ],
+    "explanation": "The film shows Mahi taking a steady job at Kharagpur before committing to cricket full-time.",
+    "source": "https://en.wikipedia.org/wiki/M.S._Dhoni:_The_Untold_Story"
+  },
+  {
+    "id": "bollywood.mary-kom-director",
+    "level": "H",
+    "topic": "director",
+    "stem": "Who directed Priyanka Chopra in the 2014 biopic Mary Kom?",
+    "correct": "Omung Kumar",
+    "alternatives": [
+      "Sanjay Leela Bhansali",
+      "Nitesh Tiwari",
+      "Rakeysh Omprakash Mehra"
+    ],
+    "explanation": "Omung Kumar directed the film. Sanjay Leela Bhansali was one of its producers.",
+    "source": "https://en.wikipedia.org/wiki/Mary_Kom_(film)"
+  },
+  {
+    "id": "bollywood.azhar-title-role",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays former India cricket captain Mohammad Azharuddin in Azhar?",
+    "correct": "Emraan Hashmi",
+    "alternatives": [
+      "Saif Ali Khan",
+      "John Abraham",
+      "Ajay Devgn"
+    ],
+    "explanation": "Emraan Hashmi takes the title role in Anthony D’Souza’s film about the cricketer.",
+    "source": "https://en.wikipedia.org/wiki/Azhar_(film)"
+  },
+  {
+    "id": "bollywood.bhaag-milkha-bhaag-filmmaker",
+    "level": "M",
+    "topic": "director",
+    "stem": "Who directed the sports biopic Bhaag Milkha Bhaag?",
+    "correct": "Rakeysh Omprakash Mehra",
+    "alternatives": [
+      "Kabir Khan",
+      "Anurag Kashyap",
+      "Abhishek Kapoor"
+    ],
+    "explanation": "Rakeysh Omprakash Mehra directed the film from a script by Prasoon Joshi.",
+    "source": "https://en.wikipedia.org/wiki/Bhaag_Milkha_Bhaag"
+  },
+  {
+    "id": "bollywood.ferrari-ki-sawaari-owner",
+    "level": "E",
+    "topic": "plot",
+    "stem": "Whose red car does Rusy take without asking in Ferrari Ki Sawaari?",
+    "correct": "Sachin Tendulkar’s",
+    "alternatives": [
+      "Rahul Dravid’s",
+      "MS Dhoni’s",
+      "Sourav Ganguly’s"
+    ],
+    "explanation": "The Ferrari belongs to Sachin Tendulkar, the cricket hero Rusy’s son hopes to meet.",
+    "source": "https://en.wikipedia.org/wiki/Ferrari_Ki_Sawaari"
+  },
+  {
+    "id": "bollywood.patiala-house-gattu",
+    "level": "M",
+    "topic": "sport",
+    "stem": "Which national cricket team does Gattu dream of playing for in Patiala House?",
+    "correct": "England",
+    "alternatives": [
+      "India",
+      "Australia",
+      "Canada"
+    ],
+    "explanation": "Gattu wants to play for England, but his father opposes the idea.",
+    "source": "https://en.wikipedia.org/wiki/Patiala_House_(film)"
+  },
+  {
+    "id": "bollywood.kai-po-che-book",
+    "level": "M",
+    "topic": "adaptation",
+    "stem": "The film Kai Po Che! is based on which Chetan Bhagat novel?",
+    "correct": "The 3 Mistakes of My Life",
+    "alternatives": [
+      "One Night at the Call Center",
+      "Five Point Someone",
+      "Revolution 2020"
+    ],
+    "explanation": "The film brings the three friends from Bhagat’s 2008 novel The 3 Mistakes of My Life to the screen.",
+    "source": "https://en.wikipedia.org/wiki/Kai_Po_Che!"
+  },
+  {
+    "id": "bollywood.freaky-ali-golf",
+    "level": "E",
+    "topic": "sport",
+    "stem": "Which sport gives Nawazuddin Siddiqui’s character a shot at fame in Freaky Ali?",
+    "correct": "Golf",
+    "alternatives": [
+      "Tennis",
+      "Badminton",
+      "Snooker"
+    ],
+    "explanation": "A challenge on a golf course leads Ali to start training with his uncle.",
+    "source": "https://en.wikipedia.org/wiki/Freaky_Ali"
+  },
+  {
+    "id": "bollywood.brothers-david-subject",
+    "level": "X",
+    "topic": "character",
+    "stem": "Before returning to the ring in Brothers (2015), what subject does David Fernandes teach?",
+    "correct": "Physics",
+    "alternatives": [
+      "Chemistry",
+      "History",
+      "Mathematics"
+    ],
+    "explanation": "Akshay Kumar plays a physics teacher who returns to fighting to pay for his daughter’s care.",
+    "source": "https://en.wikipedia.org/wiki/Brothers_(2015_film)"
+  },
+  {
+    "id": "bollywood.bhoothnath-ghost-name",
+    "level": "H",
+    "topic": "character",
+    "stem": "What is the real name of the ghost Banku calls Bhoothnath in the 2008 film?",
+    "correct": "Kailash Nath",
+    "alternatives": [
+      "Kedar Nath",
+      "Kashi Nath",
+      "Kamal Nath"
+    ],
+    "explanation": "Banku sneaks into the living room for ice cream, meets Kailash Nath and calls him Bhoothnath.",
+    "source": "https://en.wikipedia.org/wiki/Bhoothnath"
+  },
+  {
+    "id": "bollywood.chillar-party-bhidu",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What kind of animal is Bhidu, whose fate unites the kids in Chillar Party?",
+    "correct": "A dog",
+    "alternatives": [
+      "A cat",
+      "A parrot",
+      "A monkey"
+    ],
+    "explanation": "Bhidu is Fatka’s dog. His new friends rally to save him when a politician targets stray dogs.",
+    "source": "https://en.wikipedia.org/wiki/Chillar_Party"
+  },
+  {
+    "id": "bollywood.stanley-ka-dabba-subject",
+    "level": "H",
+    "topic": "character",
+    "stem": "In Stanley Ka Dabba, what subject does the teacher with a taste for his pupils’ lunches teach?",
+    "correct": "Hindi",
+    "alternatives": [
+      "Geography",
+      "Science",
+      "English"
+    ],
+    "explanation": "Director Amole Gupte also plays Verma, the Hindi teacher with an eye on everyone’s lunch.",
+    "source": "https://en.wikipedia.org/wiki/Stanley_Ka_Dabba"
+  },
+  {
+    "id": "bollywood.bhoothnath-returns-vote",
+    "level": "E",
+    "topic": "title",
+    "stem": "A boy named Akhrot persuades a ghost to stand for election. Which comedy is this?",
+    "correct": "Bhoothnath Returns",
+    "alternatives": [
+      "Bhoot Police",
+      "Golmaal Again",
+      "Bhoot Unkle"
+    ],
+    "explanation": "In Bhoothnath Returns, the ghost takes on a politician called Bhau at the polls.",
+    "source": "https://en.wikipedia.org/wiki/Bhoothnath_Returns"
+  },
+  {
+    "id": "bollywood.krrish-3-kaal",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays Kaal, the villain with the power to move objects with his mind in Krrish 3?",
+    "correct": "Vivek Oberoi",
+    "alternatives": [
+      "Arjun Rampal",
+      "John Abraham",
+      "Neil Nitin Mukesh"
+    ],
+    "explanation": "Vivek Oberoi plays Kaal, a scientist who creates a team of human-animal hybrids.",
+    "source": "https://en.wikipedia.org/wiki/Krrish_3"
+  },
+  {
+    "id": "bollywood.i-am-kalam-inspiration",
+    "level": "E",
+    "topic": "title",
+    "stem": "A boy at a roadside dhaba renames himself after an Indian president. Which film tells his story?",
+    "correct": "I Am Kalam",
+    "alternatives": [
+      "Stanley Ka Dabba",
+      "Chillar Party",
+      "Taare Zameen Par"
+    ],
+    "explanation": "In I Am Kalam, Chotu chooses a new name after seeing President A. P. J. Abdul Kalam on Republic Day.",
+    "source": "https://en.wikipedia.org/wiki/I_Am_Kalam"
+  },
+  {
+    "id": "bollywood.bumm-bumm-bole-inspiration",
+    "level": "X",
+    "topic": "adaptation",
+    "stem": "Which Iranian film inspired the story of two siblings sharing shoes in Bumm Bumm Bole?",
+    "correct": "Children of Heaven",
+    "alternatives": [
+      "The White Balloon",
+      "The Color of Paradise",
+      "The Song of Sparrows"
+    ],
+    "explanation": "Priyadarshan’s 2010 film takes its cue from Children of Heaven, released in 1997.",
+    "source": "https://en.wikipedia.org/wiki/Bumm_Bumm_Bole"
+  },
+  {
+    "id": "bollywood.chance-pe-dance-pair",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who stars opposite Genelia D’Souza in Chance Pe Dance?",
+    "correct": "Shahid Kapoor",
+    "alternatives": [
+      "Riteish Deshmukh",
+      "Imran Khan",
+      "Varun Dhawan"
+    ],
+    "explanation": "Shahid Kapoor plays Sameer, a struggling actor who takes a job teaching dance at a school.",
+    "source": "https://en.wikipedia.org/wiki/Chance_Pe_Dance"
+  },
+  {
+    "id": "bollywood.abcd-2-championship",
+    "level": "M",
+    "topic": "location",
+    "stem": "In ABCD 2, which city hosts the World Dance Championship that Suru’s crew enters?",
+    "correct": "Las Vegas",
+    "alternatives": [
+      "Los Angeles",
+      "Dubai",
+      "Singapore"
+    ],
+    "explanation": "Suru wants to take his crew to Las Vegas, but first they need to raise the travel money.",
+    "source": "https://en.wikipedia.org/wiki/ABCD_2"
+  },
+  {
+    "id": "bollywood.hawaa-hawaai-skates",
+    "level": "M",
+    "topic": "sport",
+    "stem": "Which sport does tea stall worker Arjun take up in Hawaa Hawaai?",
+    "correct": "Roller skating",
+    "alternatives": [
+      "Cycling",
+      "Skateboarding",
+      "Ice skating"
+    ],
+    "explanation": "Arjun can’t afford skates, so his friends build him a pair from scrap.",
+    "source": "https://en.wikipedia.org/wiki/Hawaa_Hawaai"
+  },
+  {
+    "id": "bollywood.omkara-langda-tyagi",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Which actor plays the scheming Langda Tyagi in Omkara?",
+    "correct": "Saif Ali Khan",
+    "alternatives": [
+      "Ajay Devgn",
+      "Vivek Oberoi",
+      "Naseeruddin Shah"
+    ],
+    "explanation": "Saif Ali Khan plays Tyagi, who takes it badly when Omkara promotes Kesu over him.",
+    "source": "https://en.wikipedia.org/wiki/Omkara_(2006_film)"
+  },
+  {
+    "id": "bollywood.aisha-jane-austen",
+    "level": "M",
+    "topic": "adaptation",
+    "stem": "Which Jane Austen novel gets a Delhi makeover in Sonam Kapoor’s Aisha?",
+    "correct": "Emma",
+    "alternatives": [
+      "Pride and Prejudice",
+      "Sense and Sensibility",
+      "Persuasion"
+    ],
+    "explanation": "Aisha brings the matchmaking adventures of Austen’s Emma to Delhi high society.",
+    "source": "https://en.wikipedia.org/wiki/Aisha_(2010_film)"
+  },
+  {
+    "id": "bollywood.saawariya-dostoevsky",
+    "level": "X",
+    "topic": "adaptation",
+    "stem": "Which story by Fyodor Dostoevsky inspired Sanjay Leela Bhansali’s Saawariya?",
+    "correct": "White Nights",
+    "alternatives": [
+      "A Gentle Creature",
+      "An Honest Thief",
+      "The Dream of a Ridiculous Man"
+    ],
+    "explanation": "Bhansali adapted White Nights, a story first published in 1848, for the 2007 romance.",
+    "source": "https://en.wikipedia.org/wiki/Saawariya"
+  },
+  {
+    "id": "bollywood.welcome-majnu-bhai",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Majnu Bhai alongside Nana Patekar’s Uday in Welcome (2007)?",
+    "correct": "Anil Kapoor",
+    "alternatives": [
+      "Paresh Rawal",
+      "Akshay Kumar",
+      "Feroz Khan"
+    ],
+    "explanation": "Anil Kapoor plays Sagar Pandey, better known as Majnu Bhai.",
+    "source": "https://en.wikipedia.org/wiki/Welcome_(2007_film)"
+  },
+  {
+    "id": "bollywood.bhool-bhulaiyaa-aditya",
+    "level": "M",
+    "topic": "character",
+    "stem": "What kind of doctor is Akshay Kumar’s Aditya in Bhool Bhulaiyaa (2007)?",
+    "correct": "Psychiatrist",
+    "alternatives": [
+      "Cardiologist",
+      "Dentist",
+      "Paediatrician"
+    ],
+    "explanation": "Siddharth calls in his psychiatrist friend Aditya because he’s worried about Radha.",
+    "source": "https://en.wikipedia.org/wiki/Bhool_Bhulaiyaa"
+  },
+  {
+    "id": "bollywood.guzaarish-radio",
+    "level": "M",
+    "topic": "title",
+    "stem": "Which film features Hrithik Roshan as a former magician who hosts a radio show?",
+    "correct": "Guzaarish",
+    "alternatives": [
+      "Kaabil",
+      "Kites",
+      "Zindagi Na Milegi Dobara"
+    ],
+    "explanation": "In Guzaarish, Ethan Mascarenhas swaps the stage for a microphone at Radio Zindagi.",
+    "source": "https://en.wikipedia.org/wiki/Guzaarish_(film)"
+  },
+  {
+    "id": "bollywood.omg-shop-disaster",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What destroys Kanji’s shop and sets off a legal battle in OMG – Oh My God! (2012)?",
+    "correct": "An earthquake",
+    "alternatives": [
+      "A flood",
+      "A fire",
+      "A cyclone"
+    ],
+    "explanation": "An earthquake singles out Kanji’s shop, and his insurer turns down his claim.",
+    "source": "https://en.wikipedia.org/wiki/OMG_%E2%80%93_Oh_My_God!"
+  },
+  {
+    "id": "bollywood.ajab-prem-ki-ghazab-kahani-club",
+    "level": "H",
+    "topic": "character",
+    "stem": "What is the name of the club Prem leads in Ajab Prem Ki Ghazab Kahani?",
+    "correct": "Happy Club",
+    "alternatives": [
+      "Lucky Club",
+      "Jolly Club",
+      "Friendship Club"
+    ],
+    "explanation": "Ranbir Kapoor’s Prem gets to call himself president thanks to his friends in the Happy Club.",
+    "source": "https://en.wikipedia.org/wiki/Ajab_Prem_Ki_Ghazab_Kahani"
+  },
+  {
+    "id": "bollywood.tanu-weds-manu-doctor",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays the London doctor looking for a bride in Tanu Weds Manu?",
+    "correct": "R. Madhavan",
+    "alternatives": [
+      "Jimmy Sheirgill",
+      "Saif Ali Khan",
+      "Rajkummar Rao"
+    ],
+    "explanation": "R. Madhavan plays Dr Manoj Kumar Sharma, the Manu of the title.",
+    "source": "https://en.wikipedia.org/wiki/Tanu_Weds_Manu"
+  },
+  {
+    "id": "bollywood.wake-up-sid-car-offer",
+    "level": "H",
+    "topic": "plot",
+    "stem": "In Wake Up Sid, what make of car does Sid’s father promise him for a month’s work?",
+    "correct": "Porsche",
+    "alternatives": [
+      "Audi",
+      "BMW",
+      "Mercedes-Benz"
+    ],
+    "explanation": "Sid’s father offers a Porsche, but Sid quits the family business before the month is up.",
+    "source": "https://en.wikipedia.org/wiki/Wake_Up_Sid"
+  },
+  {
+    "id": "bollywood.ra-one-international-singer",
+    "level": "E",
+    "topic": "music",
+    "stem": "Which international singer lent his voice to Chammak Challo in Ra.One?",
+    "correct": "Akon",
+    "alternatives": [
+      "Usher",
+      "Bruno Mars",
+      "Jason Derulo"
+    ],
+    "explanation": "Akon sang on two tracks for Ra.One, Chammak Challo and Criminal.",
+    "source": "https://en.wikipedia.org/wiki/Ra.One"
+  },
+  {
+    "id": "bollywood.don-2-bank",
+    "level": "M",
+    "topic": "location",
+    "stem": "In Don 2, which city is home to the bank that holds the currency printing plates?",
+    "correct": "Berlin",
+    "alternatives": [
+      "Zurich",
+      "Vienna",
+      "Brussels"
+    ],
+    "explanation": "Don’s quest for the plates takes him from a locker in Zurich to a bank vault in Berlin.",
+    "source": "https://en.wikipedia.org/wiki/Don_2"
+  },
+  {
+    "id": "bollywood.holiday-original",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Which Tamil film did A. R. Murugadoss remake in Hindi as Holiday (2014)?",
+    "correct": "Thuppakki",
+    "alternatives": [
+      "Kaththi",
+      "Ghajini",
+      "7aum Arivu"
+    ],
+    "explanation": "Murugadoss returned to his 2012 film Thuppakki and cast Akshay Kumar as the army officer on leave.",
+    "source": "https://en.wikipedia.org/wiki/Holiday:_A_Soldier_Is_Never_Off_Duty"
+  },
+  {
+    "id": "bollywood.bang-bang-remake",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Bang Bang! with Hrithik Roshan and Katrina Kaif is a remake of which Hollywood film?",
+    "correct": "Knight and Day",
+    "alternatives": [
+      "Mr. & Mrs. Smith",
+      "The Bounty Hunter",
+      "This Means War"
+    ],
+    "explanation": "Siddharth Anand directed Bang Bang!, the Hindi remake of the 2010 action comedy Knight and Day.",
+    "source": "https://en.wikipedia.org/wiki/Bang_Bang!"
+  },
+  {
+    "id": "bollywood.bodyguard-phone-name",
+    "level": "M",
+    "topic": "character",
+    "stem": "Which name does Divya use when she calls Lovely as a secret admirer in Bodyguard (2011)?",
+    "correct": "Chhaya",
+    "alternatives": [
+      "Maya",
+      "Priya",
+      "Nisha"
+    ],
+    "explanation": "Divya invents a student named Chhaya to distract Lovely from his duties as her bodyguard.",
+    "source": "https://en.wikipedia.org/wiki/Bodyguard_(2011_Hindi_film)"
+  },
+  {
+    "id": "bollywood.rowdy-rathore-double",
+    "level": "E",
+    "topic": "title",
+    "stem": "Which film gives Akshay Kumar two roles, a thief called Shiva and a police officer called Vikram?",
+    "correct": "Rowdy Rathore",
+    "alternatives": [
+      "Khiladi 786",
+      "Singh Is Kinng",
+      "Gabbar Is Back"
+    ],
+    "explanation": "Vikram’s surname gives Rowdy Rathore its title. His lookalike Shiva lives on the other side of the law.",
+    "source": "https://en.wikipedia.org/wiki/Rowdy_Rathore"
+  },
+  {
+    "id": "bollywood.special-26-fake-raids",
+    "level": "E",
+    "topic": "plot",
+    "stem": "Which agency do the con artists in Special 26 claim to represent during their raids?",
+    "correct": "CBI",
+    "alternatives": [
+      "RAW",
+      "NIA",
+      "IB"
+    ],
+    "explanation": "The crew poses as CBI officers until the real CBI starts trailing them.",
+    "source": "https://en.wikipedia.org/wiki/Special_26"
+  },
+  {
+    "id": "bollywood.baby-director",
+    "level": "M",
+    "topic": "director",
+    "stem": "Who wrote and directed the 2015 spy thriller Baby?",
+    "correct": "Neeraj Pandey",
+    "alternatives": [
+      "Rohit Shetty",
+      "Siddharth Anand",
+      "Kabir Khan"
+    ],
+    "explanation": "Neeraj Pandey wrote the screenplay and directed Baby, with Akshay Kumar leading the cast.",
+    "source": "https://en.wikipedia.org/wiki/Baby_(2015_Hindi_film)"
+  },
+  {
+    "id": "bollywood.a-wednesday-rooftop",
+    "level": "M",
+    "topic": "location",
+    "stem": "In A Wednesday!, where does the anonymous caller set up his makeshift control centre?",
+    "correct": "On a rooftop",
+    "alternatives": [
+      "In a railway carriage",
+      "In a hotel room",
+      "In a parking garage"
+    ],
+    "explanation": "He sets up his phones on the roof of a building still under construction.",
+    "source": "https://en.wikipedia.org/wiki/A_Wednesday!"
+  },
+  {
+    "id": "bollywood.drishyam-cable-name",
+    "level": "X",
+    "topic": "plot",
+    "stem": "What is Vijay Salgaonkar’s television service called in the Hindi film Drishyam (2015)?",
+    "correct": "Mirage Cable",
+    "alternatives": [
+      "Galaxy Cable",
+      "Vision Cable",
+      "Rainbow Cable"
+    ],
+    "explanation": "Vijay runs Mirage Cable in Goa and spends much of his free time watching films.",
+    "source": "https://en.wikipedia.org/wiki/Drishyam_(2015_film)"
+  },
+  {
+    "id": "bollywood.rockstar-lyricist",
+    "level": "H",
+    "topic": "credits",
+    "stem": "Who wrote the lyrics for A. R. Rahman’s songs in Rockstar (2011)?",
+    "correct": "Irshad Kamil",
+    "alternatives": [
+      "Gulzar",
+      "Javed Akhtar",
+      "Prasoon Joshi"
+    ],
+    "explanation": "Rahman composed the songs and the background score, with Irshad Kamil writing the lyrics.",
+    "source": "https://en.wikipedia.org/wiki/Rockstar_(2011_film)"
+  },
+  {
+    "id": "bollywood.aashiqui-2-singer",
+    "level": "E",
+    "topic": "music",
+    "stem": "Whose voice do we hear on the hit solo Tum Hi Ho from Aashiqui 2?",
+    "correct": "Arijit Singh",
+    "alternatives": [
+      "Atif Aslam",
+      "Sonu Nigam",
+      "Mohit Chauhan"
+    ],
+    "explanation": "Tum Hi Ho helped make Aashiqui 2 a breakthrough for playback singer Arijit Singh.",
+    "source": "https://en.wikipedia.org/wiki/Aashiqui_2"
+  },
+  {
+    "id": "bollywood.student-of-the-year-composers",
+    "level": "M",
+    "topic": "music",
+    "stem": "Which duo composed the music for the original Student of the Year (2012)?",
+    "correct": "Vishal–Shekhar",
+    "alternatives": [
+      "Salim–Sulaiman",
+      "Sajid–Wajid",
+      "Sachin–Jigar"
+    ],
+    "explanation": "Vishal–Shekhar scored the film that launched Alia Bhatt, Sidharth Malhotra and Varun Dhawan in lead roles.",
+    "source": "https://en.wikipedia.org/wiki/Student_of_the_Year"
+  },
+  {
+    "id": "bollywood.bombay-talkies-snack",
+    "level": "H",
+    "topic": "plot",
+    "stem": "In Bombay Talkies (2013), what does Vijay take to Mumbai for Amitabh Bachchan to taste?",
+    "correct": "Murabba",
+    "alternatives": [
+      "Barfi",
+      "Peda",
+      "Halwa"
+    ],
+    "explanation": "Vijay’s father wants Bachchan to eat half a piece of homemade murabba and send the rest back.",
+    "source": "https://en.wikipedia.org/wiki/Bombay_Talkies_(film)"
+  },
+  {
+    "id": "bollywood.delhi-6-camera",
+    "level": "X",
+    "topic": "credits",
+    "stem": "Who was the cinematographer on Rakeysh Omprakash Mehra’s Delhi-6?",
+    "correct": "Binod Pradhan",
+    "alternatives": [
+      "Ravi K. Chandran",
+      "Santosh Sivan",
+      "Anil Mehta"
+    ],
+    "explanation": "Binod Pradhan was behind the camera for this 2009 film starring Abhishek Bachchan.",
+    "source": "https://en.wikipedia.org/wiki/Delhi-6"
+  },
+  {
+    "id": "bollywood.jolly-llb-tyagi",
+    "level": "E",
+    "topic": "title",
+    "stem": "In which film did Arshad Warsi first play Delhi lawyer Jagdish Tyagi?",
+    "correct": "Jolly LLB",
+    "alternatives": [
+      "Munna Bhai M.B.B.S.",
+      "Ishqiya",
+      "Golmaal Returns"
+    ],
+    "explanation": "Jagdish Tyagi’s nickname, Jolly, supplies the first half of the film’s title.",
+    "source": "https://en.wikipedia.org/wiki/Jolly_LLB"
+  },
+  {
+    "id": "bollywood.2-states-campus",
+    "level": "E",
+    "topic": "title",
+    "stem": "Krish and Ananya meet at IIM Ahmedabad. Which film brings their Punjabi and Tamil families together?",
+    "correct": "2 States",
+    "alternatives": [
+      "Half Girlfriend",
+      "I Hate Luv Storys",
+      "Humpty Sharma Ki Dulhania"
+    ],
+    "explanation": "The couple in 2 States meet on campus, where Krish is studying for an MBA.",
+    "source": "https://en.wikipedia.org/wiki/2_States_(2014_film)"
+  },
+  {
+    "id": "bollywood.chennai-express-train-scene",
+    "level": "M",
+    "topic": "plot",
+    "stem": "When Rahul helps Meenamma board a train in Chennai Express, which earlier film is he spoofing?",
+    "correct": "Dilwale Dulhania Le Jayenge",
+    "alternatives": [
+      "Dil To Pagal Hai",
+      "Kuch Kuch Hota Hai",
+      "Mohabbatein"
+    ],
+    "explanation": "Shah Rukh Khan lends Deepika Padukone a hand in a playful nod to the train scene in DDLJ.",
+    "source": "https://en.wikipedia.org/wiki/Chennai_Express"
+  },
+  {
+    "id": "bollywood.piku-destination",
+    "level": "M",
+    "topic": "location",
+    "stem": "In Piku, which city are father and daughter heading to when Rana drives them out of Delhi?",
+    "correct": "Kolkata",
+    "alternatives": [
+      "Lucknow",
+      "Mumbai",
+      "Jaipur"
+    ],
+    "explanation": "Bhashkor wants to stop the sale of the family home in Kolkata, so Rana drives them there.",
+    "source": "https://en.wikipedia.org/wiki/Piku"
+  },
+  {
+    "id": "bollywood.bajrangi-bhaijaan-reporter",
+    "level": "M",
+    "topic": "character",
+    "stem": "What is the name of the TV reporter played by Nawazuddin Siddiqui in Bajrangi Bhaijaan?",
+    "correct": "Chand Nawab",
+    "alternatives": [
+      "Aslam Khan",
+      "Iqbal Mirza",
+      "Salim Ahmed"
+    ],
+    "explanation": "Chand Nawab begins by chasing a story about Pawan and ends up helping him.",
+    "source": "https://en.wikipedia.org/wiki/Bajrangi_Bhaijaan"
+  },
+  {
+    "id": "bollywood.samrat-prithviraj-king-actor",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays the warrior king opposite Manushi Chhillar in Samrat Prithviraj?",
+    "correct": "Akshay Kumar",
+    "alternatives": [
+      "Ajay Devgn",
+      "Shahid Kapoor",
+      "Ranveer Singh"
+    ],
+    "explanation": "Akshay Kumar plays Prithviraj Chauhan and Chhillar plays Princess Sanyogita.",
+    "source": "https://www.yashrajfilms.com/movies/samrat-prithviraj"
+  },
+  {
+    "id": "bollywood.qaidi-band-prison-musicians",
+    "level": "E",
+    "topic": "title",
+    "stem": "In which 2017 film do young musicians pin their hopes of freedom on their songs?",
+    "correct": "Qaidi Band",
+    "alternatives": [
+      "Rock On 2",
+      "Banjo",
+      "Secret Superstar"
+    ],
+    "explanation": "In Qaidi Band, the young musicians hope their songs will help them win their freedom.",
+    "source": "https://www.yashrajfilms.com/movies/qaidi-band"
+  },
+  {
+    "id": "bollywood.jawan-special-appearance",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Azad’s mother Aishwarya in Jawan?",
+    "correct": "Deepika Padukone",
+    "alternatives": [
+      "Katrina Kaif",
+      "Anushka Sharma",
+      "Kajol"
+    ],
+    "explanation": "Deepika Padukone makes a special appearance as Aishwarya, the wife of Vikram Rathore.",
+    "source": "https://en.wikipedia.org/wiki/Jawan_(film)"
+  },
+  {
+    "id": "bollywood.pathaan-nandini-actor",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays Major Nandini, the officer in charge of the JOCR unit in Pathaan?",
+    "correct": "Dimple Kapadia",
+    "alternatives": [
+      "Ratna Pathak Shah",
+      "Shabana Azmi",
+      "Neena Gupta"
+    ],
+    "explanation": "Dimple Kapadia’s Nandini leads a team of agents injured in the line of duty.",
+    "source": "https://www.yashrajfilms.com/movies/pathaan"
+  },
+  {
+    "id": "bollywood.zero-bauua-hometown",
+    "level": "M",
+    "topic": "location",
+    "stem": "Which city is home to Shah Rukh Khan’s Bauua Singh in Zero?",
+    "correct": "Meerut",
+    "alternatives": [
+      "Agra",
+      "Kanpur",
+      "Lucknow"
+    ],
+    "explanation": "Bauua grows up in a wealthy family in Meerut, where his story begins.",
+    "source": "https://www.redchillies.com/movies/zero/"
+  },
+  {
+    "id": "bollywood.sandeep-aur-pinky-faraar-sandy-job",
+    "level": "M",
+    "topic": "character",
+    "stem": "What is Sandy’s profession in Sandeep Aur Pinky Faraar?",
+    "correct": "Banker",
+    "alternatives": [
+      "Lawyer",
+      "Journalist",
+      "Architect"
+    ],
+    "explanation": "Sandy works at a private bank. Pinky, her unlikely travelling companion, is a suspended police officer.",
+    "source": "https://www.yashrajfilms.com/movies/sandeep-aur-pinky-faraar"
+  },
+  {
+    "id": "bollywood.tiger-3-vault",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What must Tiger and Zoya retrieve from a heavily guarded vault in Istanbul in Tiger 3?",
+    "correct": "A briefcase",
+    "alternatives": [
+      "A diamond necklace",
+      "A gold statue",
+      "A painting"
+    ],
+    "explanation": "Aatish holds their son captive and sends them to steal a briefcase in Turkey.",
+    "source": "https://www.yashrajfilms.com/movies/tiger-3"
+  },
+  {
+    "id": "bollywood.hichki-music",
+    "level": "H",
+    "topic": "music",
+    "stem": "Who composed the songs for Rani Mukerji’s school drama Hichki?",
+    "correct": "Jasleen Royal",
+    "alternatives": [
+      "Amit Trivedi",
+      "Pritam",
+      "Amaal Mallik"
+    ],
+    "explanation": "Yash Raj Films credits Jasleen Royal with the music for this 2018 film.",
+    "source": "https://www.yashrajfilms.com/movies/hichki"
+  },
+  {
+    "id": "bollywood.the-great-indian-family-board-game",
+    "level": "H",
+    "topic": "plot",
+    "stem": "In The Great Indian Family, which board game does Vedvyas compare his life to?",
+    "correct": "Snakes and Ladders",
+    "alternatives": [
+      "Ludo",
+      "Chess",
+      "Monopoly"
+    ],
+    "explanation": "Vedvyas has used the game’s climbs and sudden falls to describe life with his family since childhood.",
+    "source": "https://www.yashrajfilms.com/movies/the-great-indian-family"
+  },
+  {
+    "id": "bollywood.war-cinematographer",
+    "level": "X",
+    "topic": "credits",
+    "stem": "Who was the director of photography on Siddharth Anand’s War (2019)?",
+    "correct": "Benjamin Jasper",
+    "alternatives": [
+      "Satchith Paulose",
+      "Anay Goswamy",
+      "Ayananka Bose"
+    ],
+    "explanation": "Benjamin Jasper shot the spy thriller in which Khalid pursues his mentor Kabir.",
+    "source": "https://www.yashrajfilms.com/movies/war"
+  },
+  {
+    "id": "bollywood.saina-court",
+    "level": "E",
+    "topic": "sport",
+    "stem": "In Saina, which sport does Parineeti Chopra play?",
+    "correct": "Badminton",
+    "alternatives": [
+      "Tennis",
+      "Squash",
+      "Table tennis"
+    ],
+    "explanation": "Parineeti Chopra plays Indian badminton champion Saina Nehwal in the biopic.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/saina-movie-review-parineeti-chopra-7246603/"
+  },
+  {
+    "id": "bollywood.panga-comeback",
+    "level": "E",
+    "topic": "sport",
+    "stem": "In Panga, which sport does Jaya return to with a little encouragement from her son?",
+    "correct": "Kabaddi",
+    "alternatives": [
+      "Volleyball",
+      "Wrestling",
+      "Hockey"
+    ],
+    "explanation": "Kangana Ranaut plays Jaya Nigam, a former kabaddi player who gets back on the mat.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/panga-movie-review-rating-kangana-ranaut-6232794/"
+  },
+  {
+    "id": "bollywood.chhaava-maratha-role",
+    "level": "E",
+    "topic": "character",
+    "stem": "Which Maratha ruler does Vicky Kaushal play in Chhaava?",
+    "correct": "Sambhaji Maharaj",
+    "alternatives": [
+      "Shivaji Maharaj",
+      "Rajaram Maharaj",
+      "Shahu Maharaj"
+    ],
+    "explanation": "Kaushal plays Sambhaji, who succeeds his father Shivaji in the film.",
+    "source": "https://en.wikipedia.org/wiki/Chhaava"
+  },
+  {
+    "id": "bollywood.maidaan-coach",
+    "level": "M",
+    "topic": "character",
+    "stem": "Which Indian football coach does Ajay Devgn portray in Maidaan?",
+    "correct": "Syed Abdul Rahim",
+    "alternatives": [
+      "P. K. Banerjee",
+      "Sukhwinder Singh",
+      "Syed Nayeemuddin"
+    ],
+    "explanation": "Maidaan follows Rahim and the team he coached to Asian Games glory.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/maidaan-movie-review-rating-ajay-devgn-film-makes-you-want-to-clap-cheer-shed-proud-tear-9259537/"
+  },
+  {
+    "id": "bollywood.jersey-original-language",
+    "level": "M",
+    "topic": "adaptation",
+    "stem": "Shahid Kapoor stars in the Hindi remake of Jersey. In which language was the 2019 original made?",
+    "correct": "Telugu",
+    "alternatives": [
+      "Tamil",
+      "Malayalam",
+      "Kannada"
+    ],
+    "explanation": "The Telugu original has the same title and follows a cricketer making a comeback.",
+    "source": "https://en.wikipedia.org/wiki/Jersey_(2022_film)"
+  },
+  {
+    "id": "bollywood.soorma-nickname",
+    "level": "M",
+    "topic": "sport",
+    "stem": "What nickname does hockey player Sandeep Singh earn for his scoring technique in Soorma?",
+    "correct": "Flicker Singh",
+    "alternatives": [
+      "Rocket Singh",
+      "Striker Singh",
+      "Thunder Singh"
+    ],
+    "explanation": "Sandeep’s powerful drag flick is the reason for the nickname Flicker Singh.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/soorma-movie-review-rating-diljit-dosanjh-5257640/"
+  },
+  {
+    "id": "bollywood.srikanth-college",
+    "level": "M",
+    "topic": "location",
+    "stem": "Which US university does Srikanth Bolla attend in the film Srikanth?",
+    "correct": "MIT",
+    "alternatives": [
+      "Stanford",
+      "Harvard",
+      "Yale"
+    ],
+    "explanation": "Srikanth studies at MIT before returning to India and eventually founding Bollant Industries.",
+    "source": "https://en.wikipedia.org/wiki/Srikanth_(film)"
+  },
+  {
+    "id": "bollywood.chhichhore-anni-hostel",
+    "level": "H",
+    "topic": "location",
+    "stem": "Which hostel does Anni join as a first-year student in Chhichhore?",
+    "correct": "Hostel 4",
+    "alternatives": [
+      "Hostel 3",
+      "Hostel 5",
+      "Hostel 7"
+    ],
+    "explanation": "Anni’s H4 team takes on the rivals from Hostel 3 in the General Championship.",
+    "source": "https://en.wikipedia.org/wiki/Chhichhore"
+  },
+  {
+    "id": "bollywood.sitaare-zameen-par-original",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Sitaare Zameen Par is an official remake of which Spanish sports comedy?",
+    "correct": "Champions",
+    "alternatives": [
+      "The Footballest",
+      "The Goalkeeper",
+      "The Penalty"
+    ],
+    "explanation": "Both Champions and its Hindi remake send a basketball coach to work with a team of players with disabilities.",
+    "source": "https://en.wikipedia.org/wiki/Sitaare_Zameen_Par"
+  },
+  {
+    "id": "bollywood.83-srikkanth",
+    "level": "X",
+    "topic": "cast",
+    "stem": "Who plays opening batter Krishnamachari Srikkanth in the film 83?",
+    "correct": "Jiiva",
+    "alternatives": [
+      "Saqib Saleem",
+      "Chirag Patil",
+      "Harrdy Sandhu"
+    ],
+    "explanation": "Jiiva plays Srikkanth, the opener known to his teammates as Cheeka.",
+    "source": "https://en.wikipedia.org/wiki/83_(film)"
+  },
+  {
+    "id": "bollywood.jagga-jasoos-search",
+    "level": "E",
+    "topic": "plot",
+    "stem": "Which missing family member does Jagga set out to find in Jagga Jasoos?",
+    "correct": "His father",
+    "alternatives": [
+      "His sister",
+      "His mother",
+      "His grandfather"
+    ],
+    "explanation": "An adventurous journalist joins the young detective as he searches for his father.",
+    "source": "https://www.netflix.com/title/80104130"
+  },
+  {
+    "id": "bollywood.mission-raniganj-disaster",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What traps the miners underground in Mission Raniganj?",
+    "correct": "A flood",
+    "alternatives": [
+      "An earthquake",
+      "A fire",
+      "An explosion"
+    ],
+    "explanation": "Water pours into a coal mine, prompting an engineer to attempt a rescue.",
+    "source": "https://www.netflix.com/title/81471784"
+  },
+  {
+    "id": "bollywood.mimi-ambition",
+    "level": "E",
+    "topic": "character",
+    "stem": "What career does Kriti Sanon’s character dream of in Mimi?",
+    "correct": "Acting",
+    "alternatives": [
+      "Fashion design",
+      "Journalism",
+      "Photography"
+    ],
+    "explanation": "The small-town heroine hopes to become a film star when she meets a couple visiting India.",
+    "source": "https://www.netflix.com/title/81267360"
+  },
+  {
+    "id": "bollywood.meenakshi-sundareshwar-newlyweds",
+    "level": "M",
+    "topic": "title",
+    "stem": "In which film do Sanya Malhotra and Abhimanyu Dassani play newlyweds separated by a job opportunity?",
+    "correct": "Meenakshi Sundareshwar",
+    "alternatives": [
+      "Love per Square Foot",
+      "Haseen Dillruba",
+      "Zara Hatke Zara Bachke"
+    ],
+    "explanation": "A new job leaves Meenakshi and Sundareshwar trying to make a long-distance marriage work.",
+    "source": "https://www.netflix.com/title/81131656"
+  },
+  {
+    "id": "bollywood.sikandar-ka-muqaddar-heist",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What goes missing in the heist that sets Sikandar Ka Muqaddar in motion?",
+    "correct": "Diamonds",
+    "alternatives": [
+      "Gold bars",
+      "Rare coins",
+      "Antique watches"
+    ],
+    "explanation": "An unsolved diamond theft turns a police officer’s pursuit of his main suspect into an obsession.",
+    "source": "https://www.netflix.com/title/81750030"
+  },
+  {
+    "id": "bollywood.the-sky-is-pink-narrator",
+    "level": "M",
+    "topic": "plot",
+    "stem": "Who tells the story of Aditi and Niren’s marriage in The Sky Is Pink?",
+    "correct": "Their daughter",
+    "alternatives": [
+      "Their son",
+      "The mother’s sister",
+      "The father’s friend"
+    ],
+    "explanation": "The film shows us the couple’s life together through the eyes of their daughter Aisha.",
+    "source": "https://en.wikipedia.org/wiki/The_Sky_Is_Pink"
+  },
+  {
+    "id": "bollywood.dil-bechara-novel",
+    "level": "M",
+    "topic": "adaptation",
+    "stem": "Which John Green novel inspired Dil Bechara?",
+    "correct": "The Fault in Our Stars",
+    "alternatives": [
+      "Paper Towns",
+      "Looking for Alaska",
+      "Turtles All the Way Down"
+    ],
+    "explanation": "The Fault in Our Stars inspired both a 2014 Hollywood film and the Hindi drama starring Sushant Singh Rajput.",
+    "source": "https://en.wikipedia.org/wiki/Dil_Bechara"
+  },
+  {
+    "id": "bollywood.mission-majnu-decade",
+    "level": "H",
+    "topic": "plot",
+    "stem": "In which decade does the spy story Mission Majnu take place?",
+    "correct": "1970s",
+    "alternatives": [
+      "1960s",
+      "1980s",
+      "1990s"
+    ],
+    "explanation": "The film follows an Indian agent working undercover in Pakistan during the 1970s.",
+    "source": "https://www.netflix.com/title/81633804"
+  },
+  {
+    "id": "bollywood.monica-o-my-darling-title-origin",
+    "level": "H",
+    "topic": "music",
+    "stem": "The title Monica, O My Darling comes from a song in which 1971 film?",
+    "correct": "Caravan",
+    "alternatives": [
+      "Hare Rama Hare Krishna",
+      "Kati Patang",
+      "Mera Gaon Mera Desh"
+    ],
+    "explanation": "The reference is to the song Piya Tu Ab To Aja from Caravan.",
+    "source": "https://en.wikipedia.org/wiki/Monica,_O_My_Darling"
+  },
+  {
+    "id": "bollywood.mard-ko-dard-nahi-hota-kumite",
+    "level": "X",
+    "topic": "plot",
+    "stem": "In Mard Ko Dard Nahi Hota, how many opponents does Karate Mani take on in the video that fascinates Surya?",
+    "correct": "100",
+    "alternatives": [
+      "50",
+      "75",
+      "150"
+    ],
+    "explanation": "Among the VHS tapes his grandfather supplies, Surya discovers footage of Karate Mani’s 100-man kumite.",
+    "source": "https://en.wikipedia.org/wiki/Mard_Ko_Dard_Nahi_Hota"
+  },
+  {
+    "id": "bollywood.tumhari-sulu-radio",
+    "level": "E",
+    "topic": "character",
+    "stem": "In Tumhari Sulu, what job takes Vidya Balan’s Sulu to work late at night?",
+    "correct": "Radio host",
+    "alternatives": [
+      "Hotel receptionist",
+      "Newsreader",
+      "Nurse"
+    ],
+    "explanation": "Sulochana, known as Sulu, hosts a late-night talk show on Radio Wow.",
+    "source": "https://en.wikipedia.org/wiki/Tumhari_Sulu"
+  },
+  {
+    "id": "bollywood.newton-election",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What assignment takes Rajkummar Rao’s character into a forest in Newton?",
+    "correct": "Running a polling station",
+    "alternatives": [
+      "Counting wild animals",
+      "Surveying a railway route",
+      "Inspecting a school"
+    ],
+    "explanation": "Newton Kumar is a government clerk sent on election duty in Chhattisgarh.",
+    "source": "https://en.wikipedia.org/wiki/Newton_(film)"
+  },
+  {
+    "id": "bollywood.amar-singh-chamkila-singer",
+    "level": "E",
+    "topic": "location",
+    "stem": "Where does the singer in Amar Singh Chamkila first find fame?",
+    "correct": "Punjab",
+    "alternatives": [
+      "Rajasthan",
+      "Gujarat",
+      "Maharashtra"
+    ],
+    "explanation": "The film follows a singer whose bold songs attract both fans and critics across Punjab.",
+    "source": "https://www.netflix.com/title/81664257"
+  },
+  {
+    "id": "bollywood.nadaaniyan-arjun",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What does Pia hire the new student Arjun to do in Nadaaniyan?",
+    "correct": "Pose as her boyfriend",
+    "alternatives": [
+      "Tutor her in maths",
+      "Write her campaign speech",
+      "Coach her for a debate"
+    ],
+    "explanation": "Pia decides to pay for a pretend romance after falling out with her friends.",
+    "source": "https://www.netflix.com/title/81689641"
+  },
+  {
+    "id": "bollywood.aap-jaisa-koi-shrirenu-madhu",
+    "level": "M",
+    "topic": "title",
+    "stem": "In which film do R. Madhavan and Fatima Sana Shaikh star in a romance between Shrirenu and Madhu?",
+    "correct": "Aap Jaisa Koi",
+    "alternatives": [
+      "Tanu Weds Manu",
+      "Haseen Dillruba",
+      "Meenakshi Sundareshwar"
+    ],
+    "explanation": "The traditional Shrirenu falls for the independent-minded Madhu in Aap Jaisa Koi.",
+    "source": "https://www.netflix.com/title/81660570"
+  },
+  {
+    "id": "bollywood.phillauri-wedding",
+    "level": "M",
+    "topic": "plot",
+    "stem": "In Phillauri, which of these does Kanan have to marry before he can wed Anu?",
+    "correct": "A tree",
+    "alternatives": [
+      "A clay pot",
+      "A statue",
+      "A sword"
+    ],
+    "explanation": "A spirit named Shashi lives in the tree and considers herself married to Kanan after the ceremony.",
+    "source": "https://en.wikipedia.org/wiki/Phillauri_(film)"
+  },
+  {
+    "id": "bollywood.sam-bahadur-prime-minister",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who portrays Prime Minister Indira Gandhi in Sam Bahadur?",
+    "correct": "Fatima Sana Shaikh",
+    "alternatives": [
+      "Sanya Malhotra",
+      "Kangana Ranaut",
+      "Lara Dutta"
+    ],
+    "explanation": "Fatima Sana Shaikh plays the prime minister opposite Vicky Kaushal’s Sam Manekshaw.",
+    "source": "https://en.wikipedia.org/wiki/Sam_Bahadur_(film)"
+  },
+  {
+    "id": "bollywood.fukrey-returns-neetu",
+    "level": "H",
+    "topic": "cast",
+    "stem": "Who plays Neetu Singh in Fukrey Returns?",
+    "correct": "Vishakha Singh",
+    "alternatives": [
+      "Priya Anand",
+      "Richa Chadha",
+      "Nushrratt Bharuccha"
+    ],
+    "explanation": "Vishakha Singh plays Neetu, while Priya Anand plays a character named Priya.",
+    "source": "https://www.excelmovies.com/films/fukrey-returns/"
+  },
+  {
+    "id": "bollywood.yudhra-director",
+    "level": "H",
+    "topic": "director",
+    "stem": "Who directed Siddhant Chaturvedi and Malavika Mohanan in the action film Yudhra?",
+    "correct": "Ravi Udyawar",
+    "alternatives": [
+      "Nikhil Nagesh Bhat",
+      "Aditya Dhar",
+      "Siddharth Anand"
+    ],
+    "explanation": "Ravi Udyawar directed this story of a young man who goes undercover in a cartel.",
+    "source": "https://www.excelmovies.com/films/yudhra/"
+  },
+  {
+    "id": "bollywood.bareilly-ki-barfi-source",
+    "level": "X",
+    "topic": "adaptation",
+    "stem": "Which Nicolas Barreau novel inspired the romantic comedy Bareilly Ki Barfi?",
+    "correct": "The Ingredients of Love",
+    "alternatives": [
+      "The Woman of My Dreams",
+      "One Evening in Paris",
+      "The Love Letters of Montmartre"
+    ],
+    "explanation": "The film draws on The Ingredients of Love and gives its heroine Bitti a search for a mysterious author.",
+    "source": "https://en.wikipedia.org/wiki/Bareilly_Ki_Barfi"
+  },
+  {
+    "id": "bollywood.mission-mangal-planet",
+    "level": "E",
+    "topic": "plot",
+    "stem": "Which planet do Tara Shinde and Rakesh Dhawan aim to reach in a 2019 Hindi space film?",
+    "correct": "Mars",
+    "alternatives": [
+      "Venus",
+      "Mercury",
+      "Jupiter"
+    ],
+    "explanation": "In Mission Mangal, the team works to put an Indian spacecraft into orbit around Mars.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/mission-mangal-movie-review-rating-akshay-kumar-5906878/"
+  },
+  {
+    "id": "bollywood.shershaah-vikram",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Captain Vikram Batra in Shershaah?",
+    "correct": "Sidharth Malhotra",
+    "alternatives": [
+      "Vicky Kaushal",
+      "Varun Dhawan",
+      "Tiger Shroff"
+    ],
+    "explanation": "Sidharth Malhotra portrays Batra, an Indian Army officer who fought in the Kargil War.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/shershaah-movie-review-sidharth-malhotra-starrer-needed-to-soar-7449827/"
+  },
+  {
+    "id": "bollywood.stree-2-headless",
+    "level": "E",
+    "topic": "character",
+    "stem": "Which supernatural foe targets young women in Chanderi in Stree 2?",
+    "correct": "Sarkata",
+    "alternatives": [
+      "Munjya",
+      "Bhediya",
+      "Manjulika"
+    ],
+    "explanation": "The people of Chanderi now face Sarkata, a ghost with a detachable head.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/stree-2-movie-review-shraddha-kapoor-rajkummar-rao-film-dumbs-down-a-sharp-premise-9515188/"
+  },
+  {
+    "id": "bollywood.kesari-battle",
+    "level": "M",
+    "topic": "plot",
+    "stem": "Which battle does the 2019 film Kesari recreate?",
+    "correct": "Saragarhi",
+    "alternatives": [
+      "Rezang La",
+      "Longewala",
+      "Plassey"
+    ],
+    "explanation": "Akshay Kumar plays Havildar Ishar Singh, who led the Sikh soldiers at Saragarhi in 1897.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/kesari-movie-review-akshay-kumar-parineeti-chopra-5636992/"
+  },
+  {
+    "id": "bollywood.12th-fail-manoj-home",
+    "level": "M",
+    "topic": "location",
+    "stem": "In 12th Fail, which state is home to Manoj’s village?",
+    "correct": "Madhya Pradesh",
+    "alternatives": [
+      "Uttar Pradesh",
+      "Bihar",
+      "Rajasthan"
+    ],
+    "explanation": "Manoj’s journey takes him from the Chambal region of Madhya Pradesh to Delhi.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/12th-fail-movie-review-vidhu-vinod-chopra-film-vikrant-massey-9001458/"
+  },
+  {
+    "id": "bollywood.teri-baaton-mein-aisa-uljha-jiya-robot",
+    "level": "M",
+    "topic": "character",
+    "stem": "Which robot does Kriti Sanon play in Teri Baaton Mein Aisa Uljha Jiya?",
+    "correct": "Sifra",
+    "alternatives": [
+      "Saira",
+      "Siya",
+      "Srishti"
+    ],
+    "explanation": "Sifra looks so human that Shahid Kapoor’s Aryan falls for her.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/teri-baaton-mein-aisa-uljha-jiya-movie-review-shahid-kapoor-kriti-sanon-serve-confused-mish-mash-of-genres-9152416/"
+  },
+  {
+    "id": "bollywood.dream-girl-call-centre",
+    "level": "M",
+    "topic": "character",
+    "stem": "What name does Karam use when he answers calls at work in Dream Girl (2019)?",
+    "correct": "Pooja",
+    "alternatives": [
+      "Priya",
+      "Pallavi",
+      "Pinky"
+    ],
+    "explanation": "Karam puts his talent for changing his voice to work at a call centre as Pooja.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/dream-girl-movie-review-rating-ayushmann-khurrana-5992178/"
+  },
+  {
+    "id": "bollywood.badhaai-ho-jeetu-career",
+    "level": "H",
+    "topic": "character",
+    "stem": "Where does Nakul’s father Jeetu work in Badhaai Ho?",
+    "correct": "The railways",
+    "alternatives": [
+      "The postal service",
+      "The electricity board",
+      "The municipal council"
+    ],
+    "explanation": "Jeetu Kaushik works for the railways and lives with his wife, two sons and mother.",
+    "source": "https://en.wikipedia.org/wiki/Badhaai_Ho"
+  },
+  {
+    "id": "bollywood.bhool-bhulaiyaa-3-remix",
+    "level": "H",
+    "topic": "music",
+    "stem": "Which composer shares the music credit with Pritam for Ami Je Tomar 3.0 in Bhool Bhulaiyaa 3?",
+    "correct": "Amaal Mallik",
+    "alternatives": [
+      "Tanishk Bagchi",
+      "Rochak Kohli",
+      "Vishal Mishra"
+    ],
+    "explanation": "Amaal Mallik and Pritam share the credit for the version sung by Shreya Ghoshal.",
+    "source": "https://en.wikipedia.org/wiki/Bhool_Bhulaiyaa_3"
+  },
+  {
+    "id": "bollywood.laapataa-ladies-fictional-state",
+    "level": "X",
+    "topic": "location",
+    "stem": "Which fictional Indian state is the setting of Laapataa Ladies?",
+    "correct": "Nirmal Pradesh",
+    "alternatives": [
+      "Nirmalanchal",
+      "Navya Pradesh",
+      "Madhyanchal"
+    ],
+    "explanation": "Director Kiran Rao sets Phool and Jaya’s story in an invented state called Nirmal Pradesh.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/laapataa-ladies-movie-review-kiran-rao-delightful-film-delivers-message-loud-and-clear-9189447/"
+  },
+  {
+    "id": "bollywood.gangubai-kathiawadi-director",
+    "level": "E",
+    "topic": "director",
+    "stem": "Who directed Alia Bhatt in Gangubai Kathiawadi?",
+    "correct": "Sanjay Leela Bhansali",
+    "alternatives": [
+      "Meghna Gulzar",
+      "Zoya Akhtar",
+      "Karan Johar"
+    ],
+    "explanation": "Bhansali built elaborate sets to recreate the neighbourhood of Kamathipura for the film.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/gangubai-kathiawadi-alia-bhatt-sanjay-leela-bhansali-spectacle-is-real-7790301/"
+  },
+  {
+    "id": "bollywood.shakuntala-devi-computer",
+    "level": "E",
+    "topic": "title",
+    "stem": "In which film does Vidya Balan play a maths prodigy known as the Human Computer?",
+    "correct": "Shakuntala Devi",
+    "alternatives": [
+      "Tumhari Sulu",
+      "Mission Mangal",
+      "Sherni"
+    ],
+    "explanation": "Shakuntala Devi’s flair for mental arithmetic earned her the nickname and a place in the record books.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/shakuntala-devi-movie-review-a-vidya-balan-show-6531398/"
+  },
+  {
+    "id": "bollywood.102-not-out-family",
+    "level": "E",
+    "topic": "character",
+    "stem": "How are Amitabh Bachchan’s and Rishi Kapoor’s characters related in 102 Not Out?",
+    "correct": "Father and son",
+    "alternatives": [
+      "Brothers",
+      "Uncle and nephew",
+      "Father-in-law and son-in-law"
+    ],
+    "explanation": "Bachchan plays the lively 102-year-old Dattatraya and Kapoor plays his cautious 75-year-old son Babulal.",
+    "source": "https://en.wikipedia.org/wiki/102_Not_Out"
+  },
+  {
+    "id": "bollywood.brahmastra-junoon",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays Junoon, Shiva’s formidable enemy in Brahmastra?",
+    "correct": "Mouni Roy",
+    "alternatives": [
+      "Alia Bhatt",
+      "Disha Patani",
+      "Jacqueline Fernandez"
+    ],
+    "explanation": "Mouni Roy plays Junoon, who goes up against Shiva and his power over fire.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/brahmastra-movie-review-ranbir-kapoor-alia-bhatt-film-fails-to-entertain-8140135/"
+  },
+  {
+    "id": "bollywood.badrinath-ki-dulhania-destination",
+    "level": "M",
+    "topic": "location",
+    "stem": "In Badrinath Ki Dulhania, where does Vaidehi go to become a flight attendant?",
+    "correct": "Singapore",
+    "alternatives": [
+      "Dubai",
+      "Bangkok",
+      "Kuala Lumpur"
+    ],
+    "explanation": "Badri follows Vaidehi to Singapore after she walks away from their wedding.",
+    "source": "https://en.wikipedia.org/wiki/Badrinath_Ki_Dulhania"
+  },
+  {
+    "id": "bollywood.rocky-aur-rani-randhawa-business",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What does Rocky’s family sell in Rocky Aur Rani Kii Prem Kahaani?",
+    "correct": "Sweets",
+    "alternatives": [
+      "Jewellery",
+      "Wedding outfits",
+      "Spices"
+    ],
+    "explanation": "The Randhawas run Dhanlakshmi Sweets, named after Rocky’s grandmother.",
+    "source": "https://en.wikipedia.org/wiki/Rocky_Aur_Rani_Kii_Prem_Kahaani"
+  },
+  {
+    "id": "bollywood.gully-boy-mentor",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays MC Sher, the mentor Murad meets at a college festival in Gully Boy?",
+    "correct": "Siddhant Chaturvedi",
+    "alternatives": [
+      "Vijay Varma",
+      "Ishaan Khatter",
+      "Adarsh Gourav"
+    ],
+    "explanation": "Chaturvedi plays Shrikant Bhosle, better known on stage as MC Sher.",
+    "source": "https://en.wikipedia.org/wiki/Gully_Boy"
+  },
+  {
+    "id": "bollywood.angrezi-medium-sweet-shop",
+    "level": "H",
+    "topic": "location",
+    "stem": "In which city does Champak run his sweet shop in Angrezi Medium?",
+    "correct": "Udaipur",
+    "alternatives": [
+      "Jaipur",
+      "Jodhpur",
+      "Bikaner"
+    ],
+    "explanation": "Champak and his half-brother Gopi run rival sweet shops in Udaipur, Rajasthan.",
+    "source": "https://en.wikipedia.org/wiki/Angrezi_Medium"
+  },
+  {
+    "id": "bollywood.munjya-bittu-workplace",
+    "level": "H",
+    "topic": "character",
+    "stem": "Where does Bittu work with his mother Pammi in Munjya?",
+    "correct": "A beauty salon",
+    "alternatives": [
+      "A flower shop",
+      "A dance school",
+      "A bakery"
+    ],
+    "explanation": "Bittu works at Pammi’s salon in Pune before a family wedding takes him back to their ancestral village.",
+    "source": "https://en.wikipedia.org/wiki/Munjya_(film)"
+  },
+  {
+    "id": "bollywood.gulabo-sitabo-mansion",
+    "level": "X",
+    "topic": "location",
+    "stem": "What is the name of the crumbling Lucknow mansion at the centre of Gulabo Sitabo?",
+    "correct": "Fatima Mahal",
+    "alternatives": [
+      "Noor Manzil",
+      "Begum Kothi",
+      "Gulzar Mahal"
+    ],
+    "explanation": "Fatima Begum owns Fatima Mahal. Her husband Mirza looks after the property and argues with its tenants.",
+    "source": "https://en.wikipedia.org/wiki/Gulabo_Sitabo"
+  },
+  {
+    "id": "bollywood.raid-2-amay-job",
+    "level": "E",
+    "topic": "character",
+    "stem": "Which department does Ajay Devgn’s officer Amay work for in Raid 2?",
+    "correct": "Income Tax",
+    "alternatives": [
+      "Customs",
+      "Excise",
+      "Transport"
+    ],
+    "explanation": "Devgn returns as the honest income tax officer who has a habit of getting transferred.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/raid-2-movie-review-ajay-devgan-film-is-so-much-dullness-so-little-fun-9976142/"
+  },
+  {
+    "id": "bollywood.mardaani-3-shivani",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who returns as police officer Shivani Shivaji Roy in Mardaani 3?",
+    "correct": "Rani Mukerji",
+    "alternatives": [
+      "Tabu",
+      "Vidya Balan",
+      "Kareena Kapoor Khan"
+    ],
+    "explanation": "Rani Mukerji’s Shivani takes on a kidnapping case that turns into a nationwide investigation.",
+    "source": "https://www.yashrajfilms.com/movies/mardaani-3"
+  },
+  {
+    "id": "bollywood.tu-yaa-main-pool",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What animals threaten the two influencers trapped in a swimming pool in Tu Yaa Main?",
+    "correct": "Crocodiles",
+    "alternatives": [
+      "Sharks",
+      "Pythons",
+      "Piranhas"
+    ],
+    "explanation": "The two creators have to outwit crocodiles in this Hindi adaptation of the Thai film The Pool.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/tu-yaa-main-movie-review-adarsh-gourav-watchable-shanaya-kapoor-faces-real-danger-gen-z-coded-disaster-movie-10529669/"
+  },
+  {
+    "id": "bollywood.dhurandhar-lyari",
+    "level": "M",
+    "topic": "location",
+    "stem": "In Dhurandhar, the gang rivalries in Lyari unfold in which city?",
+    "correct": "Karachi",
+    "alternatives": [
+      "Lahore",
+      "Islamabad",
+      "Peshawar"
+    ],
+    "explanation": "Much of Aditya Dhar’s spy film takes place in Lyari, a neighbourhood of Karachi.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/dhurandhar-movie-review-ranveer-singhs-ambitious-spy-thriller-works-only-in-flashes-10403537/"
+  },
+  {
+    "id": "bollywood.homebound-friends",
+    "level": "M",
+    "topic": "title",
+    "stem": "In which film do friends Chandan and Shoaib leave home to apply for jobs in the police force?",
+    "correct": "Homebound",
+    "alternatives": [
+      "Dhadak 2",
+      "Laapataa Ladies",
+      "Kai Po Che!"
+    ],
+    "explanation": "The friends in Homebound hope a police job will bring them both a secure future and respect.",
+    "source": "https://www.netflix.com/title/82109253"
+  },
+  {
+    "id": "bollywood.ikkis-arun-father",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays Arun Khetarpal’s father, retired Brigadier Madan Khetarpal, in Ikkis?",
+    "correct": "Dharmendra",
+    "alternatives": [
+      "Amitabh Bachchan",
+      "Anupam Kher",
+      "Naseeruddin Shah"
+    ],
+    "explanation": "Dharmendra plays the father retracing his son’s journey. Agastya Nanda plays Arun.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/ikkis-movie-review-agastya-nanda-dharmendra-film-is-a-war-film-thats-deeply-anti-war-10449941/"
+  },
+  {
+    "id": "bollywood.bhooth-bangla-director",
+    "level": "M",
+    "topic": "director",
+    "stem": "Which director reunited with Akshay Kumar for the haunted-palace comedy Bhooth Bangla?",
+    "correct": "Priyadarshan",
+    "alternatives": [
+      "Anees Bazmee",
+      "Rohit Shetty",
+      "Farhad Samji"
+    ],
+    "explanation": "Priyadarshan and Kumar returned to horror comedy after their earlier collaboration on Bhool Bhulaiyaa.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/bhooth-bangla-movie-review-akshay-kumar-priyadarshan-comedy-makes-you-miss-monjulika-10640947/"
+  },
+  {
+    "id": "bollywood.inspector-zende-filmmaker",
+    "level": "H",
+    "topic": "director",
+    "stem": "Who both wrote and directed the Manoj Bajpayee film Inspector Zende?",
+    "correct": "Chinmay Mandlekar",
+    "alternatives": [
+      "Neeraj Pandey",
+      "Vasan Bala",
+      "Abhishek Chaubey"
+    ],
+    "explanation": "Mandlekar’s film follows the Mumbai inspector’s pursuit of Carl Bhojraj, played by Jim Sarbh.",
+    "source": "https://about.netflix.com/en/news/a-daring-inspector-the-notorious-swimsuit-killer-and-one-epic-cat-and-mouse"
+  },
+  {
+    "id": "bollywood.jigra-fictional-country",
+    "level": "H",
+    "topic": "location",
+    "stem": "Which fictional country does Satya travel to in Jigra to help her brother Ankur?",
+    "correct": "Hanshi Dao",
+    "alternatives": [
+      "Ban Kwan",
+      "Shen Dao",
+      "Kwan Ling"
+    ],
+    "explanation": "Ankur goes to Hanshi Dao on business. Satya follows after he is sent to prison.",
+    "source": "https://en.wikipedia.org/wiki/Jigra"
+  },
+  {
+    "id": "bollywood.border-2-dhanvanti",
+    "level": "X",
+    "topic": "cast",
+    "stem": "Which actress plays Dhanvanti, the wife of Major Hoshiyar Singh Dahiya, in Border 2?",
+    "correct": "Medha Rana",
+    "alternatives": [
+      "Sonam Bajwa",
+      "Mona Singh",
+      "Anya Singh"
+    ],
+    "explanation": "Medha Rana plays Dhanvanti opposite Varun Dhawan, who portrays Major Dahiya.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/border-2-movie-review-sunny-deol-varun-dhawan-diljit-dosanjh-film-keeps-the-flag-flying-high-10490696/"
+  },
+  {
+    "id": "bollywood.dhoom-2-aryan",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays the master thief known as Mr. A in Dhoom 2?",
+    "correct": "Hrithik Roshan",
+    "alternatives": [
+      "Abhishek Bachchan",
+      "John Abraham",
+      "Aamir Khan"
+    ],
+    "explanation": "Hrithik Roshan plays Aryan, the thief who teams up with Sunehri.",
+    "source": "https://www.yashrajfilms.com/movies/dhoom-2"
+  },
+  {
+    "id": "bollywood.khosla-ka-ghosla-dispute",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What is the Khosla family trying to get back from a builder in Khosla Ka Ghosla?",
+    "correct": "A plot of land",
+    "alternatives": [
+      "A jewellery box",
+      "A family car",
+      "A share certificate"
+    ],
+    "explanation": "Kamal Khosla buys land in Delhi for a family home, only to find that Khurana has taken it over.",
+    "source": "https://en.wikipedia.org/wiki/Khosla_Ka_Ghosla"
+  },
+  {
+    "id": "bollywood.chandni-title-role",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays the title character caught between Rohit and Lalit in Chandni (1989)?",
+    "correct": "Sridevi",
+    "alternatives": [
+      "Rekha",
+      "Madhuri Dixit",
+      "Juhi Chawla"
+    ],
+    "explanation": "Sridevi plays Chandni, who finds a friend in Lalit after Rohit leaves her.",
+    "source": "https://www.yashrajfilms.com/movies/chandni"
+  },
+  {
+    "id": "bollywood.salaam-namaste-ambar-job",
+    "level": "M",
+    "topic": "character",
+    "stem": "In Salaam Namaste, Nick works as a chef. What job does Ambar do in Melbourne?",
+    "correct": "Radio host",
+    "alternatives": [
+      "Fashion designer",
+      "Flight attendant",
+      "Photographer"
+    ],
+    "explanation": "Preity Zinta plays Ambar, a radio jockey whose path crosses that of chef Nick.",
+    "source": "https://www.yashrajfilms.com/movies/salaam-namaste"
+  },
+  {
+    "id": "bollywood.hum-tum-director",
+    "level": "M",
+    "topic": "director",
+    "stem": "Who directed Saif Ali Khan and Rani Mukerji in Hum Tum?",
+    "correct": "Kunal Kohli",
+    "alternatives": [
+      "Aditya Chopra",
+      "Shaad Ali",
+      "Farhan Akhtar"
+    ],
+    "explanation": "Kunal Kohli directed the romance and shares the screenplay credit with Siddharth Raj Anand.",
+    "source": "https://www.yashrajfilms.com/movies/hum-tum"
+  },
+  {
+    "id": "bollywood.golmaal-grandson",
+    "level": "M",
+    "topic": "character",
+    "stem": "In Golmaal: Fun Unlimited, what name does Gopal borrow to pose as an elderly couple’s grandson?",
+    "correct": "Sameer",
+    "alternatives": [
+      "Lucky",
+      "Madhav",
+      "Laxman"
+    ],
+    "explanation": "Somnath and Mangala are expecting their grandson Sameer to return from America.",
+    "source": "https://en.wikipedia.org/wiki/Golmaal:_Fun_Unlimited"
+  },
+  {
+    "id": "bollywood.mother-india-oscar-category",
+    "level": "M",
+    "topic": "credits",
+    "stem": "In which category did Mother India receive an Oscar nomination in 1958?",
+    "correct": "Foreign Language Film",
+    "alternatives": [
+      "Cinematography",
+      "Film Editing",
+      "Best Picture"
+    ],
+    "explanation": "The Academy listed Mother India as India’s nominee in the Foreign Language Film category.",
+    "source": "https://www.oscars.org/oscars/ceremonies/1958"
+  },
+  {
+    "id": "bollywood.daag-mayor",
+    "level": "H",
+    "topic": "character",
+    "stem": "In Daag (1973), what public office does Sunil hold after starting a new life?",
+    "correct": "Mayor",
+    "alternatives": [
+      "Police commissioner",
+      "District judge",
+      "Chief minister"
+    ],
+    "explanation": "Rajesh Khanna’s Sunil has become a respected mayor by the time his past catches up with him.",
+    "source": "https://en.wikipedia.org/wiki/daag"
+  },
+  {
+    "id": "bollywood.masaan-cannes-section",
+    "level": "H",
+    "topic": "credits",
+    "stem": "Which section of the 2015 Cannes Film Festival featured Neeraj Ghaywan’s Masaan?",
+    "correct": "Un Certain Regard",
+    "alternatives": [
+      "Main Competition",
+      "Cannes Classics",
+      "Midnight Screenings"
+    ],
+    "explanation": "Masaan shared the Promising Future Prize in Un Certain Regard at Cannes.",
+    "source": "https://www.festival-cannes.com/en/f/masaan/"
+  },
+  {
+    "id": "bollywood.waqt-composer",
+    "level": "X",
+    "topic": "music",
+    "stem": "Who composed the score for Yash Chopra’s Waqt (1965), with lyrics by Sahir Ludhianvi?",
+    "correct": "Ravi",
+    "alternatives": [
+      "Madan Mohan",
+      "Naushad",
+      "S. D. Burman"
+    ],
+    "explanation": "Ravi composed the music for this story of three brothers separated as children.",
+    "source": "https://en.wikipedia.org/wiki/waqt"
+  },
+  {
+    "id": "bollywood.umrao-jaan-rekha",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays the title role in Muzaffar Ali’s Umrao Jaan (1981)?",
+    "correct": "Rekha",
+    "alternatives": [
+      "Smita Patil",
+      "Shabana Azmi",
+      "Zeenat Aman"
+    ],
+    "explanation": "Rekha plays Umrao, with Asha Bhosle singing her ghazals.",
+    "source": "https://indiancinema.sites.uiowa.edu/umrao-jaan"
+  },
+  {
+    "id": "bollywood.fiza-siblings",
+    "level": "E",
+    "topic": "character",
+    "stem": "In Fiza (2000), how is Hrithik Roshan’s character related to Karisma Kapoor’s Fiza?",
+    "correct": "Her brother",
+    "alternatives": [
+      "Her husband",
+      "Her cousin",
+      "Her son"
+    ],
+    "explanation": "Hrithik plays Fiza’s missing brother, while Jaya Bachchan plays their mother.",
+    "source": "https://indiancinema.sites.uiowa.edu/fiza"
+  },
+  {
+    "id": "bollywood.main-khiladi-tu-anari-actor",
+    "level": "E",
+    "topic": "title",
+    "stem": "Saif Ali Khan plays a film star who shadows Akshay Kumar’s police officer. Which film is this?",
+    "correct": "Main Khiladi Tu Anari",
+    "alternatives": [
+      "Yeh Dillagi",
+      "Keemat",
+      "Aarzoo"
+    ],
+    "explanation": "In Main Khiladi Tu Anari, Deepak follows Inspector Karan around to prepare for action roles.",
+    "source": "https://indiancinema.sites.uiowa.edu/main-khiladi-tu-anari"
+  },
+  {
+    "id": "bollywood.aradhana-double-role",
+    "level": "E",
+    "topic": "character",
+    "stem": "How are Arun and Suraj, the two men played by Rajesh Khanna in Aradhana, related?",
+    "correct": "Father and son",
+    "alternatives": [
+      "Twin brothers",
+      "Uncle and nephew",
+      "Grandfather and grandson"
+    ],
+    "explanation": "Arun dreams of having a son called Suraj, and Vandana gives their child that name.",
+    "source": "https://indiancinema.sites.uiowa.edu/aradhana"
+  },
+  {
+    "id": "bollywood.ram-aur-shyam-actor",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Which actor plays the timid Ram and the fearless Shyam in Ram Aur Shyam (1967)?",
+    "correct": "Dilip Kumar",
+    "alternatives": [
+      "Rajendra Kumar",
+      "Raj Kapoor",
+      "Dev Anand"
+    ],
+    "explanation": "The opening credits billed Ram Aur Shyam as Dilip Kumar’s first double role.",
+    "source": "https://indiancinema.sites.uiowa.edu/ram-aur-shyam"
+  },
+  {
+    "id": "bollywood.legend-of-bhagat-singh-lead",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays Bhagat Singh in Rajkumar Santoshi’s The Legend of Bhagat Singh?",
+    "correct": "Ajay Devgn",
+    "alternatives": [
+      "Bobby Deol",
+      "Sonu Sood",
+      "Manoj Bajpayee"
+    ],
+    "explanation": "Ajay Devgn plays the revolutionary in Santoshi’s 2002 biopic.",
+    "source": "https://indiancinema.sites.uiowa.edu/legend-bhagat-singh"
+  },
+  {
+    "id": "bollywood.kashmir-ki-kali-baskets",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What does Champa sell by the basket in Kashmir Ki Kali?",
+    "correct": "Flowers",
+    "alternatives": [
+      "Apples",
+      "Walnuts",
+      "Cherries"
+    ],
+    "explanation": "Sharmila Tagore plays Champa, who sells flowers to support her father.",
+    "source": "https://indiancinema.sites.uiowa.edu/kashmir-ki-kali"
+  },
+  {
+    "id": "bollywood.arth-director",
+    "level": "M",
+    "topic": "director",
+    "stem": "Who directed Shabana Azmi and Smita Patil in Arth?",
+    "correct": "Mahesh Bhatt",
+    "alternatives": [
+      "Shyam Benegal",
+      "Govind Nihalani",
+      "Basu Chatterjee"
+    ],
+    "explanation": "Mahesh Bhatt cast Azmi as Pooja and Patil as the film star Kavita.",
+    "source": "https://indiancinema.sites.uiowa.edu/arth"
+  },
+  {
+    "id": "bollywood.pakeezah-note",
+    "level": "M",
+    "topic": "location",
+    "stem": "Where is Sahibjaan asleep when a stranger leaves her a note in Pakeezah?",
+    "correct": "In a train compartment",
+    "alternatives": [
+      "On a houseboat",
+      "In a garden pavilion",
+      "At a roadside inn"
+    ],
+    "explanation": "Sahibjaan keeps the note from the train journey in an amulet case.",
+    "source": "https://indiancinema.sites.uiowa.edu/pakeezah"
+  },
+  {
+    "id": "bollywood.naseeb-lottery",
+    "level": "M",
+    "topic": "plot",
+    "stem": "In Manmohan Desai’s Naseeb (1981), what do four friends buy together for five rupees?",
+    "correct": "A lottery ticket",
+    "alternatives": [
+      "A cinema ticket",
+      "A lucky coin",
+      "A second-hand watch"
+    ],
+    "explanation": "They agree to share any winnings, but the jackpot soon splits them apart.",
+    "source": "https://indiancinema.sites.uiowa.edu/naseeb"
+  },
+  {
+    "id": "bollywood.mission-kashmir-channel",
+    "level": "M",
+    "topic": "character",
+    "stem": "Which broadcaster employs Preity Zinta’s Sufi in Mission Kashmir?",
+    "correct": "Doordarshan",
+    "alternatives": [
+      "Zee TV",
+      "Sony TV",
+      "Star Plus"
+    ],
+    "explanation": "Sufi presents the news for Doordarshan in Srinagar.",
+    "source": "https://indiancinema.sites.uiowa.edu/mission-kashmir"
+  },
+  {
+    "id": "bollywood.kalyug-epic",
+    "level": "M",
+    "topic": "adaptation",
+    "stem": "Which epic did Shyam Benegal reimagine as a feud between business families in Kalyug?",
+    "correct": "The Mahabharata",
+    "alternatives": [
+      "The Ramayana",
+      "The Iliad",
+      "The Odyssey"
+    ],
+    "explanation": "Kalyug brings the Mahabharata’s family rivalry into the world of Indian industry.",
+    "source": "https://indiancinema.sites.uiowa.edu/kalyug"
+  },
+  {
+    "id": "bollywood.professor-disguise",
+    "level": "M",
+    "topic": "plot",
+    "stem": "In Professor (1962), why does Pritam wear a grey wig and a false beard?",
+    "correct": "To qualify for a tutoring job",
+    "alternatives": [
+      "To impersonate his father",
+      "To audition for a play",
+      "To hide from his creditors"
+    ],
+    "explanation": "Sita Devi insists on hiring a tutor over 50, so Pritam makes himself look decades older.",
+    "source": "https://indiancinema.sites.uiowa.edu/professor"
+  },
+  {
+    "id": "bollywood.purab-aur-paschim-arrival",
+    "level": "M",
+    "topic": "location",
+    "stem": "In Purab Aur Paschim, which city does Bharat fly to at the invitation of his father’s friend?",
+    "correct": "London",
+    "alternatives": [
+      "New York",
+      "Toronto",
+      "Sydney"
+    ],
+    "explanation": "Mr Sharma and his family meet Manoj Kumar’s Bharat at the airport in London.",
+    "source": "https://indiancinema.sites.uiowa.edu/purab-aur-pachhim"
+  },
+  {
+    "id": "bollywood.pinjar-novel",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Who wrote the novel that inspired the 2003 Partition drama Pinjar?",
+    "correct": "Amrita Pritam",
+    "alternatives": [
+      "Ismat Chughtai",
+      "Krishna Sobti",
+      "Qurratulain Hyder"
+    ],
+    "explanation": "Punjabi novelist Amrita Pritam also shares the film’s dialogue credit with Chandraprakash Dwivedi.",
+    "source": "https://indiancinema.sites.uiowa.edu/pinjar"
+  },
+  {
+    "id": "bollywood.rudaali-music",
+    "level": "H",
+    "topic": "music",
+    "stem": "Who composed the music for the Dimple Kapadia film Rudaali?",
+    "correct": "Bhupen Hazarika",
+    "alternatives": [
+      "Ravindra Jain",
+      "Vanraj Bhatia",
+      "Hridaynath Mangeshkar"
+    ],
+    "explanation": "Bhupen Hazarika composed the songs and Gulzar wrote the lyrics.",
+    "source": "https://indiancinema.sites.uiowa.edu/rudaali"
+  },
+  {
+    "id": "bollywood.teesri-kasam-producer",
+    "level": "H",
+    "topic": "credits",
+    "stem": "Which lyricist produced Teesri Kasam, starring Raj Kapoor and Waheeda Rehman?",
+    "correct": "Shailendra",
+    "alternatives": [
+      "Hasrat Jaipuri",
+      "Shakeel Badayuni",
+      "Sahir Ludhianvi"
+    ],
+    "explanation": "Shailendra produced the film and shared the lyric credits with Hasrat Jaipuri.",
+    "source": "https://indiancinema.sites.uiowa.edu/teesri-kasam"
+  },
+  {
+    "id": "bollywood.tere-ghar-ke-samne-profession",
+    "level": "H",
+    "topic": "character",
+    "stem": "What is the profession of Dev Anand’s character in Tere Ghar Ke Samne?",
+    "correct": "Architect",
+    "alternatives": [
+      "Estate agent",
+      "Interior decorator",
+      "Building contractor"
+    ],
+    "explanation": "Two feuding businessmen hire architect Rakesh to design their houses on neighbouring plots.",
+    "source": "https://indiancinema.sites.uiowa.edu/tere-ghar-ke-samne"
+  },
+  {
+    "id": "bollywood.bhumika-memoir",
+    "level": "X",
+    "topic": "adaptation",
+    "stem": "Whose memoir inspired Shyam Benegal’s Bhumika, starring Smita Patil?",
+    "correct": "Hansa Wadkar",
+    "alternatives": [
+      "Durga Khote",
+      "Shanta Apte",
+      "Leela Chitnis"
+    ],
+    "explanation": "Benegal drew on the Marathi memoir of actress Hansa Wadkar for the film.",
+    "source": "https://indiancinema.sites.uiowa.edu/bhumika"
+  },
+  {
+    "id": "bollywood.yes-boss-anniversary",
+    "level": "X",
+    "topic": "plot",
+    "stem": "In Yes Boss, which instrument does Rahul deliver to his boss’s wife for her anniversary?",
+    "correct": "A piano",
+    "alternatives": [
+      "A harmonium",
+      "A guitar",
+      "A violin"
+    ],
+    "explanation": "Rahul takes a white piano across Mumbai on a truck as a wedding anniversary gift.",
+    "source": "https://indiancinema.sites.uiowa.edu/yes-boss"
+  },
+  {
+    "id": "bollywood.kabul-express-horseback-game",
+    "level": "X",
+    "topic": "sport",
+    "stem": "In Kabul Express, which game are Jai and Suhel filming when horses nearly trample them?",
+    "correct": "Buzkashi",
+    "alternatives": [
+      "Polo",
+      "Tent pegging",
+      "Show jumping"
+    ],
+    "explanation": "The two TV reporters get too close to a game of buzkashi on their assignment in Afghanistan.",
+    "source": "https://www.yashrajfilms.com/movies/kabul-express"
+  },
+  {
+    "id": "bollywood.ta-ra-rum-pum-team",
+    "level": "H",
+    "topic": "sport",
+    "stem": "What is the name of the struggling racing team that signs RV in Ta Ra Rum Pum?",
+    "correct": "Speeding Saddles",
+    "alternatives": [
+      "Flying Wheels",
+      "Red Racers",
+      "Golden Pistons"
+    ],
+    "explanation": "Rajveer moves from the pit crew to the driver’s seat when he joins Speeding Saddles.",
+    "source": "https://www.yashrajfilms.com/movies/ta-ra-rum-pum"
+  },
+  {
+    "id": "bollywood.jhoom-barabar-jhoom-meeting-place",
+    "level": "M",
+    "topic": "location",
+    "stem": "Where are Rikki and Alvira waiting when they strike up a conversation in Jhoom Barabar Jhoom?",
+    "correct": "A London railway station",
+    "alternatives": [
+      "A Paris hotel",
+      "A Birmingham airport",
+      "A Delhi bus stop"
+    ],
+    "explanation": "A delayed train from Birmingham gives the two strangers time to swap stories over coffee in London.",
+    "source": "https://www.yashrajfilms.com/movies/jhoom-barabar-jhoom"
+  },
+  {
+    "id": "bollywood.aaja-nachle-director",
+    "level": "H",
+    "topic": "director",
+    "stem": "Who directed Madhuri Dixit in the 2007 dance drama Aaja Nachle?",
+    "correct": "Anil Mehta",
+    "alternatives": [
+      "Shaad Ali",
+      "Pradeep Sarkar",
+      "Kunal Kohli"
+    ],
+    "explanation": "Anil Mehta directed the story of Dia’s efforts to rescue her old theatre.",
+    "source": "https://www.yashrajfilms.com/movies/aaja-nachle"
+  },
+  {
+    "id": "bollywood.thoda-pyaar-thoda-magic-nanny",
+    "level": "E",
+    "topic": "character",
+    "stem": "In Thoda Pyaar Thoda Magic, what is Geeta before she becomes a nanny?",
+    "correct": "An angel",
+    "alternatives": [
+      "A witch",
+      "A genie",
+      "A mermaid"
+    ],
+    "explanation": "Rani Mukerji’s angel arrives on a bicycle to bring Ranbeer and the children together.",
+    "source": "https://www.yashrajfilms.com/movies/thoda-pyaar-thoda-magic"
+  },
+  {
+    "id": "bollywood.bachna-ae-haseeno-songs",
+    "level": "M",
+    "topic": "music",
+    "stem": "Which duo composed the soundtrack for Ranbir Kapoor’s Bachna Ae Haseeno (2008)?",
+    "correct": "Vishal–Shekhar",
+    "alternatives": [
+      "Salim–Sulaiman",
+      "Sajid–Wajid",
+      "Jatin–Lalit"
+    ],
+    "explanation": "Vishal and Shekhar composed the songs for Siddharth Anand’s 2008 romance.",
+    "source": "https://www.yashrajfilms.com/movies/bachna-ae-haseeno"
+  },
+  {
+    "id": "bollywood.new-york-omar",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays Omar, the young man on his first trip abroad in New York (2009)?",
+    "correct": "Neil Nitin Mukesh",
+    "alternatives": [
+      "John Abraham",
+      "Irrfan Khan",
+      "Nawazuddin Siddiqui"
+    ],
+    "explanation": "Neil Nitin Mukesh plays Omar, one of the three friends in Kabir Khan’s film.",
+    "source": "https://www.yashrajfilms.com/movies/new-york"
+  },
+  {
+    "id": "bollywood.mujhse-fraaandship-karoge-network",
+    "level": "E",
+    "topic": "plot",
+    "stem": "Which social network do Vishal and Preity use to pose as other people in Mujhse Fraaandship Karoge?",
+    "correct": "Facebook",
+    "alternatives": [
+      "Orkut",
+      "Twitter",
+      "Myspace"
+    ],
+    "explanation": "On Facebook, Vishal pretends to be Rahul and Preity pretends to be Malvika.",
+    "source": "https://www.yashrajfilms.com/movies/mujhse-fraaandship-karoge"
+  },
+  {
+    "id": "bollywood.kill-dil-bhaiyaji",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Which comedy star takes a villainous turn as Bhaiyaji in Kill Dil?",
+    "correct": "Govinda",
+    "alternatives": [
+      "Paresh Rawal",
+      "Boman Irani",
+      "Anil Kapoor"
+    ],
+    "explanation": "Govinda plays Bhaiyaji, the man who takes in Dev and Tutu as boys and trains them as killers.",
+    "source": "https://www.yashrajfilms.com/movies/kill-dil"
+  },
+  {
+    "id": "bollywood.daawat-e-ishq-lyricist",
+    "level": "X",
+    "topic": "music",
+    "stem": "Who wrote the lyrics for the Sajid–Wajid songs in Daawat-e-Ishq?",
+    "correct": "Kausar Munir",
+    "alternatives": [
+      "Amitabh Bhattacharya",
+      "Irshad Kamil",
+      "Jaideep Sahni"
+    ],
+    "explanation": "Kausar Munir wrote the lyrics for Habib Faisal’s romance set between Hyderabad and Lucknow.",
+    "source": "https://www.yashrajfilms.com/movies/daawat-e-ishq"
+  },
+  {
+    "id": "bollywood.titli-family-business",
+    "level": "M",
+    "topic": "plot",
+    "stem": "In Titli (2015), what do Titli’s brothers steal for a living?",
+    "correct": "Cars",
+    "alternatives": [
+      "Jewellery",
+      "Paintings",
+      "Antiques"
+    ],
+    "explanation": "Titli is the youngest of three brothers and wants out of their carjacking gang in Delhi.",
+    "source": "https://www.yashrajfilms.com/movies/titli"
+  },
+  {
+    "id": "bollywood.befikre-writer-director",
+    "level": "M",
+    "topic": "director",
+    "stem": "Who wrote the screenplay and directed Ranveer Singh and Vaani Kapoor in Befikre?",
+    "correct": "Aditya Chopra",
+    "alternatives": [
+      "Karan Johar",
+      "Siddharth Anand",
+      "Imtiaz Ali"
+    ],
+    "explanation": "Aditya Chopra is credited with the story, screenplay and direction of Befikre.",
+    "source": "https://www.yashrajfilms.com/movies/befikre"
+  },
+  {
+    "id": "bollywood.aiyyaa-librarian",
+    "level": "H",
+    "topic": "character",
+    "stem": "What job does Rani Mukerji’s Meenakshi have at a college in Aiyyaa?",
+    "correct": "Librarian",
+    "alternatives": [
+      "Dance teacher",
+      "Art instructor",
+      "Lab assistant"
+    ],
+    "explanation": "Meenakshi works in the college library and falls for an artist named Surya.",
+    "source": "https://en.wikipedia.org/wiki/Aiyyaa"
+  },
+  {
+    "id": "bollywood.salaam-bombay-oscars",
+    "level": "M",
+    "topic": "title",
+    "stem": "Which film represented India among the Foreign Language Film nominees at the 1989 Oscars?",
+    "correct": "Salaam Bombay!",
+    "alternatives": [
+      "Qayamat Se Qayamat Tak",
+      "Tezaab",
+      "Shahenshah"
+    ],
+    "explanation": "Salaam Bombay! earned India a nomination at the 61st Academy Awards. Denmark’s Pelle the Conqueror won.",
+    "source": "https://www.oscars.org/oscars/ceremonies/1989"
+  },
+  {
+    "id": "bollywood.faltu-college",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What do the friends in F.A.L.T.U. pretend to run after struggling to get admission?",
+    "correct": "A college",
+    "alternatives": [
+      "A talent agency",
+      "A hospital",
+      "A film studio"
+    ],
+    "explanation": "The friends create a fake college and eventually have to defend it in court.",
+    "source": "https://en.wikipedia.org/wiki/F.A.L.T.U"
+  },
+  {
+    "id": "bollywood.jhootha-hi-sahi-shop-name",
+    "level": "H",
+    "topic": "location",
+    "stem": "Which classic film title doubles as the name of Sid’s London bookshop in Jhootha Hi Sahi?",
+    "correct": "Kaagaz Ke Phool",
+    "alternatives": [
+      "Pyaasa",
+      "Chaudhvin Ka Chand",
+      "Sahib Bibi Aur Ghulam"
+    ],
+    "explanation": "Sid and his friends run a London bookshop called Kaagaz Ke Phool.",
+    "source": "https://en.wikipedia.org/wiki/Jhootha_Hi_Sahi"
+  },
+  {
+    "id": "bollywood.phas-gaye-re-obama-ransom",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What makes Om a terrible choice for a ransom kidnapping in Phas Gaye Re Obama?",
+    "correct": "He is bankrupt",
+    "alternatives": [
+      "He is an undercover cop",
+      "He owns the gang’s hideout",
+      "He is the police chief’s son"
+    ],
+    "explanation": "The gang assumes Om is rich because he lives in America. The recession has left him broke.",
+    "source": "https://en.wikipedia.org/wiki/Phas_Gaye_Re_Obama"
+  },
+  {
+    "id": "bollywood.tere-bin-laden-occupation",
+    "level": "M",
+    "topic": "character",
+    "stem": "What does Ali Zafar’s character do for a living in the comedy Tere Bin Laden?",
+    "correct": "News reporter",
+    "alternatives": [
+      "Travel agent",
+      "Customs officer",
+      "Airline pilot"
+    ],
+    "explanation": "Ali Zafar studied the way real reporters worked to prepare for the role.",
+    "source": "https://en.wikipedia.org/wiki/Tere_Bin_Laden"
+  },
+  {
+    "id": "bollywood.dhan-dhana-dhan-goal-sport",
+    "level": "E",
+    "topic": "sport",
+    "stem": "In Dhan Dhana Dhan Goal, which sport does John Abraham play for a team in England?",
+    "correct": "Football",
+    "alternatives": [
+      "Hockey",
+      "Rugby",
+      "Cricket"
+    ],
+    "explanation": "The film follows a football club in Southall and draws on the experiences of South Asian players in Britain.",
+    "source": "https://en.wikipedia.org/wiki/Dhan_Dhana_Dhan_Goal"
+  },
+  {
+    "id": "bollywood.rocket-singh-products",
+    "level": "E",
+    "topic": "plot",
+    "stem": "What kind of products does Harpreet sell in Rocket Singh: Salesman of the Year?",
+    "correct": "Computers",
+    "alternatives": [
+      "Motorbikes",
+      "Kitchen appliances",
+      "Wristwatches"
+    ],
+    "explanation": "Harpreet starts his career at AYS, a company that sells and services computers.",
+    "source": "https://en.wikipedia.org/wiki/Rocket_Singh:_Salesman_of_the_Year"
+  },
+  {
+    "id": "bollywood.tanhaji-title-role",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays the title role opposite Kajol’s Savitribai in Tanhaji?",
+    "correct": "Ajay Devgn",
+    "alternatives": [
+      "Saif Ali Khan",
+      "Sharad Kelkar",
+      "Arjun Kapoor"
+    ],
+    "explanation": "Ajay Devgn plays Tanhaji in the historical drama. Saif Ali Khan plays his rival Udaybhan.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/tanhaji-movie-review-rating-kajol-ajay-saif-6209397/"
+  },
+  {
+    "id": "bollywood.golmaal-again-director",
+    "level": "E",
+    "topic": "director",
+    "stem": "Who directed the ghostly comedy Golmaal Again?",
+    "correct": "Rohit Shetty",
+    "alternatives": [
+      "Priyadarshan",
+      "Anees Bazmee",
+      "David Dhawan"
+    ],
+    "explanation": "Rohit Shetty brought Gopal and the gang back for a fourth outing, this time in a haunted mansion.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/golmaal-again-movie-review-ajay-devgn-rohit-shetty-star-rating-4891742/"
+  },
+  {
+    "id": "bollywood.doctor-g-speciality",
+    "level": "E",
+    "topic": "character",
+    "stem": "Which medical speciality does Uday reluctantly join in Doctor G?",
+    "correct": "Gynaecology",
+    "alternatives": [
+      "Cardiology",
+      "Neurology",
+      "Dermatology"
+    ],
+    "explanation": "Uday Gupta arrives in a gynaecology class to find he is the only male student.",
+    "source": "https://www.netflix.com/title/81350339"
+  },
+  {
+    "id": "bollywood.kedarnath-mansoor-work",
+    "level": "M",
+    "topic": "character",
+    "stem": "In Kedarnath, what does Mansoor do to help pilgrims reach the shrine?",
+    "correct": "Carries them on his back",
+    "alternatives": [
+      "Guides their ponies",
+      "Pilots a helicopter",
+      "Operates a cable car"
+    ],
+    "explanation": "Mansoor works as a porter on the mountain route, where he meets Mukku.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/kedarnath-movie-review-sushant-singh-rajput-sara-ali-khan-5482081/"
+  },
+  {
+    "id": "bollywood.jugjugg-jeeyo-geeta",
+    "level": "M",
+    "topic": "cast",
+    "stem": "Who plays Geeta, the wife of Anil Kapoor’s Bhim, in JugJugg Jeeyo?",
+    "correct": "Neetu Kapoor",
+    "alternatives": [
+      "Dimple Kapadia",
+      "Shefali Shah",
+      "Jaya Bachchan"
+    ],
+    "explanation": "Neetu Kapoor and Anil Kapoor play the older couple whose marriage is in trouble.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/jugjugg-jeeyo-movie-review-varun-dhawan-kiara-advani-film-dilutes-big-ideas-7987764/"
+  },
+  {
+    "id": "bollywood.luka-chuppi-hometown",
+    "level": "M",
+    "topic": "location",
+    "stem": "Which city do Guddu and Rashmi call home in Luka Chuppi?",
+    "correct": "Mathura",
+    "alternatives": [
+      "Lucknow",
+      "Bareilly",
+      "Meerut"
+    ],
+    "explanation": "Guddu and Rashmi are two young people from Mathura who want to see how well they get along under one roof.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/luka-chuppi-review-kartik-aaryan-kriti-sanon-5606425/"
+  },
+  {
+    "id": "bollywood.chandigarh-kare-aashiqui-maanvi",
+    "level": "M",
+    "topic": "sport",
+    "stem": "Which fitness class does Maanvi teach in Chandigarh Kare Aashiqui?",
+    "correct": "Zumba",
+    "alternatives": [
+      "Pilates",
+      "Yoga",
+      "Kickboxing"
+    ],
+    "explanation": "Maanvi is a Zumba instructor who catches the eye of a bodybuilder named Manu.",
+    "source": "https://www.netflix.com/title/81323993"
+  },
+  {
+    "id": "bollywood.simmba-source",
+    "level": "H",
+    "topic": "adaptation",
+    "stem": "Which Telugu film did Rohit Shetty remake as Simmba?",
+    "correct": "Temper",
+    "alternatives": [
+      "Gabbar Singh",
+      "Pokiri",
+      "Dookudu"
+    ],
+    "explanation": "The 2015 film Temper provided the story of a corrupt police officer who changes his ways.",
+    "source": "https://en.wikipedia.org/wiki/Simmba"
+  },
+  {
+    "id": "bollywood.an-action-hero-location",
+    "level": "H",
+    "topic": "location",
+    "stem": "In An Action Hero, where is the star filming when an accident sends him fleeing to London?",
+    "correct": "Haryana",
+    "alternatives": [
+      "Punjab",
+      "Rajasthan",
+      "Uttar Pradesh"
+    ],
+    "explanation": "Ayushmann Khurrana’s character is about to shoot an action sequence in Haryana when trouble starts.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/an-action-hero-ayushmann-khurrana-jaideep-ahlawat-8301679/"
+  },
+  {
+    "id": "bollywood.uri-drone-intern",
+    "level": "X",
+    "topic": "character",
+    "stem": "In Uri, which intern shows off the Garud drone by getting his boss to run across a field?",
+    "correct": "Ishaan",
+    "alternatives": [
+      "Nikhil",
+      "Rohan",
+      "Arjun"
+    ],
+    "explanation": "Ishaan knows Garud can take off on its own but sends his boss Brian running with it anyway.",
+    "source": "https://www.zee5.com/zee5news/5-scenes-from-uri-the-surgical-strike-that-will-make-you-swell-with-pride/"
+  },
+  {
+    "id": "bollywood.gadar-2-rescue",
+    "level": "E",
+    "topic": "plot",
+    "stem": "Which member of his family does Tara Singh set out to rescue in Gadar 2?",
+    "correct": "His son",
+    "alternatives": [
+      "His wife",
+      "His brother",
+      "His father"
+    ],
+    "explanation": "Tara returns to Pakistan to bring back his son Charanjeet, known as Jeete.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/gadar-2-movie-review-sunny-deol-film-offers-nothing-new-8887495/"
+  },
+  {
+    "id": "bollywood.vikram-vedha-gangster",
+    "level": "E",
+    "topic": "cast",
+    "stem": "Who plays the gangster Vedha in the Hindi film Vikram Vedha (2022)?",
+    "correct": "Hrithik Roshan",
+    "alternatives": [
+      "Saif Ali Khan",
+      "Shahid Kapoor",
+      "John Abraham"
+    ],
+    "explanation": "Hrithik Roshan takes on the role Vijay Sethupathi played in the original Tamil film.",
+    "source": "https://indianexpress.com/article/entertainment/bollywood/hrithik-roshan-on-vikram-vedha-ensemble-films-pushes-you-to-do-better-8180089/"
+  },
+  {
+    "id": "bollywood.kesari-chapter-2-nair",
+    "level": "E",
+    "topic": "character",
+    "stem": "What is the profession of Akshay Kumar’s C. Sankaran Nair in Kesari Chapter 2?",
+    "correct": "Lawyer",
+    "alternatives": [
+      "Police officer",
+      "Newspaper editor",
+      "Surgeon"
+    ],
+    "explanation": "Kumar plays the lawyer who challenges the British authorities in court.",
+    "source": "https://en.wikipedia.org/wiki/Kesari_Chapter_2"
+  },
+  {
+    "id": "bollywood.good-newwz-name",
+    "level": "M",
+    "topic": "plot",
+    "stem": "What surname do both couples share in Good Newwz?",
+    "correct": "Batra",
+    "alternatives": [
+      "Mehra",
+      "Malhotra",
+      "Chopra"
+    ],
+    "explanation": "Varun and Deepti are Batras, and so are Honey and Monika.",
+    "source": "https://en.wikipedia.org/wiki/Good_Newwz"
+  },
+  {
+    "id": "bollywood.article-15-director",
+    "level": "M",
+    "topic": "director",
+    "stem": "Who directed Ayushmann Khurrana in Article 15?",
+    "correct": "Anubhav Sinha",
+    "alternatives": [
+      "Anurag Kashyap",
+      "Neeraj Pandey",
+      "Prakash Jha"
+    ],
+    "explanation": "Anubhav Sinha made Article 15 after his 2018 drama Mulk.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/article-15-movie-review-rating-ayushmann-khurrana-5804031/"
+  },
+  {
+    "id": "bollywood.tu-jhoothi-main-makkaar-business",
+    "level": "M",
+    "topic": "plot",
+    "stem": "In Tu Jhoothi Main Makkaar, what do Mickey and Manu secretly help their clients do?",
+    "correct": "End relationships",
+    "alternatives": [
+      "Plan surprise proposals",
+      "Write wedding vows",
+      "Arrange blind dates"
+    ],
+    "explanation": "The friends moonlight as break-up consultants before Mickey falls for Tinni on a trip to Spain.",
+    "source": "https://en.wikipedia.org/wiki/Tu_Jhoothi_Main_Makkaar"
+  },
+  {
+    "id": "bollywood.ram-setu-archaeologist",
+    "level": "M",
+    "topic": "character",
+    "stem": "In Ram Setu, which field does Dr Aryan Kulshreshtha specialise in?",
+    "correct": "Archaeology",
+    "alternatives": [
+      "Marine biology",
+      "Geology",
+      "Oceanography"
+    ],
+    "explanation": "Dr Aryan is an archaeologist who joins an expedition to investigate how the bridge formed.",
+    "source": "https://en.wikipedia.org/wiki/Ram_Setu_(film)"
+  },
+  {
+    "id": "bollywood.zara-hatke-zara-bachke-kapil",
+    "level": "H",
+    "topic": "character",
+    "stem": "What does Vicky Kaushal’s Kapil teach in Zara Hatke Zara Bachke?",
+    "correct": "Yoga",
+    "alternatives": [
+      "Music",
+      "Maths",
+      "Dance"
+    ],
+    "explanation": "Kapil works as a yoga instructor in Indore, while his wife Soumya works as a tutor.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/zara-hatke-zara-bachke-movie-review-vicky-kaushal-sara-ali-khan-film-8641758/"
+  },
+  {
+    "id": "bollywood.pati-patni-aur-woh-city",
+    "level": "H",
+    "topic": "location",
+    "stem": "Where do Abhinav Tyagi and Vedika Tripathi live in the 2019 comedy Pati Patni Aur Woh?",
+    "correct": "Kanpur",
+    "alternatives": [
+      "Lucknow",
+      "Agra",
+      "Varanasi"
+    ],
+    "explanation": "The story also visits Lucknow, but the couple live in Kanpur.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/pati-patni-aur-woh-movie-review-rating-kartik-aaryan-6153456/"
+  },
+  {
+    "id": "bollywood.jalsa-rukmini",
+    "level": "X",
+    "topic": "cast",
+    "stem": "Who plays Rukmini, the mother of news anchor Maya Menon, in Jalsa (2022)?",
+    "correct": "Rohini Hattangadi",
+    "alternatives": [
+      "Sulabha Arya",
+      "Suhasini Mulay",
+      "Farida Jalal"
+    ],
+    "explanation": "Rohini Hattangadi plays Rukmini, who shares a home with her daughter Maya and grandson Ayush.",
+    "source": "https://indianexpress.com/article/entertainment/movie-review/jalsa-movie-review-vidya-balan-shefali-shah-rescues-the-film-in-the-final-act-7825590/"
+  }
+]

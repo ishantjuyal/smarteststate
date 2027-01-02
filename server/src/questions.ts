@@ -1,10 +1,9 @@
 import { randomInt } from 'node:crypto'
-import { dailyCount } from '../../shared/daily.js'
 import bank from '../content/questions.json' with { type: 'json' }
 import dailyBollywood from '../content/daily-bollywood.json' with { type: 'json' }
 import type { Category, Question, Quiz } from '../../shared/game.js'
 import { facts, type Fact } from './india.js'
-import { bollywood } from './bollywood.js'
+import { bollywood, dailyLevels, type DailyFact } from './bollywood.js'
 import { sprintPatterns } from './sprint.js'
 import { families, type Family, type Level } from './problems.js'
 
@@ -13,6 +12,7 @@ export type Card = {
   version: number
   category: Category
   level: Level
+  expert?: true
   en: Question & { explanation: string }
   answer: number
   source?: string
@@ -36,10 +36,23 @@ const knowledge = [
       source: c.source!,
     })),
 ]
-const topicById = new Map([...knowledge, ...bollywood].map((f) => [f.id, f.topic]))
+export const approvedDaily = dailyBollywood as DailyFact[]
+const topicById = new Map([...knowledge, ...bollywood, ...approvedDaily].map((f) => [f.id, f.topic]))
 
-// Reviewed daily-only cards cannot appear in a match. Keep the limited
-// match history for questions that can actually be drawn again.
+// The ID is shared between the daily and later matches. The bot has three
+// difficulty levels, so the daily expert question joins the hard pool.
+export function releasedFilms(
+  closed: ReadonlySet<string>,
+  reserved: ReadonlySet<string> = new Set(),
+): Fact[] {
+  return [
+    ...bollywood.filter((f) => !reserved.has(f.id)),
+    ...approvedDaily
+      .filter((f) => closed.has(f.id) && !reserved.has(f.id))
+      .map((f): Fact => ({ ...f, level: f.level === 'X' ? 'H' : f.level })),
+  ]
+}
+
 export function dailyMatchIds(cards: Card[]) {
   return cards.map((card) => card.id).filter((id) => topicById.has(id))
 }
@@ -91,11 +104,12 @@ const topicLabels: Record<string, string> = {
   music: 'Film music',
 }
 
-export function factCard(f: Fact): Card {
+export function factCard(f: DailyFact): Card {
   return mix({
     id: f.id,
     category: 'gk',
-    level: f.level,
+    level: f.level === 'X' ? 'H' : f.level,
+    ...(f.level === 'X' && { expert: true }),
     source: f.source,
     version: 1,
     answer: 0,
@@ -108,26 +122,40 @@ export function factCard(f: Fact): Card {
   })
 }
 
-// History contains distinct question IDs, most recently played first. Use new
-// approvals first, then unused match questions. Never put daily-only facts in
-// the match bank. A late review can safely fall back to older editions.
-export function dailyDeck(history: string[], approved: Fact[] = dailyBollywood as Fact[]): Card[] {
-  const seen = new Set(history)
-  const recent = new Set(history.slice(0, 7 * dailyCount))
-  const unpublished = approved.filter((f) => !seen.has(f.id))
-  const fresh = bollywood.filter((f) => !seen.has(f.id))
-  const rotation = [...approved, ...bollywood].filter((f) => !recent.has(f.id))
-  const chosen: Fact[] = []
-  for (const level of 'EEMEMEMEME') {
-    const available = (f: Fact) => f.level === level && !chosen.includes(f)
-    const source = [unpublished, fresh, rotation, bollywood].find((list) => list.some(available))!
-    const pool = source.filter(available)
+export function completeEditions(stock: DailyFact[]) {
+  return Math.min(
+    ...[...new Set(dailyLevels)].map((level) =>
+      Math.floor(
+        stock.filter((q) => q.level === level).length / dailyLevels.filter((l) => l === level).length,
+      ),
+    ),
+  )
+}
+
+// Do not fill a missing difficulty with an old daily or a match question.
+// Leave partial sets in stock until another approved batch arrives.
+export function dailyDeck(used: ReadonlySet<string>, approved = approvedDaily): Card[] | undefined {
+  const stock = approved.filter((f) => !used.has(f.id))
+  const days = completeEditions(stock)
+  if (!days) return
+  // Sampling every topic equally uses up the rare ones in the first week.
+  // Spread bigger topics over the remaining days and aim for at most two
+  // questions per topic in each edition, subject to the difficulty mix.
+  const left = new Map<string, number>()
+  for (const { topic } of stock) left.set(topic, (left.get(topic) ?? 0) + 1)
+  const chosen: DailyFact[] = []
+  const count = (f: DailyFact) => chosen.filter((c) => c.topic === f.topic).length
+  for (const level of dailyLevels) {
+    const pool = stock.filter((f) => f.level === level && !chosen.includes(f))
     const distinct = pool.filter((f) => !chosen.some((c) => c.correct === f.correct))
     const candidates = distinct.length ? distinct : pool
-    const varied = candidates.filter((f) => !chosen.some((c) => c.topic === f.topic))
+    const varied = candidates.filter((f) => count(f) < 2)
     const options = varied.length ? varied : candidates
-    const topic = pick([...new Set(options.map((f) => f.topic))])
-    chosen.push(pick(options.filter((f) => f.topic === topic)))
+    const urgent = options.filter((f) => left.get(f.topic)! > 2 * (days - 1))
+    const common = options.filter((f) => count(f) === 0 && left.get(f.topic)! >= days)
+    const next = pick(urgent.length ? urgent : common.length ? common : options)
+    chosen.push(next)
+    left.set(next.topic, left.get(next.topic)! - 1)
   }
   return chosen.map(factCard)
 }
@@ -149,7 +177,12 @@ export function problemCard(f: Family, index: number): Card {
   })
 }
 
-export function deck(recent: string[], rival: string[] = [], quiz: Quiz = 'mixed'): Card[] {
+export function deck(
+  recent: string[],
+  rival: string[] = [],
+  quiz: Quiz = 'mixed',
+  films: Fact[] = bollywood,
+): Card[] {
   if (quiz === 'sprint') {
     const cards: Card[] = []
     extendSprint(cards, [...recent.slice(0, recentLimit), ...rival.slice(0, recentLimit)])
@@ -164,7 +197,7 @@ export function deck(recent: string[], rival: string[] = [], quiz: Quiz = 'mixed
   const seen = new Set(age.keys())
   const last = [...recent.slice(0, 10), ...rival.slice(0, 10)]
   const topics = new Set(last.map((id) => topicById.get(id) ?? id.split('.')[0]))
-  const trivia = quiz === 'bollywood' ? bollywood : knowledge
+  const trivia = quiz === 'bollywood' ? films : knowledge
   const picked: Fact[] = []
   function knowledgePick(level: Level) {
     const pool = trivia.filter((f) => f.level === level && !picked.includes(f))
@@ -186,7 +219,7 @@ export function deck(recent: string[], rival: string[] = [], quiz: Quiz = 'mixed
   if (quiz === 'bollywood') {
     // Every game needs a medium in round two. Save enough mediums to pair
     // with the remaining hard questions before recycling any of this smaller bank.
-    const fresh = bollywood.filter((f) => !seen.has(f.id))
+    const fresh = trivia.filter((f) => !seen.has(f.id))
     const hard = fresh.filter((f) => f.level === 'H').length
     const medium = fresh.filter((f) => f.level === 'M').length
     if (hard && medium <= hard + 1) challenge = 'H'

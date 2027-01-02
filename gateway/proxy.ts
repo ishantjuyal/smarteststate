@@ -1,5 +1,6 @@
 import { isIP } from 'node:net'
 import { isRankingScope } from '../shared/game.js'
+import { allowedAccountBody, googleBodyLimit } from '../shared/account.js'
 
 type Endpoint =
   | 'session'
@@ -60,8 +61,12 @@ export async function forward(request: Request, endpoint: Endpoint) {
     if (!clientOrigin || clientOrigin !== url.origin) return failure(403, 'origin')
     headers.set('origin', clientOrigin)
   }
-  const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)(state_guest=[^;]+)/)?.[1]
-  if (cookie && endpoint !== 'health') headers.set('cookie', cookie)
+  const cookies = request.headers.get('cookie')
+  const cookie = cookies?.match(/(?:^|;\s*)(state_guest=[^;]+)/)?.[1]
+  const switching = endpoint === 'session' || endpoint === 'account'
+  const backup = switching && cookies?.match(/(?:^|;\s*)(state_return=[^;]+)/)?.[1]
+  if ((cookie || backup) && endpoint !== 'health')
+    headers.set('cookie', [cookie, backup].filter(Boolean).join('; '))
 
   try {
     let body: string | undefined
@@ -72,9 +77,12 @@ export async function forward(request: Request, endpoint: Endpoint) {
       endpoint === 'account' ||
       endpoint === 'friend'
     ) {
-      if (Number(request.headers.get('content-length')) > 4096) return failure(413, 'invalid')
+      const max = endpoint === 'account' ? googleBodyLimit : 4096
+      if (Number(request.headers.get('content-length')) > max) return failure(413, 'invalid')
       body = await request.text()
-      if (body.length > 2048) return failure(413, 'invalid')
+      const bytes = Math.max(Buffer.byteLength(body), Number(request.headers.get('content-length')) || 0)
+      if (bytes > max || (endpoint === 'account' ? !allowedAccountBody(body, bytes) : body.length > 2048))
+        return failure(413, 'invalid')
       headers.set('content-type', 'application/json')
     }
     const result = await fetch(target, {
@@ -87,8 +95,10 @@ export async function forward(request: Request, endpoint: Endpoint) {
     if (!result.headers.get('content-type')?.includes('application/json')) return failure(502, 'upstream')
     const outgoing = new Headers({ ...privateHeaders, 'Content-Type': 'application/json; charset=utf-8' })
     if (endpoint === 'session' || endpoint === 'daily' || endpoint === 'account') {
-      const setCookie = result.headers.get('set-cookie')
-      if (setCookie?.startsWith('state_guest=')) outgoing.set('set-cookie', setCookie)
+      for (const value of result.headers.getSetCookie()) {
+        if (value.startsWith('state_guest=') || (switching && value.startsWith('state_return=')))
+          outgoing.append('set-cookie', value)
+      }
     }
     if (endpoint === 'ticket' && result.ok) {
       const socket = new URL('/api/play', origin)

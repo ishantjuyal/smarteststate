@@ -1,6 +1,9 @@
 import type { Fact } from './india.js'
 import type { Level } from './problems.js'
 
+export const dailyLevels = ['E', 'E', 'E', 'M', 'M', 'M', 'M', 'H', 'H', 'X'] as const
+export type DailyFact = Omit<Fact, 'level'> & { level: (typeof dailyLevels)[number] }
+
 // One question per film. Keep the key stable for both players' recent histories.
 // The studio or film page is attached to the card for question reviews.
 export const bollywood: Fact[] = []

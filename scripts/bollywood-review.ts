@@ -3,8 +3,7 @@ import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
-import { bollywood } from '../server/src/bollywood.js'
-import type { Fact } from '../server/src/india.js'
+import { bollywood, dailyLevels, type DailyFact } from '../server/src/bollywood.js'
 import { bollywoodQuestions } from '../web/src/practiceTrivia.js'
 
 const topics = new Set([
@@ -25,12 +24,21 @@ const normalize = (s: string) =>
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '')
-const read = (path: string): Fact[] => JSON.parse(readFileSync(path, 'utf8'))
+// A rewritten clue can still ask for the very same credit on the same film.
+const sourceAnswer = (q: DailyFact) => {
+  const url = new URL(q.source)
+  return url.origin + url.pathname.replace(/\/$/, '') + '#' + normalize(q.correct.replace(/[’']s$/i, ''))
+}
+const read = (path: string): DailyFact[] => JSON.parse(readFileSync(path, 'utf8'))
 const fields = 'alternatives,correct,explanation,id,level,source,stem,topic'
+const labels = { E: 'Easy', M: 'Moderate', H: 'Difficult', X: 'Bollywood expert' }
+const split = '70 drafts · 21 easy · 28 moderate · 14 difficult · 7 Bollywood expert.'
+const oldSplit = '70 drafts · 42 easy · 28 medium.'
 
-export function validateQuestions(batch: Fact[], previous: Fact[], weekly = true) {
+export function validateQuestions(batch: DailyFact[], previous: DailyFact[], weekly = true, legacy = false) {
   assert(Array.isArray(batch) && (!weekly || batch.length === 70), 'Expected exactly 70 questions')
   const ids = new Set(previous.map((q) => q.id))
+  const facts = new Set(previous.map(sourceAnswer))
   const stems = new Set([
     ...previous.map((q) => normalize(q.stem)),
     ...bollywoodQuestions.map(([s]) => normalize(s)),
@@ -51,7 +59,7 @@ export function validateQuestions(batch: Fact[], previous: Fact[], weekly = true
     )
     assert(!stems.has(normalize(q.stem)), where + ' repeats a question')
     assert(
-      topics.has(q.topic) && (q.level === 'E' || q.level === 'M'),
+      topics.has(q.topic) && dailyLevels.includes(q.level),
       where + ' has an unknown topic or difficulty',
     )
     assert(
@@ -63,18 +71,27 @@ export function validateQuestions(batch: Fact[], previous: Fact[], weekly = true
       url.protocol === 'https:' && !url.username && !url.password && url.pathname !== '/',
       where + ' needs a direct HTTPS source',
     )
+    assert(!facts.has(sourceAnswer(q)), where + ' repeats the same source and answer')
+    facts.add(sourceAnswer(q))
     ids.add(q.id)
     stems.add(normalize(q.stem))
   }
-  if (weekly) assert.equal(batch.filter((q) => q.level === 'E').length, 42, 'Expected 42 easy and 28 medium')
+  if (!weekly) return
+  for (const level of new Set(dailyLevels)) {
+    const expected = legacy
+      ? { E: 42, M: 28, H: 0, X: 0 }[level]
+      : dailyLevels.filter((l) => l === level).length * 7
+    assert.equal(batch.filter((q) => q.level === level).length, expected, legacy ? oldSplit : split)
+  }
 }
 
 // Show every field to the reviewer. Only a change to a checkbox is an approval.
-function sheet(day: string, batch: Fact[]) {
+function sheet(day: string, batch: DailyFact[], legacy: boolean) {
   const escape = (s: string) => s.replace(/[\\*_\[\]`]/g, '\\$&')
   const lines = [
     '# The Big Ten · Bollywood · ' + day,
-    '70 drafts · 42 easy · 28 medium. Tick the questions to accept by changing [ ] to [x] on their approval lines. Leave the rest blank. Save, then run `npm run questions:approve -- ' +
+    (legacy ? oldSplit : split) +
+      ' Tick the questions to accept by changing [ ] to [x] on their approval lines. Leave the rest blank. Save, then run `npm run questions:approve -- ' +
       day +
       '` to add only those questions to the local server bank.',
   ]
@@ -87,7 +104,7 @@ function sheet(day: string, batch: Fact[]) {
       '  [Check source](<' +
         q.source +
         '>) · ' +
-        (q.level === 'E' ? 'Easy' : 'Medium') +
+        (legacy && q.level === 'M' ? 'Medium' : labels[q.level]) +
         ' · ' +
         q.topic +
         ' · `' +
@@ -116,9 +133,11 @@ export function processBatch(mode: string, day: string, root = process.cwd()) {
   const existing = new Map(approved.map((q) => [q.id, q]))
   // Allow an unchanged, partially accepted batch to be completed later.
   const others = approved.filter((q) => !batch.some((draft) => isDeepStrictEqual(q, draft)))
-  validateQuestions(batch, [...bollywood, ...others, ...previous])
-  const expected = sheet(day, batch)
   const saved = existsSync(review) ? readFileSync(review, 'utf8').replace(/\r\n/g, '\n') : ''
+  // An outstanding review must still match its original sheet byte for byte.
+  const legacy = saved.includes(oldSplit)
+  validateQuestions(batch, [...bollywood, ...others, ...previous], true, legacy)
+  const expected = sheet(day, batch, legacy)
   const selected = new Set<number>()
   const plain = saved.replace(/^- \[[xX]\] \*\*(\d+)\./gm, (_, number) => {
     selected.add(Number(number))

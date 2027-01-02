@@ -317,8 +317,8 @@
   .mascot {
     width: 39%;
     right: 1%;
-    top: 23%;
-    height: 51%;
+    top: 20%;
+    height: 45%;
   }
   .daily-actions .daily-play {
     min-height: 45px;
@@ -387,5 +387,219 @@
   }
   .daily-hero .tag {
     font-size: 13px;
+  }
+}
+
+/* The daily competition is separate from weekly match points. */
+.board-links,
+.daily-ranking-links,
+.daily-stats,
+.daily-board-date,
+.daily-place,
+.daily-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.board-links,
+.daily-board-date {
+  justify-content: space-between;
+}
+.board-links {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.board-links .back {
+  margin-bottom: 0;
+}
+.daily-board-link,
+.daily-ranking-links strong {
+  min-height: 36px;
+  font-size: 14px;
+  gap: 6px;
+  font-weight: 800;
+}
+.daily-board-link:hover,
+.daily-sign-in:hover {
+  text-decoration: underline;
+}
+.daily-board-link .lucide-trophy,
+.daily-place svg {
+  color: var(--ink);
+  fill: var(--yellow);
+}
+.daily-ranking-links {
+  margin-top: 14px;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.daily-ranking-links strong {
+  display: inline-flex;
+  align-items: center;
+}
+.daily-hero .daily-sign-in {
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.daily-topic .level {
+  display: inline-block;
+  margin-inline-start: 9px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+  background: var(--lavender);
+}
+.daily-topic .easy {
+  background: #d4f5df;
+}
+.daily-topic .difficult {
+  background: #ffe1cc;
+}
+.daily-topic .expert {
+  background: var(--yellow);
+}
+.daily-stats {
+  gap: 8px 20px;
+  font-weight: 800;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.daily-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+}
+.daily-time svg {
+  color: var(--purple);
+}
+.daily-finish .daily-progress {
+  max-width: 400px;
+}
+.daily-rank {
+  width: min(400px, 100%);
+  background: var(--lavender);
+  padding: 14px 12px 6px;
+  border-radius: 15px;
+  text-wrap: balance;
+}
+.daily-rank p {
+  color: var(--ink);
+}
+.daily-rank .daily-sign-in {
+  display: flex;
+  margin-inline: auto;
+}
+.daily-rank .daily-board-link {
+  color: var(--purple);
+}
+.daily-place {
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 850;
+}
+.daily-place + .daily-board-link .lucide-trophy {
+  display: none;
+}
+.daily-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  gap: 14px;
+}
+.daily-board .filters {
+  margin: 0;
+}
+.daily-board .filters button:last-child {
+  margin-left: auto;
+}
+.daily-board p {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: left;
+}
+.daily-board .text {
+  text-align: left;
+  justify-self: start;
+}
+.daily-board-date {
+  font-size: 14px;
+  font-weight: 750;
+}
+.daily-board .daily-place {
+  font-size: 16px;
+  background: var(--lavender);
+  border-radius: 12px;
+  padding: 10px;
+}
+.daily-board :is(td, th) {
+  padding: 12px 8px;
+}
+.daily-board :is(td, th):first-child {
+  text-align: center;
+  width: 6%;
+}
+.daily-board :is(td, th):nth-child(2) {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.daily-board small {
+  color: var(--purple);
+}
+.daily-board-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  text-wrap: balance;
+  gap: 12px;
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 26px;
+}
+.daily-board-empty svg {
+  width: 40px;
+  height: 40px;
+  fill: var(--yellow);
+}
+@media (max-width: 700px) {
+  .daily-ranking-links {
+    margin-top: 10px;
+    gap: 0 14px;
+  }
+  .daily-board-link,
+  .daily-ranking-links strong,
+  .daily-hero .daily-sign-in {
+    font-size: 13px;
+  }
+  .daily-stats .daily-time,
+  .daily-stats .daily-streak {
+    font-size: 15px;
+    gap: 4px;
+  }
+  .daily-stats {
+    gap: 6px 10px;
+  }
+  .daily-finish .daily-score {
+    font-size: 74px;
+  }
+  .daily-place {
+    font-size: 16px;
+  }
+  .daily-board :is(td, th) {
+    padding: 10px 4px;
+    font-size: 13px;
+  }
+  .daily-board .filters button {
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .modal:has(.daily-board) {
+    padding: 18px 14px;
+  }
+  .daily-topic .level {
+    margin-inline-start: 4px;
   }
 }

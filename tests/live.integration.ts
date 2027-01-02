@@ -4,7 +4,6 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { calendar } from '../server/src/engine.js'
 import { facts } from '../server/src/india.js'
-import { bollywood } from '../server/src/bollywood.js'
 import { factCard, type Card } from '../server/src/questions.js'
 import { dailyCount, type DailyView } from '../shared/daily.js'
 import type { FriendAction, FriendResponse } from '../shared/friends.js'
@@ -239,7 +238,7 @@ test('One shared Bollywood daily edition, resume, duplicate answers, streaks and
 
     // Concurrent answers and reopening the result must record the shared
     // questions just once, before the next match is dealt on either host.
-    const shared = deck.map((card) => card.id).filter((id) => bollywood.some((fact) => fact.id === id))
+    const shared = deck.map((card) => card.id)
     const history = await db.query('select recent from championship.guests where id=$1', [player])
     assert.deepEqual(history.rows[0].recent, shared)
     const next = (await openClient(two, a).act({ type: 'join', mode: 'bot', lang: 'en' })).view
@@ -333,7 +332,7 @@ test('Former teammates can pair, reconnect, reject duplicate picks and earn inde
     assert.equal(done.earnedPoints, 30)
     assert.equal(rival.earnedPoints, 5)
     const me = { name, played: 1, wins: 1, draws: 0, losses: 0, totalPoints: 30 }
-    assert.deepEqual(done.profile, me)
+    assert.deepEqual(done.profile, { ...me, account: 'guest' })
     const board = await standings(one, a.cookie)
     assert.equal(board.quiz, 'overall')
     assert.deepEqual(board.me, { ...me, rank: 1 })
@@ -353,7 +352,7 @@ test('Former teammates can pair, reconnect, reject duplicate picks and earn inde
     a.send({ type: 'cancel' })
     const home = await a.wait('home')
     assert.ok(typeof home !== 'string' && home.phase === 'home')
-    assert.deepEqual(home.profile, me)
+    assert.deepEqual(home.profile, { ...me, account: 'guest' })
     const c = await client(one)
     clients.push(c)
     c.send(join)
@@ -667,6 +666,7 @@ test('Weekly rankings split quizzes, lifetime profiles span weeks and players ou
     const current = (await api.act({ type: 'sync' })).view
     assert.ok(current?.phase === 'home')
     assert.deepEqual(current.profile, {
+      account: 'guest',
       name,
       played: 6,
       totalPoints: 44,
@@ -775,7 +775,9 @@ test('Sprint shares a deck across servers and awards a single win regardless of 
     assert.ok(home?.phase === 'home')
     assert.equal(home.profile.totalPoints, 30)
     const board = await standings(two, a.cookie, '?quiz=sprint')
-    assert.deepEqual(board.me, { ...home.profile, rank: 1 })
+    const { account: accountType, ...publicRecord } = home.profile
+    assert.equal(accountType, 'guest')
+    assert.deepEqual(board.me, { ...publicRecord, rank: 1 })
     assert.deepEqual((await standings(one, a.cookie, '?quiz=maths')).rows, [])
     assert.equal((await action({ ...join, quiz: 'gk' })).view?.phase, 'queue')
     await action({ type: 'cancel' })
@@ -1360,6 +1362,10 @@ test('Claiming a guest preserves the daily attempt and rotates access across dev
     const session = (port: number, cookie: string) => api(port, cookie, 'session', null, 'GET')
     const account = (port: number, cookie: string, data: unknown) => api(port, cookie, 'account', data)
     const day = (await api(one, guest, 'daily', { type: 'status' })).body.daily.day
+    await db.query('insert into championship.daily_editions(day,deck) values($1,$2) on conflict do nothing', [
+      day,
+      JSON.stringify(facts.slice(0, dailyCount).map(factCard)),
+    ])
     const daily = await api(two, guest, 'daily', { type: 'start', day })
     assert.equal(daily.body.daily.phase, 'playing')
     const register = { type: 'register', username, password }

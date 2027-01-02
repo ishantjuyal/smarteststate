@@ -1,40 +1,72 @@
 import { sprintMs, type Lang, type Quiz } from '../../shared/game'
-import { dailyCount, dailyTitle, dailyStreak, editionDate, type DailySummary } from '../../shared/daily'
+import {
+  dailyCount,
+  dailyTime,
+  dailyTitle,
+  dailyStreak,
+  editionDate,
+  type DailySummary,
+} from '../../shared/daily'
 import { siteName } from './pages'
 
-// Only the player's public score goes on the card. Five squares show a total,
+// The optional name is chosen for this share only. Match squares show a total,
 // since finished matches don't expose the sequence of correct answers.
-export type Result = { quiz: Quiz; label: string; lang: Lang; correct: number; daily?: DailySummary }
+export type Result = {
+  quiz: Quiz
+  label: string
+  lang: Lang
+  correct: number
+  daily?: DailySummary
+  name?: string
+}
 
-export function scorecard({ quiz, label, lang, correct, daily }: Result, origin: string) {
+export function scorecard({ quiz, label, lang, correct, daily, name }: Result, origin: string) {
   const hi = lang === 'hi'
   const sprint = quiz === 'sprint'
   const duration = sprintMs / 1000
   const unit = hi ? duration + ' सेकंड में सही जवाब' : 'correct in ' + duration + ' seconds'
   const total = daily ? dailyCount : 5
   const mark = sprint ? String(correct) : correct + '/' + total
-  const score = !sprint ? mark : hi ? unit + ' · ' + mark : mark + ' ' + unit
-  const invitation =
-    !sprint && correct === total
-      ? hi
-        ? 'आप भी ' + mark + ' ला सकते हैं?'
-        : 'Can you match it?'
-      : hi
-        ? 'क्या आप इससे ज़्यादा ला सकते हैं?'
-        : 'Can you beat it?'
+  const time = daily?.answerMs === undefined ? undefined : dailyTime(daily.answerMs, lang)
+  let score = mark
+  let invitation: string
+  if (time) {
+    score = hi ? time + ' में ' + mark : mark + ' in ' + time
+    invitation = hi ? 'क्या आप और तेज़ हैं?' : "Think you're faster?"
+  } else if (!sprint && correct === total) {
+    invitation = hi ? 'आप भी ' + mark + ' ला सकते हैं?' : 'Can you match it?'
+  } else {
+    if (sprint) score = hi ? unit + ' · ' + mark : mark + ' ' + unit
+    invitation = hi ? 'क्या आप इससे ज़्यादा ला सकते हैं?' : 'Can you beat it?'
+  }
   const date = daily && editionDate(daily.day, lang)
   const streak = daily && dailyStreak(daily.streak, lang)
-  const summary = [siteName, label, date, score, daily && dailyTitle(correct, lang), streak]
+  const namedScore = name ? name + ' · ' + score : score
+  const summary = [siteName, label, date, namedScore, daily && dailyTitle(correct, lang), streak]
     .filter(Boolean)
     .join(' · ')
   const marks = sprint ? [] : (daily?.results ?? Array.from({ length: total }, (_, i) => i < correct))
   const tiles = marks.map((ok, i) => (i % 5 === 0 ? '\n' : '') + (ok ? '🟩' : '⬜')).join('')
   const challenge = hi ? `आज का ${siteName} चैलेंज` : `Today's ${siteName} Challenge`
-  const text = daily
-    ? challenge + (quiz === 'bollywood' ? (hi ? ' · बॉलीवुड' : ' · Bollywood') : '') + '\n' + score + tiles
-    : summary + tiles + '\n\n' + invitation
+  let text: string
+  if (time) {
+    const heading =
+      quiz === 'bollywood' ? (hi ? '🎬 डेली बॉलीवुड क्विज़' : '🎬 Daily Bollywood Quiz') : challenge
+    text = heading + tiles + '\n' + namedScore + (hi ? '।' : '.') + '\n' + invitation
+  } else if (daily) {
+    text =
+      challenge +
+      (quiz === 'bollywood' ? (hi ? ' · बॉलीवुड' : ' · Bollywood') : '') +
+      '\n' +
+      namedScore +
+      tiles
+  } else {
+    text = summary + tiles + '\n\n' + invitation
+  }
   const url = origin + '/?ref=match&quiz=' + quiz + (daily ? '&daily=' + daily.day : '')
   return {
+    name,
+    time,
     title: daily && dailyTitle(correct, lang),
     summary,
     text,
@@ -103,13 +135,17 @@ export async function drawScorecard(card: ReturnType<typeof scorecard>) {
   ctx.fillStyle = ink
   ctx.fillRect(120, 210, 955, 4)
   ctx.textAlign = 'center'
-  // Leave room for the edition name alongside The Big Ten.
-  text(card.label, 600, 334, card.date ? 78 : 92, serif)
+  if (card.name) {
+    text(card.name, 600, 277, 48, sans, purple)
+    text(card.label, 600, 360, card.date ? 66 : 80, serif)
+  } else {
+    text(card.label, 600, 334, card.date ? 78 : 92, serif)
+  }
   const y = card.date ? 558 : 680,
-    size = card.date ? 248 : 354
+    size = (card.date ? 248 : 354) - (card.name ? 28 : 0)
   text(card.mark, 607, y + 9, size, serif, ink)
   text(card.mark, 600, y, size, serif, purple)
-  if (card.title) text(card.title, 600, 661, 61, serif)
+  if (card.title) text(card.time ? card.title + ' · ' + card.time : card.title, 600, 661, 61, serif)
   if (card.streak) text(card.streak, 600, 929, 40, sans, purple)
   if (card.sprint) text(card.unit, 600, 800, 58)
   for (const [i, correct] of card.marks.entries()) {

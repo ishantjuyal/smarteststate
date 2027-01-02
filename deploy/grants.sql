@@ -10,3 +10,5 @@ grant usage on all sequences in schema championship to state_game;
 grant select, insert, update on championship.accounts to state_game;
 grant select, insert, delete on championship.account_sessions to state_game;
 grant select, insert, update, delete on championship.friend_rooms to state_game;
+grant select, insert on championship.guest_imports to state_game;
+grant select, insert, update, delete on championship.google_attempts to state_game;

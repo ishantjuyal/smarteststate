@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import type { Browser, BrowserContext, Page } from 'playwright'
+import { confirmAccountChange, openProfile, profileName } from './profile.flow.js'
 
 // Use only the disposable database and same-origin HTTP gateway from play.browser.ts.
 export async function accountFlow(browser: Browser, base: string) {
@@ -15,16 +16,15 @@ export async function accountFlow(browser: Browser, base: string) {
   const recovered = randomBytes(12).toString('hex')
   const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
   const field = (page: Page, label: string) => page.getByRole('dialog').getByLabel(label, { exact: true })
-  const profile = (page: Page) => page.locator('.profile-name strong')
   const guest = (page: Page) => button(page, 'Save profile or log in')
   const manage = (page: Page) => button(page, 'Manage account')
 
   async function signedOut(page: Page) {
-    await profile(page)
-      .filter({ hasText: /[A-Za-z]/ })
-      .waitFor()
+    await openProfile(page)
     await guest(page).waitFor()
-    assert.notEqual(await profile(page).textContent(), username)
+    const alias = await profileName(page).innerText()
+    assert.match(alias, /[A-Za-z]/)
+    assert.notEqual(alias, username)
   }
 
   async function open(width: number) {
@@ -43,8 +43,9 @@ export async function accountFlow(browser: Browser, base: string) {
   }
 
   async function signedIn(page: Page) {
+    await openProfile(page)
     await manage(page).waitFor()
-    assert.equal(await profile(page).textContent(), username)
+    assert.equal(await profileName(page).textContent(), username)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   }
 
@@ -68,14 +69,14 @@ export async function accountFlow(browser: Browser, base: string) {
     })
     await button(page, 'Copy code').click()
     await button(page, 'Copied').waitFor()
-    await Promise.all([page.waitForEvent('domcontentloaded'), button(page, 'I saved my code').click()])
+    await confirmAccountChange(page, 'I saved my code')
     await signedIn(page)
     return code
   }
 
   async function signOut(page: Page) {
     await manage(page).click()
-    await button(page, 'Sign out').click()
+    await confirmAccountChange(page, 'Sign out')
     await signedOut(page)
   }
 
@@ -94,7 +95,7 @@ export async function accountFlow(browser: Browser, base: string) {
     await button(desktop, 'Log in').click()
     await field(desktop, 'Username').fill(username.toLowerCase())
     await field(desktop, 'Password').fill(password)
-    await button(desktop, 'Log in').click()
+    await confirmAccountChange(desktop, 'Log in')
     await signedIn(desktop)
     await manage(desktop).click()
     await button(desktop, 'Change password').click()

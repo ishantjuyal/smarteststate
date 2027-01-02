@@ -1,17 +1,20 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 export function Dialog({
   title,
   onClose,
+  locked,
   children,
 }: {
   title: string
   onClose: () => void
+  locked?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // Close before React detaches the dialog so the browser can restore focus.
+  useLayoutEffect(() => {
     const el = ref.current!
     el.showModal()
     el.querySelector('input')?.focus()
@@ -21,15 +24,15 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={onClose}
+      onCancel={(event) => (locked ? event.preventDefault() : onClose())}
       onClick={(e) => {
-        if (e.target === ref.current) onClose()
+        if (!locked && e.target === ref.current) onClose()
       }}
     >
       <div className="modal">
         <div className="row">
           <h2>{title}</h2>
-          <button className="icon" aria-label="Close" onClick={onClose}>
+          <button className="icon" disabled={locked} aria-label="Close" onClick={onClose}>
             <X />
           </button>
         </div>

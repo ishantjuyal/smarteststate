@@ -268,50 +268,62 @@ export function PlayerCard({
   details,
   account,
 }: {
-  profile?: Profile
+  profile: Profile
   lang: Lang
   details: () => void
   account: () => void
 }) {
   const l = labels(lang)
   return (
-    <section className="box player-card" data-nosnippet="" aria-label={l('Your profile', 'आपकी प्रोफ़ाइल')}>
+    <section className="box player-card" aria-label={l('Your profile', 'आपकी प्रोफ़ाइल')}>
       <div className="row">
         <div className="profile-name">
-          <Avatar name={p?.name ?? ''} />
+          <Avatar name={p.name} />
           <span>
             <small>{l('Your profile', 'आपकी प्रोफ़ाइल')}</small>
-            <strong>{p?.name ?? '—'}</strong>
+            <strong dir="auto">{p.name}</strong>
           </span>
         </div>
         <button
           className="points"
           aria-haspopup="dialog"
-          disabled={!p}
           onClick={details}
           aria-label={l('Your points', 'आपके अंक')}
         >
           <Star />
-          {p ? format(p.totalPoints) : '—'} {l('pts', 'अंक')}
+          {format(p.totalPoints)} {l('pts', 'अंक')}
         </button>
       </div>
       <dl className="stats">
         <div>
           <dt>{l('Matches', 'मैच')}</dt>
-          <dd>{p?.played ?? '—'}</dd>
+          <dd>{p.played}</dd>
         </div>
         <div>
           <dt>{l('Wins', 'जीत')}</dt>
-          <dd>{p?.wins ?? '—'}</dd>
+          <dd>{p.wins}</dd>
         </div>
         <div>
           <dt>{l('Win rate', 'जीत दर')}</dt>
-          <dd>{p?.played ? Math.round((100 * p.wins) / p.played) + '%' : '—'}</dd>
+          <dd>{p.played ? Math.round((100 * p.wins) / p.played) + '%' : '—'}</dd>
         </div>
       </dl>
-      <button className="account-access" aria-haspopup="dialog" disabled={!p} onClick={account}>
+      {p.migration && (
+        <p className="fine">
+          {l(
+            'Connect Google in Manage account to keep your points and streak.',
+            'अपने अंक और स्ट्रीक बनाए रखने के लिए खाता प्रबंधित करें में Google जोड़ें।',
+          )}
+          {p.migration.lastLoginDay &&
+            l(
+              ` Last day for password sign-in (IST) · ${p.migration.lastLoginDay}`,
+              ` पासवर्ड से लॉग इन का आखिरी दिन (IST) · ${p.migration.lastLoginDay}`,
+            )}
+        </p>
+      )}
+      <button className="account-access" aria-haspopup="dialog" onClick={account}>
         <UserRound />
-        {p?.username
+        {p.account !== 'guest'
           ? l('Manage account', 'खाता प्रबंधित करें')
           : l('Save profile or log in', 'प्रोफ़ाइल सहेजें या लॉग इन करें')}
         <ArrowRight />
@@ -320,7 +332,17 @@ export function PlayerCard({
   )
 }
 
-export function Standings({ lang, more, ready }: { lang: Lang; more?: () => void; ready: boolean }) {
+export function Standings({
+  lang,
+  more,
+  ready,
+  saveProfile,
+}: {
+  lang: Lang
+  more?: () => void
+  ready: boolean
+  saveProfile?: () => void
+}) {
   const l = labels(lang)
   const [scope, setScope] = useState<RankingScope>('overall')
   const [previous, setPrevious] = useState(false)
@@ -392,7 +414,9 @@ export function Standings({ lang, more, ready }: { lang: Lang; more?: () => void
                   `You ranked #${mine.rank} with ${format(mine.totalPoints)} points.`,
                   `आपकी रैंक #${mine.rank} है और ${format(mine.totalPoints)} अंक हैं।`,
                 )
-              : l('Top 100 players by weekly points', 'साप्ताहिक अंक के अनुसार शीर्ष 100 खिलाड़ी')}
+              : board?.membersOnly
+                ? l('Top 100 members by weekly points', 'साप्ताहिक अंक के अनुसार शीर्ष 100 सदस्य')
+                : l('Top 100 players by weekly points', 'साप्ताहिक अंक के अनुसार शीर्ष 100 खिलाड़ी')}
           </p>
         </>
       )}
@@ -434,13 +458,13 @@ export function Standings({ lang, more, ready }: { lang: Lang; more?: () => void
           )}
           <tbody>
             {rows.map((row) => (
-              <tr key={row.name} className={row.name === mine?.name ? 'mine' : ''}>
+              <tr key={row.rank} className={row.rank === mine?.rank ? 'mine' : ''}>
                 <td className="place">{row.rank}</td>
                 <td>
                   <span className="player">
                     <Avatar name={row.name} />
-                    {row.name}
-                    {row.name === mine?.name && <small>{l('You', 'आप')}</small>}
+                    <bdi>{row.name}</bdi>
+                    {row.rank === mine?.rank && <small>{l('You', 'आप')}</small>}
                   </span>
                 </td>
                 {!more && (
@@ -460,6 +484,12 @@ export function Standings({ lang, more, ready }: { lang: Lang; more?: () => void
           </tbody>
         </table>
       )}
+      {board?.membersOnly && saveProfile && !previous && (
+        <button className="account-access" aria-haspopup="dialog" onClick={saveProfile}>
+          {l('Save your profile to join the leaderboard', 'लीडरबोर्ड में शामिल होने के लिए प्रोफ़ाइल सहेजें')}
+          <ArrowRight />
+        </button>
+      )}
       {!more && (
         <details>
           <summary>
@@ -467,6 +497,14 @@ export function Standings({ lang, more, ready }: { lang: Lang; more?: () => void
             {l('How rankings work', 'रैंकिंग कैसे तय होती है')}
             <ChevronDown />
           </summary>
+          {board?.membersOnly && (
+            <p>
+              {l(
+                'Only members appear here. When you save your guest profile, your eligible matches from the current week count too.',
+                'यहाँ सिर्फ़ सदस्य दिखते हैं। गेस्ट प्रोफ़ाइल सहेजने पर इस हफ़्ते के आपके पात्र मैच भी गिने जाते हैं।',
+              )}
+            </p>
+          )}
           <p>
             {l(
               'Points from eligible live and bot matches count for the quiz and overall. Ties go to more wins, then fewer losses, then the earlier profile. A new week starts Monday at midnight IST. Your all-time points stay on your profile.',

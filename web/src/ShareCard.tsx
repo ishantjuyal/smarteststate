@@ -1,16 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Copy, Download, Share2 } from 'lucide-react'
+import { validDisplayName } from '../../shared/account'
 import { siteName } from './pages'
 import { drawScorecard, scorecard, type Result } from './scorecard'
 
 type Image = { file: File; src: string }
 
-export function ShareCard({ quiz, label, lang, correct, daily }: Result) {
+export function ShareCard({
+  quiz,
+  label,
+  lang,
+  correct,
+  daily,
+  defaultName,
+}: Omit<Result, 'name'> & { defaultName?: string }) {
+  const [include, setInclude] = useState(false)
+  const [draft, setDraft] = useState(defaultName ?? '')
+  const name = include ? draft.trim().normalize('NFC') : undefined
+  const invalid = include && !validDisplayName(name)
   const card = useMemo(
-    () => scorecard({ quiz, label, lang, correct, daily }, location.origin),
-    [quiz, label, lang, correct, daily],
+    () => scorecard({ quiz, label, lang, correct, daily, name: invalid ? undefined : name }, location.origin),
+    [quiz, label, lang, correct, daily, name, invalid],
   )
-  const [image, setImage] = useState<Image | null>()
+  const [rendered, setRendered] = useState<{ card: typeof card; image: Image | null }>()
+  // Never expose a previous PNG, even in the render before the effect runs.
+  const image = rendered?.card === card ? rendered.image : undefined
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
   const l = (en: string, hi: string) => (lang === 'hi' ? hi : en)
@@ -18,6 +32,9 @@ export function ShareCard({ quiz, label, lang, correct, daily }: Result) {
 
   // Prepare the PNG before the native share tap so the browser still has user activation.
   useEffect(() => {
+    setCopied(false)
+    setFailed(false)
+    if (invalid) return
     let closed = false
     let src: string | undefined
     drawScorecard(card)
@@ -27,16 +44,16 @@ export function ShareCard({ quiz, label, lang, correct, daily }: Result) {
           type: blob.type,
         })
         src = URL.createObjectURL(file)
-        setImage({ file, src })
+        setRendered({ card, image: { file, src } })
       })
       .catch(() => {
-        if (!closed) setImage(null)
+        if (!closed) setRendered({ card, image: null })
       })
     return () => {
       closed = true
       if (src) URL.revokeObjectURL(src)
     }
-  }, [card, quiz, daily])
+  }, [card, quiz, daily, invalid])
 
   const native = typeof navigator.share === 'function'
   const withImage = image && { title: siteName, files: [image.file], text: message }
@@ -64,10 +81,43 @@ export function ShareCard({ quiz, label, lang, correct, daily }: Result) {
 
   return (
     <div className="share-card">
+      <label className="share-name">
+        <input type="checkbox" checked={include} onChange={(event) => setInclude(event.target.checked)} />
+        {l('Show my name', 'मेरा नाम दिखाएँ')}
+      </label>
+      {include && (
+        <div className="account-field">
+          <label htmlFor="share-name">{l('Name on this card', 'इस कार्ड पर नाम')}</label>
+          <input
+            id="share-name"
+            autoComplete="off"
+            maxLength={36}
+            dir="auto"
+            value={draft}
+            aria-invalid={invalid}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <small>
+            {l(
+              'Only for this share. Your profile stays the same.',
+              'सिर्फ़ इस बार के लिए। आपकी प्रोफ़ाइल वही रहेगी।',
+            )}
+          </small>
+        </div>
+      )}
       {image ? (
         <img src={image.src} width="1200" height="1200" alt={card.summary} />
       ) : (
-        <p role="status">{image === null ? card.summary : l('Preparing your card…', 'कार्ड बन रहा है…')}</p>
+        <p role="status" className="share-placeholder">
+          {invalid
+            ? l(
+                'Enter a name up to 36 characters. Leave out email addresses.',
+                '36 अक्षरों तक का नाम लिखें। ईमेल पता न लिखें।',
+              )
+            : image === null
+              ? card.summary
+              : l('Preparing your card…', 'कार्ड बन रहा है…')}
+        </p>
       )}
       <p>
         {daily
@@ -86,7 +136,12 @@ export function ShareCard({ quiz, label, lang, correct, daily }: Result) {
         </button>
       )}
       <div className="share-options">
-        <button className={native ? 'secondary' : 'primary'} onClick={copy} aria-live="polite">
+        <button
+          className={native ? 'secondary' : 'primary'}
+          disabled={invalid}
+          onClick={copy}
+          aria-live="polite"
+        >
           {copied ? <Check /> : <Copy />}
           {copied ? l('Copied', 'कॉपी किया') : l('Copy score & link', 'स्कोर और लिंक कॉपी करें')}
         </button>

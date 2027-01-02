@@ -5,14 +5,16 @@ import { createServer, type ViteDevServer } from 'vite'
 import { randomBytes } from 'node:crypto'
 import { matchAwards } from '../shared/game.js'
 import { pages, topics } from '../web/src/pages.js'
-import { fixture } from './fixture.js'
+import { fixture, testPort } from './fixture.js'
 import { testGateway } from './gateway.js'
 import { accountFlow } from './accounts.flow.js'
 import { friendFlow } from './friend.flow.js'
+import { confirmAccountChange, openProfile, profileName } from './profile.flow.js'
 import { checkDeployment } from '../scripts/check-deployment.js'
 
-test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboard, sprint and daily', async () => {
-  const base = 'http://127.0.0.1:5193'
+test('Split hosts, English-only matches, individual points, bots, weekly leaderboard, sprint and daily', async () => {
+  const port = testPort(5193)
+  const base = 'http://127.0.0.1:' + port
   process.env.NODE_ENV = 'test'
   process.env.GATEWAY_SECRET = randomBytes(32).toString('hex')
   const { ports, stop, db } = await fixture(base, process.env.GATEWAY_SECRET)
@@ -29,7 +31,6 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
   const challenge = (p: Page, name: string) =>
     p.locator('.open-challenges').getByRole('button', { name, exact: true })
   const botButton = (p: Page) => button(p, 'Play a bot')
-  const profileName = (p: Page) => p.locator('.profile-name strong')
   const selectedQuiz = (p: Page) => p.locator('.quizzes [aria-pressed="true"]').getAttribute('aria-label')
   async function fitsScreen(p: Page) {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
@@ -67,7 +68,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     web = await createServer({
       root: 'web',
       plugins: [testGateway(base)],
-      server: { port: 5193 },
+      server: { port, strictPort: true, hmr: false },
       logLevel: 'error',
     })
     await web.listen()
@@ -76,6 +77,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await offline.getByText('Play is unavailable until the game server is connected.').waitFor()
     assert.ok(await liveButton(offline).isDisabled())
     assert.ok(await botButton(offline).isDisabled())
+    assert.ok(await button(offline, 'Your profile').isDisabled())
     assert.equal(await offline.locator('.site-activity').count(), 0)
     await offline.context().close()
     process.env.GAME_SERVER_URL = gameHost
@@ -103,6 +105,8 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await b.evaluate(() => document.fonts.ready)
     for (const p of [a, b]) {
       await button(p, 'Play daily quiz').waitFor()
+      assert.equal(await p.locator('html').getAttribute('lang'), 'en')
+      assert.equal(await p.getByLabel('Language').count(), 0)
       assert.equal(await p.locator('.daily-kicker span').textContent(), 'Daily Bollywood quiz')
       await p.locator('.preview .empty-board').waitFor()
       assert.equal(await selectedQuiz(p), 'Bollywood')
@@ -111,23 +115,32 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
       assert.equal(await p.locator('.open-challenges button').count(), 0)
       assert.equal(await p.locator('.quizzes button').count(), 2)
       assert.equal(await p.locator('.boardhead h2').textContent(), 'This week')
+      const trigger = p.locator('header').getByRole('button', { name: 'Your profile' })
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+      assert.equal(await p.locator('main .player-card').count(), 0)
+      await openProfile(p)
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
+      assert.equal(await trigger.textContent(), (await profileName(p).innerText())[0].toUpperCase())
       assert.deepEqual(await p.locator('.stats dd').allTextContents(), ['0', '0', '—'])
       assert.equal(await button(p, 'Your points').textContent(), '0 pts')
       await fitsScreen(p)
+      await snap(p, p === a ? 'profile-desktop' : 'profile-mobile')
     }
     const player = await profileName(a).innerText()
     const opponent = await profileName(b).innerText()
     assert.notEqual(player, opponent)
+    await a.keyboard.press('Escape')
+    await a.locator('.profile-trigger:focus').waitFor()
+    await b.locator('.boardhead h2').click()
+    for (const p of [a, b]) await profileName(p).waitFor({ state: 'hidden' })
     await snap(a, 'landing')
     await snap(b, 'landing-mobile')
     await liveButton(a).click()
     await a.getByText('Finding an opponent').waitFor()
+    assert.equal(await button(a, 'Your profile').count(), 0)
     assert.equal(await a.locator('.online-count').textContent(), '2 online')
-    await b.getByLabel('Language').selectOption('hi')
-    assert.equal(await b.locator('.daily-kicker span').textContent(), 'डेली बॉलीवुड क्विज़')
-    assert.equal(await b.locator('.online-count').textContent(), '2 ऑनलाइन')
-    assert.equal(await b.locator('.games-played').innerText(), '0 गेम पूरे')
-    assert.equal(await selectedQuiz(b), 'बॉलीवुड')
+    assert.equal(await b.locator('.online-count').textContent(), '2 online')
+    assert.equal(await b.locator('.games-played').innerText(), '0 games completed')
     await liveButton(b).click()
     await a.locator('.answers button:enabled').first().waitFor()
     assert.deepEqual(await a.locator('.matchup strong').allTextContents(), [player, opponent])
@@ -164,7 +177,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
       const correct = bollywood[round].answer
       if (round === 0) {
         await fitsScreen(b)
-        await snap(b, 'question-hi')
+        await snap(b, 'question-mobile')
         await a.keyboard.press(String(correct + 1))
         await a.locator('.selected').waitFor()
         await a.reload()
@@ -187,17 +200,17 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
       assert.equal(await a.locator('.right b').innerText(), await b.locator('.right b').innerText())
     }
     await a.getByText('Play again').waitFor()
-    await b.getByText('फिर खेलें').waitFor()
+    await b.getByText('Play again').waitFor()
     const won = matchAwards.live.win
     const lost = matchAwards.live.loss
     assert.match(await a.locator('.matchup').innerText(), /Score\s*\d+/)
-    assert.equal((await a.locator('.award').textContent())?.trim(), '+' + won + ' points · ' + won + ' total')
-    assert.equal((await b.locator('.award').textContent())?.trim(), '+' + lost + ' अंक · ' + lost + ' कुल')
+    assert.equal((await a.locator('.award').textContent())?.trim(), `+${won} points · ${won} total`)
+    assert.equal((await b.locator('.award').textContent())?.trim(), `+${lost} points · ${lost} total`)
     await fitsScreen(b)
     await snap(a, 'result')
-    for (const [page, hi] of [
-      [a, false],
-      [b, true],
+    for (const [page, alias, name, screenshot] of [
+      [a, player, 'Asha Rao', 'share-desktop'],
+      [b, opponent, 'आशा शालिनी श्रीवास्तव', 'share-mobile'],
     ] as const) {
       await page.evaluate(() => {
         Object.defineProperties(navigator, {
@@ -214,23 +227,51 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
           },
         })
       })
-      await page.getByRole('button', { name: hi ? 'नतीजा शेयर करें' : 'Share result' }).click()
+      await button(page, 'Share result').click()
       const modal = page.getByRole('dialog')
-      const share = modal.getByRole('button', { name: hi ? 'कार्ड शेयर करें' : 'Share card' })
+      const share = modal.getByRole('button', { name: 'Share card' })
       await share.waitFor()
       assert.ok(await modal.evaluate((el) => el.scrollWidth === el.clientWidth))
-      await snap(page, hi ? 'share-hi' : 'share-en')
+      await snap(page, screenshot)
       await share.click()
       const caption = await page.locator('body').getAttribute('data-caption')
-      assert.ok(caption?.includes(hi ? 'बॉलीवुड' : 'Bollywood'))
+      assert.ok(caption?.includes('Bollywood'))
       assert.ok(caption?.endsWith(base + '/?ref=match&quiz=bollywood'))
       assert.equal(await page.locator('body').getAttribute('data-image'), 'big-head-quiz-bollywood.png')
+      const include = modal.getByLabel('Show my name')
+      const field = modal.getByLabel('Name on this card')
+      assert.ok(!caption?.includes(alias))
+      assert.equal(await include.isChecked(), false)
+      await include.check()
+      assert.equal(await field.inputValue(), alias)
+      await field.fill(name)
+      await modal.getByRole('img', { name: new RegExp(name) }).waitFor()
+      await share.click()
+      assert.ok((await page.locator('body').getAttribute('data-caption'))?.includes(name + ' · '))
+      assert.equal(await page.locator('body').getAttribute('data-image'), 'big-head-quiz-bollywood.png')
+      // Hold the next PNG until we verify that the named one is immediately unavailable.
+      await page.evaluate(() => {
+        const render = HTMLCanvasElement.prototype.toBlob
+        HTMLCanvasElement.prototype.toBlob = function (...args) {
+          HTMLCanvasElement.prototype.toBlob = render
+          document.body.dataset.pendingCard = 'true'
+          window.addEventListener('finish-card', () => render.apply(this, args), { once: true })
+        }
+      })
+      await include.uncheck()
+      await page.locator('body[data-pending-card]').waitFor()
+      assert.equal(await modal.locator('a[download], img').count(), 0)
+      assert.ok(await modal.getByRole('button', { name: 'Share score & link' }).isDisabled())
+      await page.evaluate(() => window.dispatchEvent(new Event('finish-card')))
+      await share.click()
+      assert.equal(await page.locator('body').getAttribute('data-caption'), caption)
       await page.keyboard.press('Escape')
       await modal.waitFor({ state: 'hidden' })
     }
     await a.getByText('Back home').click()
     const preview = a.locator('.preview .mine')
     await preview.waitFor()
+    await openProfile(a)
     assert.equal(await profileName(a).innerText(), player)
     assert.deepEqual(await a.locator('.stats dd').allTextContents(), ['1', '1', '100%'])
     assert.equal(await button(a, 'Your points').textContent(), won + ' pts')
@@ -247,6 +288,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     ])
     await a.keyboard.press('Escape')
     await details.waitFor({ state: 'hidden' })
+    await a.locator('.profile-trigger:focus').waitFor()
     await button(a, 'View all').click()
     const board = a.locator('.standings.full')
     const rows = board.locator('tbody tr')
@@ -286,18 +328,19 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await a.locator('.games-played').waitFor()
     await fitsScreen(a)
     await snap(a, 'overall-mobile')
+    await openProfile(a)
+    assert.equal(await profileName(a).innerText(), player)
+    await fitsScreen(a)
+    await button(a, 'Your profile').click()
+    await profileName(a).waitFor({ state: 'hidden' })
     const guide = board.locator('details')
     await guide.locator('summary').focus()
     await a.keyboard.press('Enter')
     assert.match(await guide.innerText(), /Monday at midnight IST/)
     assert.match(await guide.innerText(), /live and bot matches/)
-    await a.getByLabel('Language').selectOption('hi')
-    assert.match(await guide.innerText(), /सोमवार/)
-    await a.locator('.games-played').waitFor()
-    assert.match(await board.locator('.rank-summary').innerText(), /रैंक #1/)
+    assert.match(await board.locator('.rank-summary').innerText(), /ranked #1/)
     await fitsScreen(a)
     await guide.locator('summary').click()
-    await a.getByLabel('Language').selectOption('en')
     await button(a, 'India Trivia').click()
     await board.locator('.empty-board').waitFor()
     await button(a, 'Bollywood').click()
@@ -318,6 +361,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await a.reload()
     await preview.waitFor()
     assert.equal(await selectedQuiz(a), 'Bollywood')
+    await openProfile(a)
     assert.equal(await profileName(a).innerText(), player)
     assert.equal(await button(a, 'Your points').textContent(), won + ' pts')
     assert.deepEqual(tagRequests, [tag, tag, tag, tag, tag]) // two explicit page reloads
@@ -345,8 +389,9 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     const deleted = a.waitForResponse(
       (r) => r.url() === base + '/api/session' && r.request().method() === 'DELETE',
     )
-    await button(a, 'Delete guest profile').click()
+    await confirmAccountChange(a, 'Delete guest profile')
     assert.equal((await deleted).status(), 200)
+    await openProfile(a)
     await profileName(a)
       .filter({ hasNotText: player, hasText: /[A-Za-z]+/ })
       .waitFor()
@@ -354,6 +399,7 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     assert.ok(await guestCookie())
     assert.notEqual(await guestCookie(), originalCookie)
     assert.equal(await button(a, 'Your points').textContent(), '0 pts')
+    await a.keyboard.press('Escape')
     assert.equal(await selectedQuiz(a), 'Bollywood')
     assert.equal(await preview.count(), 0)
     assert.equal(await a.locator('.preview tr').count(), 1)
@@ -393,7 +439,9 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await leave(c)
     await button(c, 'Back home').click()
     await c.locator('.preview .mine').waitFor()
+    await openProfile(c)
     assert.equal(await c.locator('.stats dd').first().innerText(), '1')
+    await c.keyboard.press('Escape')
     const e = await open(390)
     await e
       .locator('.games-played b')
@@ -414,9 +462,8 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     const http = await open(320)
     await http.route('**/api/ticket', (route) => route.abort())
     await category(http, 'Maths').click()
-    await http.getByLabel('Language').selectOption('hi')
-    await button(http, 'लाइव खेलें').click()
-    await http.getByText('प्रतिद्वंद्वी की तलाश').waitFor()
+    await button(http, 'Play live').click()
+    await http.getByText('Finding an opponent').waitFor()
     await fitsScreen(http)
     await e.waitForFunction(() => (document.querySelector('progress')?.value ?? 0) >= 2000)
     await e.reload()
@@ -449,10 +496,10 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     assert.ok(Date.now() - since >= 15000)
     await e.locator('.matchup').getByText('Bot', { exact: true }).waitFor()
     await snap(e, 'auto-bot')
-    await http.getByText('बॉट मैच').waitFor()
-    await http.locator('.matchup').getByText('बॉट', { exact: true }).waitFor()
+    await http.getByText('Bot match', { exact: true }).waitFor()
+    await http.locator('.matchup').getByText('Bot', { exact: true }).waitFor()
     await fitsScreen(http)
-    await snap(http, 'auto-bot-hi')
+    await snap(http, 'auto-bot-http')
     await http.context().close()
     assert.equal(
       (await db.query('select id from championship.guests where queued_at is not null')).rowCount,
@@ -481,7 +528,9 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await leave(e)
     await button(e, 'Back home').click()
     await e.locator('.preview .mine').waitFor()
+    await openProfile(e)
     assert.equal(await button(e, 'Your points').textContent(), botAward + ' pts')
+    await e.keyboard.press('Escape')
     assert.equal(await e.locator('.preview .mine td').last().textContent(), botAward + ' pts')
 
     // Browser tabs share one profile, including a pending search.
@@ -490,7 +539,11 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     const otherTab = await f.context().newPage()
     await otherTab.goto(base)
     await otherTab.locator('.match-buttons .primary:enabled').waitFor()
+    await openProfile(f)
+    await openProfile(otherTab)
     assert.equal(await profileName(f).textContent(), await profileName(otherTab).textContent())
+    await f.keyboard.press('Escape')
+    await otherTab.keyboard.press('Escape')
     await liveButton(f).click()
     await button(f, 'Cancel search').waitFor()
     await otherTab.reload()
@@ -597,23 +650,29 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await category(seeker, 'Trivia').click()
     assert.equal(await selectedQuiz(seeker), 'Bollywood')
     await liveButton(seeker).click()
-    await rival.getByLabel('Language').selectOption('hi')
-    await challenge(rival, 'बॉलीवुड खेलें').waitFor()
-    assert.equal(await selectedQuiz(rival), 'गणित स्प्रिंट')
+    await challenge(rival, 'Join Bollywood').waitFor()
+    assert.equal(await selectedQuiz(rival), sprintLabel)
     await fitsScreen(rival)
-    await snap(rival, 'open-home-hi')
-    await challenge(rival, 'बॉलीवुड खेलें').click()
+    await snap(rival, 'open-home-cross-category')
+    await challenge(rival, 'Join Bollywood').click()
     for (const p of [rival, seeker]) await p.locator('.answers button:enabled').first().waitFor()
     assert.equal(await seeker.locator('h3').innerText(), await rival.locator('h3').innerText())
     await leave(seeker)
-    await button(rival, 'होम').click()
-    await rival.getByRole('button', { name: 'गणित स्प्रिंट', exact: true, pressed: true }).waitFor()
+    await button(rival, 'Back home').click()
+    await rival.getByRole('button', { name: sprintLabel, exact: true, pressed: true }).waitFor()
     // Resume the daily quiz through a reload, then reopen the result without a second attempt.
     const daily = await open(390)
     const day = await daily.locator('.daily-kicker time').getAttribute('datetime')
     await daily.getByRole('button', { name: 'Play daily quiz' }).click()
     const dailyAnswers = daily.locator('.daily-game .answers button')
     await dailyAnswers.first().waitFor()
+    const firstQuestion = await daily.locator('.daily-game h3').innerText()
+    await openProfile(daily)
+    await dailyAnswers.first().waitFor({ state: 'hidden' })
+    await daily.keyboard.press('1')
+    await daily.keyboard.press('Escape')
+    await dailyAnswers.first().waitFor()
+    assert.equal(await daily.locator('.daily-game h3').innerText(), firstQuestion)
     await snap(daily, 'daily-question')
     assert.equal(await daily.locator('.matchup').count(), 0)
     for (let i = 0; i < 10; i++) {
@@ -635,12 +694,15 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     }
     await daily.getByText('1-day streak').waitFor()
     const score = await daily.locator('.daily-score').innerText()
+    const answerTime = (await daily.locator('.daily-time').innerText()).trim()
+    assert.match(answerTime, /^\d+(\.\d+)? seconds?$/)
     assert.match(score, /^\d+\/10$/)
     await snap(daily, 'daily-finish')
     await daily.getByRole('button', { name: 'Share result' }).click()
     const shareImage = daily.locator('.share-card img')
     await shareImage.waitFor()
     assert.ok((await shareImage.getAttribute('alt'))?.includes(score))
+    assert.ok((await shareImage.getAttribute('alt'))?.includes(answerTime))
     assert.ok((await shareImage.getAttribute('alt'))?.includes('The Big Ten · Bollywood'))
     await daily.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', {
@@ -660,13 +722,31 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
       /^big-head-quiz-daily-\d{4}-\d{2}-\d{2}\.png$/,
     )
     await snap(daily, 'daily-share')
+    const showName = daily.getByLabel('Show my name')
+    await showName.check()
+    await daily.getByLabel('Name on this card').fill('Leela Kapoor')
+    await daily.getByRole('img', { name: /Leela Kapoor/ }).waitFor()
+    await button(daily, 'Copy score & link').click()
+    await button(daily, 'Copied').waitFor()
+    const namedMessage = (await daily.locator('body').getAttribute('data-copied'))!
+    assert.ok(namedMessage.includes(answerTime + ".\nThink you're faster?"))
+    assert.ok(namedMessage.includes('Leela Kapoor · ' + score))
+    assert.equal(namedMessage.split('\n').at(-1), shareLink)
+    assert.ok(!(await daily.locator('.share-card a').getAttribute('download'))?.includes('Leela'))
+    await daily.keyboard.press('Escape')
+    await button(daily, 'Share result').click()
+    await shareImage.waitFor()
+    assert.equal(await showName.isChecked(), false)
+    assert.ok(!(await shareImage.getAttribute('alt'))?.includes('Leela'))
     await daily.keyboard.press('Escape')
     await button(daily, 'Try India Trivia').click()
     await daily.locator('.quizzes [aria-pressed=true]:focus').waitFor()
     assert.equal(await selectedQuiz(daily), 'India Trivia')
     await daily.getByRole('button', { name: 'View today’s result' }).waitFor()
+    await openProfile(daily)
     assert.equal(await button(daily, 'Your points').textContent(), '0 pts')
     assert.equal(await daily.locator('.stats dd').first().textContent(), '0')
+    await daily.keyboard.press('Escape')
     await snap(daily, 'daily-completed')
     await daily.reload()
     await daily.locator('.solo-action:enabled').waitFor()
@@ -674,14 +754,12 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await daily.getByRole('button', { name: 'View today’s result' }).click()
     assert.equal(await daily.locator('.daily-score').innerText(), score)
     await daily.setViewportSize({ width: 320, height: 760 })
-    await daily.getByLabel('Language').selectOption('hi')
-    await button(daily, 'भारत ट्रिविया आज़माएँ').waitFor()
+    await button(daily, 'Try India Trivia').waitFor()
     await fitsScreen(daily)
-    await snap(daily, 'daily-finish-hi')
-    await button(daily, 'बॉलीवुड खेलें').click()
+    await snap(daily, 'daily-finish-narrow')
+    await button(daily, 'Play Bollywood').click()
     await daily.locator('.quizzes [aria-pressed=true]:focus').waitFor()
-    assert.equal(await selectedQuiz(daily), 'बॉलीवुड')
-    await daily.getByLabel('Language').selectOption('en')
+    assert.equal(await selectedQuiz(daily), 'Bollywood')
     await daily.route('**/api/ticket', (route) => route.abort())
     const nextMatch = daily.waitForRequest('**/api/action')
     await botButton(daily).click()
@@ -763,15 +841,19 @@ test('Split hosts, live EN/HI matches, individual points, bots, weekly leaderboa
     await button(visitor, 'Play daily quiz').waitFor()
     assert.equal(await selectedQuiz(visitor), 'Mental Maths')
     assert.equal(await visitor.locator('.daily-kicker time').getAttribute('datetime'), day)
-    await visitor.getByLabel('Language').selectOption('hi')
+    // A returning visitor's old preference must not change the UI after hydration.
+    await visitor.evaluate(() => localStorage.setItem('lang', 'hi'))
     await visitor.goto(base + pages.gk.path)
-    await visitor.getByRole('heading', { name: pages.gk.hindi, exact: true }).waitFor()
+    await visitor.locator('.solo-action:enabled').waitFor()
+    await visitor.getByRole('heading', { name: pages.gk.heading, exact: true }).waitFor()
+    assert.equal(await visitor.locator('html').getAttribute('lang'), 'en')
+    assert.equal(await visitor.getByLabel('Language').count(), 0)
     assert.equal(await visitor.locator('#practice').getAttribute('lang'), 'en')
     await visitor.goto(base + '/?quiz=gk')
     await visitor.locator('.solo-action:enabled').waitFor()
-    assert.equal(await selectedQuiz(visitor), 'भारत ट्रिविया')
-    await button(visitor, 'नियम और गोपनीयता').click()
-    await visitor.getByRole('heading', { name: 'गोपनीयता', exact: true }).waitFor()
+    assert.equal(await selectedQuiz(visitor), 'India Trivia')
+    await button(visitor, 'Rules & privacy').click()
+    await visitor.getByRole('heading', { name: 'Privacy', exact: true }).waitFor()
     await visitor.context().close()
     assert.deepEqual(issues, [])
   } finally {

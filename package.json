@@ -16,10 +16,10 @@
     "start": "node server/dist/server/src/main.js",
     "check:deployment": "tsx scripts/check-deployment.ts",
     "test": "node --import tsx --test tests/*.test.ts",
-    "test:integration": "tsx --test tests/*.integration.ts",
+    "test:integration": "tsx --test --test-concurrency=1 tests/*.integration.ts",
     "typecheck": "tsc --noEmit",
     "load": "tsx scripts/load.ts",
-    "test:ui": "npm run build:server && node --import tsx --test tests/*.browser.ts",
+    "test:ui": "npm run build:server && node --import tsx --test --test-concurrency=1 tests/*.browser.ts",
     "questions:review": "node --import tsx scripts/bollywood-review.ts review",
     "questions:approve": "node --import tsx scripts/bollywood-review.ts approve",
     "format": "prettier -w \"server/src/*.ts\" \"api/*.ts\" \"gateway/*.ts\" \"tests/*.ts\" \"scripts/*.{mjs,ts}\" \"web/src/*.{tsx,ts,css}\" web/vite.config.ts \"shared/*.ts\"",
@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
+    "google-auth-library": "11.4.1",
     "pg": "8.16.3",
     "ws": "8.22.2"
   },
