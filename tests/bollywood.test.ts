@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bollywood } from '../server/src/bollywood.js'
+import matchIds from '../server/content/bollywood-match-ids.json' with { type: 'json' }
 import {
   approvedDaily,
   completeEditions,
@@ -8,22 +9,24 @@ import {
   dailyMatchIds,
   deck,
   factCard,
+  initialFilms,
   recentLimit,
   releasedFilms,
 } from '../server/src/questions.js'
 import { dailyCount } from '../shared/daily.js'
 import { durations, isQuiz } from '../shared/game.js'
 
-const ids = new Set(bollywood.map((q) => q.id))
+const ids = new Set(initialFilms.map((q) => q.id))
 
 test('Bollywood questions have unique prompts, source pages and four distinct choices', () => {
   assert.ok(isQuiz('bollywood'))
-  assert.ok(bollywood.length >= 120)
-  assert.equal(ids.size, bollywood.length)
-  const prompts = bollywood.map((q) => q.stem.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''))
-  assert.equal(new Set(prompts).size, bollywood.length)
-  assert.equal(new Set(bollywood.map((q) => q.source)).size, bollywood.length)
-  for (const fact of bollywood) {
+  assert.equal(matchIds.length, 140)
+  assert.equal(initialFilms.length, bollywood.length + 140)
+  assert.equal(ids.size, initialFilms.length)
+  const prompts = initialFilms.map((q) => q.stem.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''))
+  assert.equal(new Set(prompts).size, initialFilms.length)
+  assert.equal(new Set(initialFilms.map((q) => q.source)).size, initialFilms.length)
+  for (const fact of initialFilms) {
     const card = factCard(fact)
     assert.equal(card.category, 'gk')
     assert.equal(durations[card.category], 20_000)
@@ -35,11 +38,12 @@ test('Bollywood questions have unique prompts, source pages and four distinct ch
   }
 })
 
-test('A new player can complete 24 Bollywood matches before seeing a question twice', () => {
+test('A new player can use the entire initial match bank before seeing a question twice', () => {
   const recent: string[] = []
-  for (let game = 0; game < 24; game++) {
+  for (let game = 0; game < Math.floor(ids.size / 5); game++) {
     const cards = deck(recent, [], 'bollywood')
-    assert.match(cards.map((card) => card.level).join(''), /^EME[MH]E$/)
+    assert.equal(cards.length, 5)
+    if (game < 24) assert.match(cards.map((card) => card.level).join(''), /^EME[MH]E$/)
     assert.ok(cards.every((card) => !card.expert))
     for (const { id } of cards) {
       assert.ok(ids.has(id))
@@ -68,9 +72,9 @@ test('Bollywood considers both histories and recycles old questions within their
 
 test('The Big Ten uses only fresh questions, reserving the final slot for an expert', () => {
   const used = new Set<string>()
-  const stems = new Set(bollywood.map((q) => q.stem))
+  const stems = new Set(initialFilms.map((q) => q.stem))
   const editions = completeEditions(approvedDaily)
-  assert.ok(editions >= 28)
+  assert.ok(editions >= 14)
   for (let day = 0; day < editions; day++) {
     const cards = dailyDeck(used)
     assert.ok(cards)
@@ -104,9 +108,9 @@ test('A short tier holds the edition for more stock, even with a full match bank
 test('Closed editions expand matches, respect both histories and keep expert cards on the bot scale', () => {
   const cards = dailyDeck(new Set())!
   const closed = new Set(cards.map((c) => c.id))
-  assert.deepEqual(releasedFilms(new Set()), bollywood)
+  assert.deepEqual(releasedFilms(new Set()), initialFilms)
   const films = releasedFilms(closed)
-  assert.equal(films.length, bollywood.length + dailyCount)
+  assert.equal(films.length, initialFilms.length + dailyCount)
   assert.equal(films.find((q) => q.id === cards[9].id)?.level, 'H')
   const fresh = deck([...ids], [], 'bollywood', films)
   assert.ok(fresh.every((card) => closed.has(card.id) && !card.expert))

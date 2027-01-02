@@ -1,10 +1,16 @@
 import type { PoolClient } from 'pg'
-import { bollywood } from './bollywood.js'
 import { calendar, now } from './engine.js'
 import { tx } from './db.js'
-import { approvedDaily, completeEditions, dailyDeck, releasedFilms, type Card } from './questions.js'
+import {
+  approvedDaily,
+  completeEditions,
+  dailyDeck,
+  initialFilms,
+  releasedFilms,
+  type Card,
+} from './questions.js'
 
-const reserveDays = 7
+const reserveDays = 14
 const dayMs = 86_400_000
 
 // All replicas and the first-start recovery path take this lock before reading
@@ -48,8 +54,10 @@ export async function prepareEditions(db: PoolClient, day: string, ahead = reser
   const closed = new Set(rows.filter((r) => r.day < day).map((r) => r.id))
   // A legacy edition can still contain questions from the original match pool.
   const reserved = new Set(rows.filter((r) => r.day >= day).map((r) => r.id))
+  for (const cards of decks) for (const card of cards) reserved.add(card.id)
   const spareDays = completeEditions(stock.filter((f) => !used.has(f.id)))
-  return { dates, closed, reserved, ready: saved.has(day), spareDays }
+  const remainingDays = [...saved].filter((date) => date > day).length + spareDays
+  return { dates, closed, reserved, ready: saved.has(day), spareDays, remainingDays }
 }
 
 // A restart picks up any missed rollover. Dates are selected by the server,
@@ -60,7 +68,7 @@ export function dailyUnavailable(day: string) {
   return unavailableDay === day
 }
 
-let films = bollywood
+let films = initialFilms
 export function matchFilms() {
   return films
 }
@@ -68,13 +76,21 @@ export function matchFilms() {
 export async function runDailyJob() {
   const { day } = calendar(now())
   if (lastDay === day) return
-  const { dates, closed, reserved, spareDays, ready } = await tx((db) => prepareEditions(db, day))
+  const { dates, closed, reserved, spareDays, remainingDays, ready } = await tx((db) =>
+    prepareEditions(db, day),
+  )
   films = releasedFilms(closed, reserved)
   unavailableDay = ready ? undefined : day
   lastDay = day
-  console.info('Big Ten schedule', { day, prepared: dates.length, spareDays, matchQuestions: films.length })
-  if (!ready || spareDays < reserveDays)
-    console.warn('Big Ten needs fresh questions', { day, ready, spareDays })
+  console.info('Big Ten schedule', {
+    day,
+    prepared: dates.length,
+    spareDays,
+    remainingDays,
+    matchQuestions: films.length,
+  })
+  if (!ready || remainingDays < 7)
+    console.warn('Big Ten needs fresh questions', { day, ready, remainingDays })
 }
 
 // The first player can recover a missing edition even during worker downtime.

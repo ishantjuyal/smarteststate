@@ -443,7 +443,7 @@ worker(async () => {
   await pool.query('delete from championship.account_sessions where expires_at<=now()')
   await pool.query('delete from championship.friend_rooms where expires_at<=$1', [now()])
 }, 60000)
-// Prebuild the week at startup, then top it up on each IST date change.
+// Prebuild the next two weeks at startup, then top up on each IST date change.
 if (process.env.DAILY_JOB !== 'off') await worker(runDailyJob, 30_000)
 worker(tick, 100)
 worker(sweep, 400)

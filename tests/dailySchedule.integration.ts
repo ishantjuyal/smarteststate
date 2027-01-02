@@ -7,13 +7,14 @@ import {
   completeEditions,
   dailyDeck,
   factCard,
+  initialFilms,
   releasedFilms,
   type Card,
 } from '../server/src/questions.js'
 import { prepareEditions } from '../server/src/dailySchedule.js'
 import { fixture, login, origin } from './fixture.js'
 
-test('Two schedulers reserve one week, recover missed days and only release closed editions', async () => {
+test('Two schedulers reserve up to two weeks ahead, recover missed days and only release closed editions', async () => {
   const { db, ports, stop } = await fixture(origin, '', { DAILY_JOB: 'on' }, [19671, 19672])
   try {
     const { day } = calendar(Date.now())
@@ -39,22 +40,24 @@ test('Two schedulers reserve one week, recover missed days and only release clos
       }
     }
     const first = await schedule()
+    const supply = completeEditions(approvedDaily)
     assert.deepEqual(
       first.map((r) => r.day),
-      Array.from({ length: 8 }, (_, i) => date(i)),
+      Array.from({ length: Math.min(15, supply) }, (_, i) => date(i)),
     )
     assert.equal((await db.query('select 1 from championship.matches')).rowCount, 0)
     const initial = await prepare(0)
     assert.equal(initial.closed.size, 0)
-    assert.equal(initial.spareDays, completeEditions(approvedDaily) - 8)
+    assert.equal(initial.spareDays, supply - first.length)
+    assert.equal(initial.remainingDays, supply - 1)
     assert.deepEqual(initial.dates, [])
     assert.deepEqual(await schedule(), first)
     const results = await Promise.all([prepare(1), prepare(1)])
-    assert.equal(results.flatMap((r) => r.dates).length, 1)
+    assert.equal(results.flatMap((r) => r.dates).length, supply > 15 ? 1 : 0)
     for (const result of results) {
       const released = first[0].deck.map((c) => c.id)
       assert.deepEqual(result.closed, new Set(released))
-      assert.equal(releasedFilms(result.closed).length, bollywood.length + 10)
+      assert.equal(releasedFilms(result.closed).length, initialFilms.length + 10)
     }
     const next = await schedule()
     assert.deepEqual(next.slice(0, first.length), first)
@@ -113,17 +116,27 @@ test('A server restart makes yesterday’s questions playable in live and bot ga
       assert.ok(response.ok)
       return (await response.json()).view
     }
-    const seen = bollywood.map((q) => q.id)
-    const bot = await join(one, 'bot', seen)
-    assert.equal((await join(one, 'live', seen)).phase, 'queue')
-    const live = await join(two, 'live', seen)
-    for (const match of [bot, live]) {
-      assert.equal(match.phase, 'paired')
-      const result = await db.query<{ deck: Card[] }>('select deck from championship.matches where id=$1', [
-        match.id,
-      ])
-      assert.ok(result.rows[0].deck.every((c) => previous.has(c.id)))
+    async function checkBothModes(history: string[], expected: Set<string>) {
+      const bot = await join(one, 'bot', history)
+      assert.equal((await join(one, 'live', history)).phase, 'queue')
+      const live = await join(two, 'live', history)
+      for (const match of [bot, live]) {
+        assert.equal(match.phase, 'paired')
+        const { rows } = await db.query<{ deck: Card[] }>(
+          'select deck from championship.matches where id=$1',
+          [match.id],
+        )
+        assert.equal(rows[0].deck.length, 5)
+        assert.ok(rows[0].deck.every((c) => expected.has(c.id)))
+      }
     }
+    const seen = initialFilms.map((q) => q.id)
+    await checkBothModes(seen, previous)
+    // Both players have seen the original bank and the closed edition. Only
+    // the 140 immediately released questions should be dealt to either mode.
+    const original = new Set(bollywood.map((q) => q.id))
+    const immediate = new Set(seen.filter((id) => !original.has(id)))
+    await checkBothModes([...original, ...previous], immediate)
     const legacy = await join(two, 'bot', [...seen.filter((id) => !withheld.has(id)), ...previous])
     const result = await db.query<{ deck: Card[] }>('select deck from championship.matches where id=$1', [
       legacy.id,
