@@ -5,7 +5,6 @@ import {
   Check,
   Gamepad2,
   Trophy,
-  HelpCircle,
   X,
   LoaderCircle,
   Share2,
@@ -22,8 +21,6 @@ import {
   defaultQuiz,
   basePoints,
   points,
-  sprintMs,
-  wrongPauseMs,
   offerDelayMs,
   botFallbackMs,
   matchAwards,
@@ -37,12 +34,12 @@ import {
 } from '../../shared/game'
 import { useGame, track } from './useGame'
 import { useOpenMatches } from './useOpenMatches'
-import { resetAnalytics, trackEvent } from './analytics'
+import { resetAnalytics, trackEvent, type RankingsEntry } from './analytics'
 import { gameAnalytics } from './gameAnalytics'
 import { SiteActivity } from './SiteActivity'
 import { ShareCard } from './ShareCard'
 import { DailyChallenge } from './DailyChallenge'
-import { DailyLeaderboard } from './DailyLeaderboard'
+import { Leaderboard } from './Leaderboard'
 import { Account } from './Account'
 import { FriendChallenge } from './FriendChallenge'
 import { Dialog } from './Dialog'
@@ -67,6 +64,7 @@ function Game({
   time,
   busy,
   report,
+  rankings,
   saveProfile,
 }: {
   v: MatchView
@@ -74,6 +72,7 @@ function Game({
   time: () => number
   busy: boolean
   report: () => void
+  rankings: () => void
   saveProfile: () => void
 }) {
   const { question, solution, players: ids, scores } = v
@@ -277,6 +276,10 @@ function Game({
             <button className="secondary share-result" aria-haspopup="dialog" onClick={share}>
               <Share2 />
               {l('Share result', 'नतीजा शेयर करें')}
+            </button>
+            <button className="text" onClick={rankings} aria-haspopup="dialog">
+              <Trophy />
+              {l('View match rankings', 'मैच रैंकिंग देखें')}
             </button>
             {v.profile?.account === 'guest' && (
               <button className="text" onClick={saveProfile}>
@@ -494,10 +497,12 @@ function Game({
 
 function ProfileMenu({
   profile,
+  reset,
   open,
   show,
 }: {
   profile?: Profile
+  reset: () => void
   open: boolean
   show: (view: '' | 'profile' | 'points' | 'account') => void
 }) {
@@ -550,6 +555,7 @@ function ProfileMenu({
           lang={lang}
           account={() => openDialog('account')}
           details={() => openDialog('points')}
+          reset={reset}
         />
       )}
     </div>
@@ -576,9 +582,9 @@ export function App({
   useEffect(() => {
     localStorage.setItem('quiz', quiz)
   }, [quiz])
-  const [page, setPage] = useState('play')
+  const [daily, setDailyActive] = useState(false)
   const setDaily = useCallback((active: boolean) => {
-    setPage(active ? 'daily' : 'play')
+    setDailyActive(active)
     window.scrollTo(0, 0)
   }, [])
   const [invite, setInvite] = useState(initialInvite)
@@ -595,7 +601,7 @@ export function App({
       history.replaceState(null, '', location.pathname + location.search)
       sessionStorage.setItem('friend-room', token)
       setInvite(token)
-      setPage('play')
+      setDailyActive(false)
       show('friend')
     }
     const changed = (e: StorageEvent) => {
@@ -640,9 +646,10 @@ export function App({
   const home = !v || v.phase === 'home'
   const searching = v?.phase === 'queue'
   const searchingQuiz = (searching && v.quiz) || quiz
-  const browsing = v?.phase === 'home' && (page === 'board' || (page === 'play' && topic !== 'friends'))
+  const browsing = v?.phase === 'home' && !daily && topic !== 'friends'
+  const boardOpen = modal === 'daily-board' || modal === 'match-board'
   const openings = useOpenMatches(
-    !offline && (!modal || modal === 'profile') && (searching || browsing),
+    !offline && (!modal || modal === 'profile' || boardOpen) && (searching || browsing),
     searching ? v.since! : 0,
     error === 'filled',
   )
@@ -671,7 +678,7 @@ export function App({
   }
   useEffect(() => {
     if (!home) {
-      setPage('play')
+      setDailyActive(false)
       if ('id' in v && v.friend) sessionStorage.removeItem('friend-room')
       if (modal !== 'report') show('')
     }
@@ -725,16 +732,22 @@ export function App({
   const ready = v?.phase === 'home' && !offline && !unconfigured
   const profile = v?.profile
   const saveProfile = profile?.account === 'guest' ? () => show('account') : undefined
-  function openBoard(entry_point: 'header' | 'home_preview') {
-    if (page === 'board') return
+  function openBoard(entry_point: RankingsEntry) {
+    const matches = entry_point === 'home_preview' || entry_point === 'match_result'
     trackEvent('rankings_viewed', { entry_point, language: lang })
-    setPage('board')
-    window.scrollTo(0, 0)
+    show(matches ? 'match-board' : 'daily-board')
   }
-  function openRules(entry_point: 'header' | 'footer') {
-    trackEvent('rules_viewed', { entry_point, language: lang })
-    show('rules')
-  }
+  const openChallenges = browsing && (
+    <OpenChallenges
+      openings={openings}
+      lang={lang}
+      disabled={!ready || pending}
+      join={(target) => {
+        if (boardOpen) show('')
+        joinOpen(target, 'open_matches')
+      }}
+    />
+  )
   useEffect(() => {
     if (
       v?.phase === 'queue' ||
@@ -762,100 +775,82 @@ export function App({
           )}
           {home && (
             <nav>
-              <button className={page !== 'board' ? 'active' : ''} onClick={() => setDaily(false)}>
+              <button className={!boardOpen ? 'active' : ''} onClick={() => setDaily(false)}>
                 <Gamepad2 />
                 {l('Play', 'खेलें')}
               </button>
-              <button className={page === 'board' ? 'active' : ''} onClick={() => openBoard('header')}>
+              <button
+                aria-haspopup="dialog"
+                className={boardOpen ? 'active' : ''}
+                onClick={() => openBoard('header')}
+              >
                 <Trophy />
                 {l('Leaderboard', 'लीडरबोर्ड')}
-              </button>
-              <button onClick={() => openRules('header')}>
-                <HelpCircle />
-                {l('How to play', 'कैसे खेलें')}
               </button>
             </nav>
           )}
           <div className="tools">
             {v && !offline && !unconfigured && <SiteActivity lang={lang} />}
-            {home && <ProfileMenu profile={profile} open={modal === 'profile'} show={show} />}
+            {home && <ProfileMenu reset={reset} profile={profile} open={modal === 'profile'} show={show} />}
           </div>
         </div>
       </header>
       <main className="wrap">
-        {browsing && (
-          <OpenChallenges
-            openings={openings}
-            lang={lang}
-            disabled={!ready || pending}
-            join={(target) => joinOpen(target, 'open_matches')}
-          />
-        )}
+        {!boardOpen && openChallenges}
         {home ? (
-          page === 'board' ? (
-            <>
-              <div className="board-links">
-                <button className="text back" onClick={() => setPage('play')}>
-                  <ArrowRight />
-                  {l('Back to play', 'खेलें')}
-                </button>
-                <DailyLeaderboard lang={lang} saveProfile={saveProfile} />
-              </div>
-              <Standings lang={lang} ready={ready} saveProfile={saveProfile} />
-            </>
-          ) : (
-            <>
-              {topic ? (
-                <Breadcrumb topic={topic} lang={lang} />
-              ) : (
-                <DailyChallenge
-                  lang={lang}
-                  ready={ready && !pending}
-                  saveProfile={saveProfile}
-                  playerName={profile?.name}
-                  active={page === 'daily'}
-                  obscured={!!modal}
-                  onActive={setDaily}
-                  onSelect={chooseQuiz}
-                />
-              )}
-              {page !== 'daily' && (
-                <>
-                  <div className="lobby">
-                    <MatchSetup
-                      intro={topic && <TopicIntro topic={topic} lang={lang} />}
-                      friendsOnly={topic === 'friends'}
+          <>
+            {topic ? (
+              <Breadcrumb topic={topic} lang={lang} />
+            ) : (
+              <DailyChallenge
+                lang={lang}
+                ready={ready && !pending}
+                saveProfile={saveProfile}
+                playerName={profile?.name}
+                active={daily}
+                onRankings={() => openBoard(daily ? 'daily_result' : 'daily_home')}
+                obscured={!!modal}
+                onActive={setDaily}
+                onSelect={chooseQuiz}
+              />
+            )}
+            {!daily && (
+              <>
+                <div className="lobby">
+                  <MatchSetup
+                    intro={topic && <TopicIntro topic={topic} lang={lang} />}
+                    friendsOnly={topic === 'friends'}
+                    lang={lang}
+                    quiz={quiz}
+                    select={chooseQuiz}
+                    challenge={() => {
+                      setInvite(undefined)
+                      show('friend')
+                    }}
+                    openings={openings}
+                    disabled={!ready || pending}
+                    unavailable={unconfigured}
+                    play={(mode) =>
+                      mode === 'live' && openings.some((o) => o.quiz === quiz)
+                        ? joinOpen(quiz, 'home')
+                        : join(mode)
+                    }
+                  />
+                  {topic && <TopicGuide topic={topic} lang={lang} />}
+                  <aside>
+                    {/* Fetch a fresh preview on return, even if the dialog closed on a different tab. */}
+                    <Standings
                       lang={lang}
-                      quiz={quiz}
-                      select={chooseQuiz}
-                      challenge={() => {
-                        setInvite(undefined)
-                        show('friend')
-                      }}
-                      openings={openings}
-                      disabled={!ready || pending}
-                      unavailable={unconfigured}
-                      play={(mode) =>
-                        mode === 'live' && openings.some((o) => o.quiz === quiz)
-                          ? joinOpen(quiz, 'home')
-                          : join(mode)
-                      }
+                      ready={ready && !boardOpen}
+                      more={() => openBoard('home_preview')}
+                      saveProfile={saveProfile}
                     />
-                    {topic && <TopicGuide topic={topic} lang={lang} />}
-                    <aside>
-                      <Standings
-                        lang={lang}
-                        ready={ready}
-                        more={() => openBoard('home_preview')}
-                        saveProfile={saveProfile}
-                      />
-                    </aside>
-                  </div>
-                  <Explore topic={topic} lang={lang} />
-                </>
-              )}
-            </>
-          )
+                  </aside>
+                </div>
+                <Explore topic={topic} lang={lang} />
+              </>
+            )}
+          </>
         ) : v.phase === 'queue' ? (
           <div className="panel center">
             <LoaderCircle className="spin" size={45} />
@@ -909,13 +904,13 @@ export function App({
             busy={pending || offline}
             send={send}
             report={report}
+            rankings={() => openBoard('match_result')}
           />
         ) : null}
       </main>
       {home && (
         <footer className="wrap">
           <span>{siteName}</span>
-          <button onClick={() => openRules('footer')}>{l('Rules & privacy', 'नियम और गोपनीयता')}</button>
           <a href="/privacy">{l('Privacy policy', 'गोपनीयता नीति')}</a>
           <button onClick={report}>{l('Feedback', 'सुझाव')}</button>
         </footer>
@@ -942,6 +937,17 @@ export function App({
             send({ type: 'sync' })
           }}
         />
+      )}
+      {boardOpen && (
+        <Leaderboard
+          lang={lang}
+          matchesFirst={modal === 'match-board'}
+          ready={!!v && !offline && !unconfigured}
+          saveProfile={saveProfile}
+          onClose={() => show('')}
+        >
+          {openChallenges}
+        </Leaderboard>
       )}
       {modal === 'account' && profile && (
         <Account
@@ -987,95 +993,6 @@ export function App({
               </>
             )}
             <PointRules lang={lang} />
-          </div>
-        </Dialog>
-      )}
-      {modal === 'rules' && (
-        <Dialog title={l('How to play', 'कैसे खेलें')} onClose={() => show('')}>
-          <div className="rules">
-            <h3>{l('The Big Ten', 'द बिग टेन')}</h3>
-            <p>
-              {l(
-                'Everyone gets the same ten Bollywood questions, from easy to expert. Play once a day and finish by midnight IST to keep your streak. There’s no countdown. Only time spent answering counts. Take breaks between questions or go back home to pause.',
-                'सबको रोज़ बॉलीवुड के वही दस सवाल मिलते हैं, आसान से लेकर विशेषज्ञ स्तर तक। रोज़ एक बार खेलें और रात 12 बजे (IST) तक पूरा करके स्ट्रीक बनाए रखें। कोई उलटी गिनती नहीं है। सिर्फ़ जवाब देने का समय जुड़ता है। सवालों के बीच या होम पर जाकर ब्रेक लें।',
-              )}
-            </p>
-            <p>
-              {l(
-                'Sign in to appear on the daily leaderboard. More correct answers always win. Faster times break ties, and identical scores and times share a rank. Check back tomorrow for your final rank. Weekly match points stay separate.',
-                'डेली लीडरबोर्ड पर दिखने के लिए लॉग इन करें। ज़्यादा सही जवाब हमेशा जीतते हैं। बराबर स्कोर पर कम समय लेने वाला आगे रहता है। स्कोर और समय दोनों बराबर हों तो रैंक भी एक ही है। कल अपनी अंतिम रैंक देखें। साप्ताहिक मैच के अंक अलग हैं।',
-              )}
-            </p>
-            <h3>{l('Challenge a friend', 'दोस्त को चुनौती दें')}</h3>
-            <p>
-              {l(
-                'Share your private link on WhatsApp. It lasts ten minutes. Both players should keep the room open. The host starts the match once a friend accepts. Live points and limits apply.',
-                'WhatsApp पर अपना निजी लिंक भेजें। यह 10 मिनट चलेगा। दोनों खिलाड़ी कमरा खुला रखें। दोस्त के जुड़ने पर होस्ट मैच शुरू करेगा। लाइव अंक और सीमाएँ लागू हैं।',
-              )}
-            </p>
-            <h3>{l('Head-to-head matches', 'आमने-सामने मैच')}</h3>
-            <p>
-              {l(
-                'Tap Join next to a quiz to play someone who’s waiting. Or choose your own quiz and play a bot or search for a player. You can switch to another open match while you wait. After 15 seconds without a match, a bot steps in.',
-                'किसी खिलाड़ी के साथ जुड़ने के लिए उसकी क्विज़ के आगे खेलें दबाएँ। या अपनी क्विज़ चुनकर बॉट से खेलें या खिलाड़ी खोजें। इंतज़ार में दूसरा खुला मैच चुन सकते हैं। 15 सेकंड में कोई न मिला तो बॉट खेलेगा।',
-              )}
-            </p>
-            <p>
-              {l(
-                'Questions are in English. Tap an answer or press 1–4. Both players get five questions with 20s each in Trivia or 25s in Mental Maths.',
-                'सवाल अंग्रेज़ी में हैं। टैप करें या 1–4 दबाएँ। दोनों खिलाड़ियों को पाँच सवाल मिलते हैं। हर सवाल के लिए ट्रिविया में 20 सेकंड और गणित में 25 सेकंड हैं।',
-              )}
-            </p>
-            <p>
-              {l(
-                `In Maths Sprint, solve as many as you can in ${sprintMs / 1000}s. A wrong answer pauses you for ${wrongPauseMs / 1000}s.`,
-                'गणित स्प्रिंट में 60 सेकंड में जितने हो सकें हल करें। गलत जवाब पर 3 सेकंड की रोक है।',
-              )}
-            </p>
-            <p>
-              {l(
-                'Each correct answer scores 100, plus 10 within 5s or 5 within 10s. Most correct wins. Speed bonuses break ties, then the time taken for correct answers. Within half a second, it’s a draw.',
-                'हर सही जवाब के 100 अंक, 5 सेकंड में 10 या 10 सेकंड में 5 अतिरिक्त अंक। ज़्यादा सही जवाब जीतते हैं। बराबरी पर तेज़ी के अंक, फिर सही जवाबों का कम समय जीतता है। आधे सेकंड तक के अंतर पर ड्रॉ।',
-              )}
-            </p>
-            <PointRules lang={lang} />
-            <h3>{l('Privacy', 'गोपनीयता')}</h3>
-            <p>
-              {l(
-                'A 30-day cookie remembers this browser. Guests get an automatic name and can lose progress when cookies expire or are cleared. Anyone with a private invite link can see the players’ game names.',
-                '30 दिन की कुकी इस ब्राउज़र को पहचानती है। गेस्ट को अपने आप नाम मिलता है। कुकी हटने या उसकी अवधि खत्म होने पर गेस्ट की प्रगति खो सकती है। निजी लिंक पाने वाले खिलाड़ियों के गेम वाले नाम देख सकते हैं।',
-              )}
-            </p>
-            <p>
-              {l(
-                'If you connect Google, we keep your Google ID and email private. For new profiles, we fill in your Google name when available. You can edit or clear it before saving. Leaderboards show your display name or, if blank, your username. Your username replaces your guest name in new matches and invitations. You choose whether to show a name on a shared scorecard. Password accounts store hashes of the password and recovery code until you connect Google.',
-                'Google जोड़ने पर हम आपका Google आईडी और ईमेल निजी रखते हैं। नई प्रोफ़ाइल में हम Google से मिला नाम भर देते हैं। सहेजने से पहले आप इसे बदल या मिटा सकते हैं। लीडरबोर्ड पर चुना हुआ नाम दिखता है। नाम खाली छोड़ने पर यूज़रनेम दिखेगा। नए मैच और निमंत्रण में गेस्ट नाम की जगह आपका यूज़रनेम दिखता है। शेयर कार्ड पर नाम दिखे या नहीं, आप चुनते हैं। पासवर्ड वाले खाते में Google जोड़ने तक पासवर्ड और रिकवरी कोड के हैश रखे जाते हैं।',
-              )}
-            </p>
-            <p>
-              {l(
-                'We store gameplay, language, reports and usage events. We use Google Tag Manager and Mixpanel. Mixpanel uses a random browser ID to measure visits, referring sites, campaigns and gameplay, and estimates country, state and city from your IP.',
-                'हम खेल, भाषा, रिपोर्ट और उपयोग के आँकड़े रखते हैं। हम Google Tag Manager और Mixpanel का इस्तेमाल करते हैं। Mixpanel रैंडम ब्राउज़र आईडी से विज़िट, रेफ़रल, अभियान और खेल के आँकड़े मापता है। आईपी से देश, राज्य और शहर का अनुमान लगता है।',
-              )}
-            </p>
-            <p>
-              {l(
-                'Deleting your profile removes its sign-in details, sessions, imported profiles, reports and private usage events, and resets your analytics ID. Past match records, game names and Mixpanel events can remain.',
-                'प्रोफ़ाइल हटाने पर उसकी लॉग इन जानकारी, सत्र, जोड़ी गई प्रोफ़ाइल, रिपोर्ट और निजी उपयोग के आँकड़े हटते हैं और एनालिटिक्स आईडी बदलती है। पुराने मैच, खेल के नाम और Mixpanel के आँकड़े रह सकते हैं।',
-              )}
-            </p>
-            <a href="/privacy" target="_blank" rel="noopener noreferrer">
-              {l('Privacy policy', 'गोपनीयता नीति')}
-            </a>
-            {profile && profile.account !== 'guest' ? (
-              <button className="text" onClick={() => show('account')}>
-                {l('Manage or delete account', 'खाता प्रबंधित करें या हटाएँ')}
-              </button>
-            ) : (
-              <button className="text" onClick={reset}>
-                {l('Delete guest profile', 'प्रोफ़ाइल हटाएँ')}
-              </button>
-            )}
           </div>
         </Dialog>
       )}

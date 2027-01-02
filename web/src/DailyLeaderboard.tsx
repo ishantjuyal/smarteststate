@@ -1,65 +1,35 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, RefreshCw, Trophy } from 'lucide-react'
-import { dailyCount, editionDate, type DailyBoard, type DailyPosition } from '../../shared/daily'
+import { ArrowRight, CircleHelp, ChevronDown, RefreshCw, Trophy } from 'lucide-react'
+import { dailyCount, editionDate, type DailyView } from '../../shared/daily'
 import type { Lang } from '../../shared/game'
-import { labels } from './Competition'
-import { Dialog } from './Dialog'
+import { Avatar, labels, RankingsUnavailable } from './Competition'
 import { requestDaily } from './dailyApi'
 
 type Props = {
   lang: Lang
   saveProfile?: () => void
-  onRank?: (position: DailyPosition) => void
+  ready: boolean
 }
 
-export function DailyLeaderboard({ lang, saveProfile, onRank }: Props) {
-  const l = labels(lang)
-  const title = l('Daily leaderboard', 'डेली लीडरबोर्ड')
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button className="daily-board-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <Trophy aria-hidden="true" />
-        {title}
-        <ArrowRight aria-hidden="true" />
-      </button>
-      {open && (
-        <Dialog title={title} onClose={() => setOpen(false)}>
-          <DailyTable
-            lang={lang}
-            onRank={onRank}
-            saveProfile={
-              saveProfile &&
-              (() => {
-                setOpen(false)
-                saveProfile()
-              })
-            }
-          />
-        </Dialog>
-      )}
-    </>
-  )
-}
-
-function DailyTable({ lang, saveProfile, onRank }: Props) {
+export function DailyLeaderboard({ lang, ready, saveProfile }: Props) {
   const l = labels(lang)
   const [previous, setPrevious] = useState(false)
-  const [board, setBoard] = useState<DailyBoard>()
+  const [response, setResponse] = useState<{ previous: boolean; daily: DailyView }>()
+  const result = ready && response?.previous === previous ? response.daily : undefined
+  const board = result?.board
   const [failed, setFailed] = useState(false)
   const [version, refresh] = useState(0)
   useEffect(() => {
+    setResponse(undefined)
+    setFailed(false)
+    if (!ready) return
     const controller = new AbortController()
     let timer: number
-    setBoard(undefined)
-    setFailed(false)
     requestDaily({ type: 'board', previous }, controller.signal)
       .then(({ daily, untilMidnight }) => {
         if (controller.signal.aborted) return
         if (!daily.board) throw Error()
-        setBoard(daily.board)
-        const { rank, total } = daily.board
-        if (!previous && rank) onRank?.({ rank, total })
+        setResponse({ previous, daily })
         timer = window.setTimeout(() => refresh((v) => v + 1), untilMidnight + 250)
       })
       .catch(() => {
@@ -69,40 +39,28 @@ function DailyTable({ lang, saveProfile, onRank }: Props) {
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [previous, version, onRank])
+  }, [previous, version, ready])
 
   return (
-    <div className="daily-board" data-nosnippet="">
+    <div className="daily-board standings" data-nosnippet="">
       <div className="filters" role="group" aria-label={l('Edition', 'संस्करण')}>
-        <button aria-pressed={!previous} onClick={() => setPrevious(false)}>
+        <button disabled={!ready} aria-pressed={!previous} onClick={() => setPrevious(false)}>
           {l('Today', 'आज')}
         </button>
-        <button aria-pressed={previous} onClick={() => setPrevious(true)}>
+        <button disabled={!ready} aria-pressed={previous} onClick={() => setPrevious(true)}>
           {l('Yesterday', 'कल')}
         </button>
         <button
           aria-label={l('Refresh rankings', 'रैंकिंग फिर लोड करें')}
+          disabled={!ready}
           onClick={() => refresh((v) => v + 1)}
         >
           <RefreshCw />
         </button>
       </div>
-      <p>
-        {l(
-          'Higher scores win. Faster answers break ties. A new quiz starts at midnight IST.',
-          'ज़्यादा सही जवाब देने वाले आगे हैं। बराबरी पर कम समय लेने वाले आगे हैं। नया क्विज़ रात 12 बजे (IST) शुरू होता है।',
-        )}
-      </p>
-      {saveProfile && (
-        <button className="text" onClick={saveProfile} aria-haspopup="dialog">
-          {l(
-            'Guests aren’t ranked. Sign in to join.',
-            'गेस्ट की रैंक नहीं दिखती। शामिल होने के लिए लॉग इन करें।',
-          )}
-          <ArrowRight />
-        </button>
-      )}
-      {failed ? (
+      {!ready ? (
+        <RankingsUnavailable lang={lang} />
+      ) : failed ? (
         <button className="text" onClick={() => refresh((v) => v + 1)}>
           {l('Can’t load rankings. Retry', 'रैंकिंग नहीं मिली। फिर कोशिश करें')}
         </button>
@@ -128,15 +86,20 @@ function DailyTable({ lang, saveProfile, onRank }: Props) {
                   )}
             </strong>
           )}
+          {!previous && result?.phase === 'done' && result.answerMs === undefined && (
+            <p className="untimed">
+              {l(
+                'Today’s quiz was untimed. Your streak counts, and you can rank in tomorrow’s quiz.',
+                'आज का क्विज़ बिना समय के था। आपकी स्ट्रीक जुड़ गई है। कल आप रैंक पा सकते हैं।',
+              )}
+            </p>
+          )}
           {board.rows.length === 0 ? (
             <div className="daily-board-empty">
               <Trophy />
               {previous
                 ? l('No ranked results yesterday.', 'कल कोई रैंक वाला नतीजा नहीं था।')
-                : l(
-                    'No ranked results yet. Can you take first place?',
-                    'अभी कोई रैंक नहीं है। क्या आप पहले आ सकते हैं?',
-                  )}
+                : l('No ranked results yet.', 'अभी कोई रैंक नहीं है। क्या आप पहले आ सकते हैं?')}
             </div>
           ) : (
             <table aria-label={l('Daily quiz rankings', 'डेली क्विज़ रैंकिंग')}>
@@ -151,10 +114,17 @@ function DailyTable({ lang, saveProfile, onRank }: Props) {
               <tbody>
                 {board.rows.map(({ name, mine, score, answerMs, rank }, i) => (
                   <tr key={i} className={mine ? 'mine' : undefined}>
-                    <td>{rank}</td>
                     <td>
-                      <bdi>{name}</bdi>
-                      {mine && <small> {l('(You)', '(आप)')}</small>}
+                      <span className="rank-number" data-rank={rank}>
+                        {rank}
+                      </span>
+                    </td>
+                    <td>
+                      <span className="player">
+                        <Avatar name={name} />
+                        <bdi>{name}</bdi>
+                        {mine && <small> {l('(You)', '(आप)')}</small>}
+                      </span>
                     </td>
                     <td>
                       {score}/{dailyCount}
@@ -171,8 +141,27 @@ function DailyTable({ lang, saveProfile, onRank }: Props) {
           {board.total > 100 && (
             <p>{l('Top 100 players plus your own result.', 'शीर्ष 100 खिलाड़ी और आपका नतीजा।')}</p>
           )}
+          {!previous && saveProfile && !(result?.phase === 'done' && result.answerMs === undefined) && (
+            <button className="account-access" onClick={saveProfile} aria-haspopup="dialog">
+              {l('Sign in to rank in the daily quiz', 'डेली क्विज़ में रैंक के लिए लॉग इन करें')}
+              <ArrowRight />
+            </button>
+          )}
         </>
       )}
+      <details>
+        <summary>
+          <CircleHelp />
+          {l('How rankings work', 'रैंकिंग कैसे तय होती है')}
+          <ChevronDown />
+        </summary>
+        <p>
+          {l(
+            'Higher scores win. Faster answers break ties. Equal scores and times share a rank. Only signed-in players appear here. A new quiz starts at midnight IST.',
+            'ज़्यादा सही जवाब देने वाले आगे हैं। बराबरी पर कम समय लेने वाले आगे हैं। स्कोर और समय बराबर हों तो रैंक भी बराबर है। केवल लॉग इन किए खिलाड़ी यहाँ दिखते हैं। नया क्विज़ रात 12 बजे (IST) शुरू होता है।',
+          )}
+        </p>
+      </details>
     </div>
   )
 }

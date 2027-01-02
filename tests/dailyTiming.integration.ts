@@ -26,6 +26,26 @@ async function daily(port: number, cookie: string, action: object): Promise<Dail
   return (await (await post(port, cookie, 'daily', action)).json()).daily
 }
 
+test('Both leaderboard tabs share a limit that leaves daily questions playable', async () => {
+  const {
+    ports: [port],
+    stop,
+  } = await fixture(origin, '', {}, [19651, 19652])
+  try {
+    const cookie = await login(port)
+    const { day } = await daily(port, cookie, { type: 'status' })
+    const matchRankings = () => fetch('http://127.0.0.1:' + port + '/api/rankings', { headers: { cookie } })
+    for (let i = 0; i < 15; i++) {
+      assert.equal((await matchRankings()).status, 200)
+      assert.ok((await daily(port, cookie, { type: 'board', previous: false })).board)
+    }
+    assert.equal((await matchRankings()).status, 429)
+    assert.ok((await daily(port, cookie, { type: 'start', day, timed: true })).question)
+  } finally {
+    await stop()
+  }
+})
+
 test('Daily clocks run only during questions and membership determines current and final IST ranks', async () => {
   const {
     db,

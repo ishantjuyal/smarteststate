@@ -46,13 +46,34 @@ test('A guest can sign in with Google to rank a timed result and see the final r
     page.setDefaultTimeout(7000)
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
+    page.on('response', (r) => {
+      if (!r.ok() && r.url().endsWith('/api/daily'))
+        errors.push(`Daily ${r.request().postDataJSON().type} returned ${r.status()}`)
+    })
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const snap = (name: string) =>
       page.screenshot({ path: '.local/ranked-' + name + '.png', animations: 'disabled' })
     const modal = page.getByRole('dialog')
+    const rankings = page.getByRole('dialog', { name: 'Leaderboard' })
+    const dailyTab = rankings.getByRole('tab', { name: 'Daily Quiz', selected: true })
+    const matchesTab = rankings.getByRole('tab', { name: 'Matches', selected: true })
     await page.goto(base)
     await page.locator('.daily-kicker time').waitFor()
     await snap('home')
+    assert.equal(await button('Sign in to rank').count(), 0)
+    await button('View rankings').click()
+    await dailyTab.waitFor()
+    assert.equal(await rankings.getByRole('tab').count(), 2)
+    await dailyTab.focus()
+    await page.keyboard.press('ArrowRight')
+    await matchesTab.waitFor()
+    await page.keyboard.press('Home')
+    await dailyTab.waitFor()
+    await rankings.getByText('No ranked results yet.').waitFor()
+    await snap('empty')
+    await page.keyboard.press('Escape')
+    await rankings.waitFor({ state: 'hidden' })
+    assert.equal(await button('View rankings').evaluate((el) => el === document.activeElement), true)
     await button('Play daily quiz').click()
     for (const [i, card] of cards.entries()) {
       await page
@@ -71,6 +92,16 @@ test('A guest can sign in with Google to rank a timed result and see the final r
         assert.equal((await paused).status(), 200)
         await button('Resume challenge').click()
         assert.equal(await page.locator('.daily-game h3').textContent(), card.en.stem)
+      }
+      if (i === 3) {
+        const paused = page.waitForResponse(
+          (r) => r.url().endsWith('/api/daily') && r.request().postDataJSON().type === 'pause',
+        )
+        await button('Leaderboard').click()
+        await dailyTab.waitFor()
+        assert.equal((await paused).status(), 200)
+        await button('Close').click()
+        await page.locator('.daily-game h3').filter({ hasText: card.en.stem }).waitFor()
       }
       if (i === 9) await snap('expert')
       await page.locator('.daily-game .answers button').nth(card.answer).click()
@@ -100,9 +131,14 @@ test('A guest can sign in with Google to rank a timed result and see the final r
     const time = (await page.locator('.daily-time').innerText()).trim()
     assert.match(time, /^\d+(\.\d+)? seconds?$/)
     await snap('guest')
-    await button('Daily leaderboard').click()
+    await button('View rankings').click()
+    await dailyTab.waitFor()
     await modal.getByText(/No ranked results yet/).waitFor()
+    await button('Sign in to rank in the daily quiz').waitFor()
     await button('Yesterday').click()
+    await modal.getByText('No ranked results yesterday.').waitFor()
+    await rankings.getByRole('tab', { name: 'Matches' }).click()
+    await rankings.getByRole('tab', { name: 'Daily Quiz' }).click()
     await modal.getByText('No ranked results yesterday.').waitFor()
     await button('Close').click()
     await button('Sign in to rank').click()
@@ -111,11 +147,72 @@ test('A guest can sign in with Google to rank a timed result and see the final r
     await modal.getByLabel('Display name', { exact: true }).fill('MiraQuiz')
     await button('Save this player').click()
     await page.getByText('#1 today', { exact: true }).waitFor()
+    await snap('home-ranked')
+
+    // At the weekly cutoff an open board must drop the guest, and its newer
+    // overall standings must also replace the old homepage preview on close.
+    await page.locator('.preview .empty-board').waitFor()
+    const me = { name: 'MiraQuiz', rank: 1, played: 1, wins: 1, draws: 0, losses: 0, totalPoints: 20 }
+    const overall = '**/api/rankings?quiz=overall'
+    await page.route(overall, (route) =>
+      route.fulfill({ json: { quiz: 'overall', membersOnly: true, rows: [me], me } }),
+    )
+    await page.route(
+      overall,
+      (route) =>
+        route.fulfill({
+          json: { quiz: 'overall', nextSeasonInMs: 500, rows: [{ ...me, name: 'GuestOne' }] },
+        }),
+      { times: 1 },
+    )
+    await button('View all').click()
+    await rankings.getByText('GuestOne').waitFor()
+    await rankings.getByText('You ranked #1 with 20 points.').waitFor()
+    assert.equal(await rankings.getByText('GuestOne').count(), 0)
+    await button('Close').click()
+    await page.locator('.preview .mine').getByText('20 pts', { exact: true }).waitFor()
+
+    // Lose the connection after both tabs have loaded. Neither period selector
+    // should let the old scores appear under a different day or week.
+    await page.route('**/api/session', (route) => route.abort())
+    await page.route('**/api/ticket', (route) => route.abort(), { times: 1 })
+    await page.route(
+      '**/api/action',
+      async (route) => {
+        await rankings.getByText('You’re #1 of 1 today').waitFor()
+        await route.abort()
+      },
+      { times: 1 },
+    )
+    await button('Play a bot').click()
+    await button('View all').click()
+    await rankings.getByText('You ranked #1 with 20 points.').waitFor()
+    await rankings.getByRole('tab', { name: 'Daily Quiz' }).click()
+    const unavailable = rankings.getByRole('status').filter({ hasText: 'Rankings are unavailable' })
+    await unavailable.waitFor()
+    assert.ok(await button('Yesterday').isDisabled())
+    assert.equal(await rankings.getByRole('table').count(), 0)
+    assert.equal(await rankings.getByText(/You’re #|You finished #/).count(), 0)
+    await rankings.getByRole('tab', { name: 'Matches' }).click()
+    await unavailable.waitFor()
+    assert.ok(await rankings.getByLabel('Season').isDisabled())
+    assert.equal(await rankings.getByRole('table').count(), 0)
+    assert.equal(await rankings.getByText(/You ranked #/).count(), 0)
+    await page.unroute('**/api/session')
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await rankings.getByText('You ranked #1 with 20 points.').waitFor()
+    await page.unroute(overall)
+    await button('Close').click()
+
+    await page.getByRole('button', { name: /#1 today/ }).click()
+    await dailyTab.waitFor()
+    await modal.locator('.mine').waitFor()
+    await button('Close').click()
     await button('View today’s result').click()
     await page.getByText('You’re #1 of 1 today', { exact: true }).waitFor()
     assert.equal((await page.locator('.daily-time').innerText()).trim(), time)
     await snap('member')
-    await button('Daily leaderboard').click()
+    await button('You’re #1 of 1 today').click()
     await modal.locator('.mine').waitFor()
     assert.deepEqual(await modal.locator('.mine td').allTextContents(), [
       '1',
@@ -126,10 +223,13 @@ test('A guest can sign in with Google to rank a timed result and see the final r
     await snap('board')
     await button('Close').click()
     await page.setViewportSize({ width: 320, height: 750 })
-    await button('Daily leaderboard').click()
+    await button('You’re #1 of 1 today').click()
     await modal.locator('.mine').waitFor()
     assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth))
     await snap('board-narrow')
+    await page.setViewportSize({ width: 1280, height: 850 })
+    await snap('board-desktop')
+    await page.setViewportSize({ width: 320, height: 750 })
 
     // The board uses the match date and membership date. Leave the
     // append-only results ledger untouched by the limited game role.
@@ -141,8 +241,10 @@ test('A guest can sign in with Google to rank a timed result and see the final r
     await page.getByText(/You finished #1 out of 1 yesterday/).waitFor()
     await button('Play daily quiz').waitFor()
     await snap('return')
-    await button('Daily leaderboard').click()
+    await button('View rankings').click()
+    await dailyTab.waitFor()
     await modal.getByText(/No ranked results yet/).waitFor()
+    assert.equal(await button('Sign in to rank in the daily quiz').count(), 0)
     await button('Yesterday').click()
     await modal.getByText('You finished #1 of 1', { exact: true }).waitFor()
     assert.equal(await modal.locator('.mine td').last().textContent(), time.split(' ')[0] + 's')

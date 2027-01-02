@@ -1,6 +1,7 @@
 import type { Lang, MatchView, Mode, Quiz } from '../../shared/game'
 
 type Selection = { quiz: Quiz; language: Lang }
+export type RankingsEntry = 'header' | 'home_preview' | 'daily_home' | 'daily_result' | 'match_result'
 export type Play = Selection & {
   mode: Mode | 'daily'
   entry_point: 'home' | 'open_matches' | 'queue' | 'replay' | 'friend'
@@ -14,8 +15,7 @@ type Attempt = Play & {
 type Events = {
   site_visited: Selection
   quiz_selected: Selection & { previous_quiz: Quiz }
-  rankings_viewed: { entry_point: 'header' | 'home_preview'; language: Lang }
-  rules_viewed: { entry_point: 'header' | 'footer'; language: Lang }
+  rankings_viewed: { entry_point: RankingsEntry; language: Lang }
   play_clicked: Play & { attempt_id: string }
   search_started: Attempt & { is_queued: boolean }
   search_cancelled: Attempt

@@ -1,10 +1,12 @@
 # Big Head Quiz
 
-Pick **Trivia** or **Maths**, face another player or challenge Chip, and earn points under your own name. Each browser gets a public alias and a personal record. The leaderboard starts fresh every Monday. Your all-time points stay on your profile.
+Pick **Trivia** or **Maths**, face another player or challenge Chip, and earn points under your own name. Each browser gets a public alias and a personal record. Match rankings start fresh every Monday. Your all-time points stay on your profile.
 
 **The Big Ten** is a separate daily Bollywood quiz. Everyone gets the same ten questions in the same order. Play once a day and finish by midnight IST to keep your streak. There’s no countdown. You can read explanations at your own pace or return home to pause. Share your score, answer time and ten result tiles to challenge friends without revealing any answers.
 
-**Daily leaderboard** ranks signed-in players by correct answers first, then by total answering time. Exact ties share a rank. Guests can play and share privately. Saving or importing today’s guest result before midnight can put it on the board, provided the account has no earlier attempt for that edition. Come back the next day to see your final rank and the number of ranked finishers. Daily results never affect weekly match points.
+**Leaderboard** opens a dialog with two tabs. The header and daily quiz open **Daily Quiz** on Today. Choose Yesterday to see final results. The weekly preview and match results open **Matches**, where you can filter by quiz and week. Close the dialog to return to the same screen. Opening the leaderboard during a daily question pauses the timer.
+
+**Daily Quiz** ranks signed-in players by correct answers first, then by total answering time. Exact ties share a rank. Guests can play and share privately. Saving or importing today’s guest result before midnight can put it on the board, provided the account has no earlier attempt for that edition. Come back the next day to see your final rank and the number of ranked finishers. Daily results never affect weekly match points.
 
 ## Save a profile
 
@@ -33,7 +35,7 @@ Bollywood is the default for new players. The picker remembers your last selecti
 | Maths | Mental Maths | 5 problems of increasing difficulty, 25 seconds each | [Play Mental Maths](http://127.0.0.1:5173/?quiz=maths) |
 | Maths | Maths Sprint | As many problems as you can solve in 60 seconds | [Play Maths Sprint](http://127.0.0.1:5173/?quiz=sprint) |
 
-Use **Play live** to find another player or **Play a bot** to start immediately. When someone is waiting, the home page, public quiz pages and leaderboard show open matches across both categories. Tap **Join** beside a quiz to play the longest-waiting eligible opponent. You keep your usual quiz selection.
+Use **Play live** to find another player or **Play a bot** to start immediately. When someone is waiting, the home page, public quiz pages and the leaderboard’s **Matches** tab show open matches across both categories. Tap **Join** beside a quiz to play the longest-waiting eligible opponent. You keep your usual quiz selection.
 
 Each quiz has its own queue. After four seconds the search widens to other skill levels and shows all available alternatives. If someone else takes a spot first, your original search continues. You can cancel while searching. If nobody joins within 15 seconds, Chip steps in for a bot match.
 
@@ -53,7 +55,8 @@ The result determines how many **personal points** you earn. You need at least o
 - Each human participant must submit at least one answer and finish. Leaving early awards no points. Repeated early exits can pause live play for a minute.
 - Up to 25 ranked matches count per player per day across all quizzes and both modes, including at most five against the same live opponent. When either player reaches a limit, further affected matches are unranked. Limits reset at midnight IST.
 - Your profile shows all-time points and tracks wins, draws and losses across completed live and bot matches, including games after the limits. Chip has no profile or ranking.
-- **Leaderboard** shows this week or last week, for one quiz or Overall. Higher personal points rank first. Ties go to more wins, then fewer losses, then the earlier profile. The top 100 appear along with your own position if you rank below them. Weeks begin Monday at 00:00 IST.
+- The **Matches** tab shows this week or last week, for one quiz or Overall. Higher personal points rank first. Ties go to more wins, then fewer losses, then the earlier profile. The top 100 appear along with your own position if you rank below them. Weeks begin Monday at 00:00 IST.
+- Starting Monday, 4 January 2027, only players with accounts appear in match rankings and the homepage preview. Guests can still play. Saving a guest profile during the week includes that week's eligible matches. Earlier weeks keep their original rankings.
 
 ## Run locally
 
@@ -87,7 +90,7 @@ For an optional load test, run `npm run load -- 1000` or `npm run load -- 10000`
 
 ## How it works
 
-- **Web app.** React, TypeScript and Vite power the [match screens](web/src/main.tsx), [quiz picker and leaderboard](web/src/Competition.tsx) and [daily challenge](web/src/DailyChallenge.tsx). A signed, HTTP-only guest cookie lasts 30 days and renews on a session visit. Members can log in again after clearing cookies, changing devices or reaching the 30-day account session expiry.
+- **Web app.** React, TypeScript and Vite power the [match screens](web/src/main.tsx), [quiz picker](web/src/Competition.tsx), [leaderboard](web/src/Leaderboard.tsx) and [daily challenge](web/src/DailyChallenge.tsx). A signed, HTTP-only guest cookie lasts 30 days and renews on a session visit. Members can log in again after clearing cookies, changing devices or reaching the 30-day account session expiry.
 - **Gateway.** Vercel hosts the web app and [HTTP handlers](api/). The [gateway](gateway/proxy.ts) forwards only the game cookie and approved request fields to Railway. For real-time play, the browser uses a 30-second ticket to open a WebSocket directly to Railway. The cookie stays on the site. If the socket stalls, [useGame](web/src/useGame.ts) resumes through `POST /api/action` and reads back uncertain answers.
 - **Game service.** The [Node server](server/src/main.ts) owns match state and deadlines. [Matchmaking](server/src/matchmaking.ts) batches availability reads for `POST /api/open` separately from game heartbeats. At 15 seconds the server checks for a recent heartbeat and locks the guest row before assigning Chip. A cancelled search or completed pairing clears that row's queue entry. A disconnected search expires after 25 seconds without a heartbeat.
 - **Persistence.** Supabase Postgres stores player profiles, optional accounts, revocable sessions, private invitations, matches, results, daily editions, reports and events in the private `championship` schema. Row locks and `SKIP LOCKED` coordinate workers. Each server has a bounded pool and a dedicated `LISTEN` connection. Committed notifications supply each player with a separate view. Reconnects on any replica use the saved questions and answer order.

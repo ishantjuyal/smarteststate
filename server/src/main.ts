@@ -197,11 +197,8 @@ const server = createServer(async (req, res) => {
     // Networks that block the direct WebSocket can use the first-party HTTPS
     // gateway. Both paths share action limits, match locks and server deadlines.
     if (req.method === 'POST' && (url.pathname === '/api/action' || url.pathname === '/api/daily')) {
-      // Opening and answering ten questions must leave room to join or
-      // leave a head-to-head match immediately after seeing the result.
       const isDaily = url.pathname === '/api/daily'
-      if (limited((isDaily ? 'daily' : 'actions') + id, isDaily ? 50 : 30))
-        return send(429, { error: 'slow' })
+      if (!isDaily && limited('actions' + id, 30)) return send(429, { error: 'slow' })
       let body = ''
       for await (const chunk of req) {
         body += chunk
@@ -209,6 +206,10 @@ const server = createServer(async (req, res) => {
       }
       if (isDaily) {
         const action = parseDaily(body)
+        // Both leaderboard tabs share the rankings limit. Browsing them must
+        // leave room to pause, resume and finish an active quiz.
+        if (action?.type === 'board' ? limited('rankings' + id, 30) : limited('daily' + id, 50))
+          return send(429, { error: 'slow' })
         if (!action) return send(400, { error: 'invalid' })
         const daily = await playDaily(id, action, sessionKey, received)
         // Renew the same guest after a finish so streaks can exceed 30 days.

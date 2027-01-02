@@ -23,8 +23,7 @@ Every play includes `attempt_id`, `quiz`, `language`, `mode`, `entry_point` and 
 | `match_completed` | Same as start plus `duration_ms` and, where available, `verdict` (`win`, `loss`, `draw`). Daily completions omit the verdict. |
 | `match_aborted` | Match fields plus `had_started`, `leave_requested` and `round` starting at 1. Closing the daily allows resuming and sends no abort. |
 | `share_clicked` | `quiz`, `mode`, `language`. Counts the tap, independent of whether someone sent the result. |
-| `rankings_viewed` | `language` and `entry_point` (`header` or `home_preview`). |
-| `rules_viewed` | `language` and `entry_point` (`header` or `footer`). |
+| `rankings_viewed` | `language` and `entry_point`. The header (`header`), daily card (`daily_home`) and daily result (`daily_result`) open Daily Quiz. The weekly preview (`home_preview`) and match result (`match_result`) open Matches. Count each opening once. Changing tabs, filtering or refreshing adds no events. |
 
 ### Open challenges
 
@@ -64,7 +63,7 @@ For repeated plays use **Totals** in [Funnels](https://docs.mixpanel.com/docs/re
 | Question | Measurement |
 | --- | --- |
 | Which games are most popular? | Compare totals and unique players for `match_started` by `quiz` and `mode`. Compare `starting_quiz` with `quiz` for switches. `gk` means India Trivia. Filter `quiz=bollywood` and `mode=daily` for the new Big Ten. Use `mode=live` or `mode=bot` for head-to-head games. `quiz_selected` counts manual changes only. |
-| Which controls attract clicks? | Break down `play_clicked` by `entry_point`, `mode` and `is_open_match`. Compare header and home preview for `rankings_viewed`, and header and footer for `rules_viewed`. |
+| Which controls attract clicks? | Break down `play_clicked` by `entry_point`, `mode` and `is_open_match`. Compare `rankings_viewed` by `entry_point` to see how players reach the leaderboard. Before the tabs launched, `header` opened weekly match rankings. |
 | How often do people choose a bot? | On `play_clicked` filtered to `entry_point = home` and `mode` in live or bot, divide bot clicks by all clicks. For the share of actual bot games, divide bot starts by all `match_started` events. |
 | Do more people finish a game after searching? | Compare `search_started` → `match_completed` before and after the 15-second fallback. Hold `attempt_id` constant and break down completions by `mode`. Check live starts separately to spot any loss of live pairings. |
 | Do players finish automatic bot matches? | Follow `search_started` with `is_queued = true` → `match_started` with `mode = bot` and `entry_point = queue` → `match_completed`. The automatic switch keeps the same attempt and adds no click.  |
@@ -75,7 +74,7 @@ For repeated plays use **Totals** in [Funnels](https://docs.mixpanel.com/docs/re
 
 For **The Big Ten**, filter for `mode = daily`. The server confirms one start and one completion per guest per edition. A same-tab reload keeps the daily attempt ID, but a new tab may get a different ID. Use unique browsers and an IST day boundary to measure next-day returns. Use a separate funnel from a daily finish to the next live or bot start with a new attempt ID. A result share click measures intent. Count visits and completions with `is_match_link` to measure how shared links perform.
 
-The previous team selection event and team requirement flag were retired at the individual launch. Keep public aliases, points, result tiles and report contents out of Mixpanel.
+The previous team selection event and team requirement flag were retired at the individual launch. The `rules_viewed` event was retired when the How to play dialog was removed. Historical events record whether the player opened it from the header or footer. Keep public aliases, points, result tiles and report contents out of Mixpanel.
 
 Drop-off is an estimate. Closing a tab, losing connectivity or blocking analytics can all prevent a finish event. A server-confirmed abort can reflect an opponent leaving. A pairing timeout has `had_started = false`. Use [server counts](../deploy/metrics.sql) to cross-check early endings. See the [event list](../AGENTS.md#tracking-plan) for the exact triggers.
 

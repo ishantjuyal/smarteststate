@@ -1,0 +1,204 @@
+/* Keep the title and tabs in place while a long ranking scrolls. */
+dialog:has(.rankings) {
+  width: min(730px, 94vw);
+  max-width: 96vw;
+  overflow: hidden;
+}
+.modal:has(.rankings) {
+  --gutter: 24px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(90dvh - 4px);
+  padding: var(--gutter) 0 0;
+}
+.modal:has(.rankings) > .row {
+  padding: 0 var(--gutter);
+  margin-bottom: 16px;
+}
+.modal:has(.rankings) h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 31px;
+}
+.modal:has(.rankings) h2 svg {
+  width: 30px;
+  height: 30px;
+  fill: var(--yellow);
+}
+.modal:has(.rankings) .icon {
+  border: 1.5px solid var(--ink);
+}
+.rankings {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.rankings [role='tablist'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #f1eee7;
+  margin-inline: var(--gutter);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  gap: 5px;
+}
+.rankings [role='tab'] {
+  height: 44px;
+  font-size: 16px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  color: var(--muted);
+  font-weight: 800;
+}
+.rankings [role='tab']:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+.rankings [role='tab'][aria-selected='true'] {
+  background: var(--purple);
+  color: white;
+  border-color: var(--ink);
+  box-shadow: 0 2px var(--ink);
+}
+.rankings [role='tabpanel'] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px var(--gutter) var(--gutter);
+}
+.rankings .filters {
+  margin: 0;
+  gap: 6px;
+}
+.rankings .filters button {
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  min-height: 36px;
+}
+.rankings .match-filters {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.match-filters .dropdown {
+  font-size: 13px;
+}
+.match-filters select {
+  padding: 7px 24px 7px 10px;
+  min-height: 36px;
+}
+.rankings .match-filters .dropdown svg {
+  right: 6px;
+}
+.rankings .open-challenges:not(:empty) {
+  position: static;
+  margin: 16px 0 0;
+}
+.rankings th {
+  position: sticky;
+  top: -16px;
+}
+.rankings :is(th, td) {
+  padding: 11px 8px;
+}
+.rankings .rank-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 27px;
+  height: 27px;
+  font-weight: 800;
+  font-size: 14px;
+}
+.rankings .rank-number:is([data-rank='1'], [data-rank='2'], [data-rank='3']) {
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: var(--yellow);
+}
+.rankings .rank-number[data-rank='2'] {
+  background: #dee4ed;
+}
+.rankings .rank-number[data-rank='3'] {
+  background: #ffc49b;
+}
+.rankings .player {
+  min-width: 0;
+}
+.rankings .player bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rankings .player .avatar {
+  flex: none;
+}
+.rankings .mine td:first-child {
+  box-shadow: inset 3px 0 var(--purple);
+}
+.rankings details {
+  color: var(--muted);
+  font-size: 14px;
+}
+.rankings details:not([open]) summary {
+  margin-bottom: 0;
+}
+@media (max-width: 740px) {
+  .modal:has(.rankings) {
+    --gutter: 16px;
+  }
+  .modal:has(.rankings) h2 {
+    font-size: 25px;
+    gap: 8px;
+  }
+  .modal:has(.rankings) h2 svg {
+    width: 24px;
+    height: 24px;
+  }
+  .rankings [role='tab'] {
+    gap: 6px;
+    height: 40px;
+    font-size: 15px;
+  }
+  .rankings .match-filters {
+    display: grid;
+    gap: 10px;
+  }
+  .match-filters .dropdown {
+    grid-row: 1;
+    justify-self: start;
+  }
+  .rankings :is(th, td) {
+    font-size: 13px;
+    padding: 9px 5px;
+  }
+  .rankings .rank-number {
+    height: 24px;
+    min-width: 24px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 430px) {
+  .rankings .filters button {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .rankings .player .avatar {
+    width: 23px;
+  }
+  .rankings .player bdi {
+    flex: 1;
+  }
+  .rankings .player {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 370px) {
+  .modal:has(.rankings) {
+    --gutter: 12px;
+  }
+  .rankings .daily-board .player .avatar {
+    display: none;
+  }
+}

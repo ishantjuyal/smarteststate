@@ -115,6 +115,14 @@ test('Member eligibility is applied before ranking, including duplicate names an
     const older: Board = await (await api(one, 'rankings?season=previous', guest)).json()
     assert.ok(!older.membersOnly)
     assert.equal(older.me?.rank, 1)
+    // Both filters advance at the end of the current week, even when the older
+    // standings predate the members-only rollout.
+    const monday = Date.parse(season + 'T00:00:00+05:30') + 7 * 86_400_000
+    const current: Board = await (await api(two, 'rankings', guest)).json()
+    for (const result of [current, older]) {
+      assert.ok(result.nextSeasonInMs && result.nextSeasonInMs <= 7 * 86_400_000)
+      assert.ok(Math.abs(Date.now() + result.nextSeasonInMs - monday) < 10_000)
+    }
     // Even the viewer below the public cutoff can see their own position.
     await db.query(
       `with people as (

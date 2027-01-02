@@ -19,11 +19,9 @@ import {
   dailyStreak,
   editionDate,
   type DailyAction,
-  type DailyPosition,
   type DailyView,
 } from '../../shared/daily'
 import type { Lang } from '../../shared/game'
-import { DailyLeaderboard } from './DailyLeaderboard'
 import { requestDaily } from './dailyApi'
 import { Dialog } from './Dialog'
 import { QuizArt } from './QuizArt'
@@ -39,6 +37,7 @@ type Props = {
   ready: boolean
   active: boolean
   obscured: boolean
+  onRankings: () => void
   onActive: (visible: boolean) => void
   onSelect: (quiz: 'bollywood' | 'gk') => void
 }
@@ -82,6 +81,7 @@ export function DailyChallenge({
   active,
   obscured,
   onActive,
+  onRankings,
   onSelect,
 }: Props) {
   const [data, setData] = useState<DailyView>()
@@ -94,9 +94,6 @@ export function DailyChallenge({
   const [sharing, setSharing] = useState(false)
   const request = useRef<AbortController | null>(null)
   const clock = useRef<Extract<DailyAction, { type: 'pause' }> | null>(null)
-  const updateRank = useCallback((standing: DailyPosition) => {
-    setData((current) => (current?.phase === 'done' ? { ...current, standing } : current))
-  }, [])
   const l = (en: string, hi: string) => (lang === 'hi' ? hi : en)
   const label = l('The Big Ten', 'द बिग टेन')
   // An India edition already started before the switch stays live until midnight IST.
@@ -181,6 +178,13 @@ export function DailyChallenge({
       window.removeEventListener('online', refresh)
     }
   }, [ready, active, load])
+  // A refreshed leaderboard can change the current rank while the result stays mounted.
+  const wasObscured = useRef(false)
+  useEffect(() => {
+    const returned = wasObscured.current && !obscured
+    wasObscured.current = obscured
+    if (returned && ready && data?.standing && !reveal && !request.current) void load({ type: 'status' })
+  }, [obscured, ready, data?.standing, reveal, load])
   const pause = useCallback(() => {
     if (!clock.current) return
     void requestDaily(clock.current).catch(() => {})
@@ -303,7 +307,27 @@ export function DailyChallenge({
       )}
     </p>
   )
-  const leaderboard = <DailyLeaderboard lang={lang} saveProfile={saveProfile} onRank={updateRank} />
+  const leaderboard = (
+    <button className="daily-board-link" onClick={onRankings} aria-haspopup="dialog" data-nosnippet="">
+      <Trophy aria-hidden="true" />
+      {data?.standing && active ? (
+        <strong>
+          {l(
+            `You’re #${data.standing.rank} of ${data.standing.total} today`,
+            `आज आपकी रैंक #${data.standing.rank} है, कुल ${data.standing.total} खिलाड़ी`,
+          )}
+        </strong>
+      ) : (
+        <>
+          {data?.standing && (
+            <strong>{l(`#${data.standing.rank} today`, `आज #${data.standing.rank}`)}</strong>
+          )}
+          {l('View rankings', 'रैंकिंग देखें')}
+        </>
+      )}
+      <ArrowRight aria-hidden="true" />
+    </button>
+  )
   const signIn = saveProfile && (
     <button className="text daily-sign-in" onClick={saveProfile} aria-haspopup="dialog">
       {l('Sign in to rank', 'रैंक के लिए लॉग इन करें')}
@@ -384,14 +408,7 @@ export function DailyChallenge({
               {!data?.unavailable && timer}
             </div>
           </div>
-          <div className="daily-ranking-links" data-nosnippet="">
-            {leaderboard}
-            {data?.standing ? (
-              <strong>{l(`#${data.standing.rank} today`, `आज #${data.standing.rank}`)}</strong>
-            ) : (
-              signIn
-            )}
-          </div>
+          {leaderboard}
           {feedback}
         </div>
       </section>
@@ -418,15 +435,7 @@ export function DailyChallenge({
         </div>
         <Progress results={data.results} />
         <div className="daily-rank" data-nosnippet="">
-          {data.standing ? (
-            <strong className="daily-place">
-              <Trophy />
-              {l(
-                `You’re #${data.standing.rank} of ${data.standing.total} today`,
-                `आज आपकी रैंक #${data.standing.rank} है, कुल ${data.standing.total} खिलाड़ी`,
-              )}
-            </strong>
-          ) : time && saveProfile ? (
+          {time && saveProfile ? (
             <>
               <p>
                 {l(
@@ -439,7 +448,7 @@ export function DailyChallenge({
           ) : !time ? (
             <p>
               {l(
-                'This untimed result counts toward your streak only.',
+                'This quiz started without a timer. Your streak counts, and you can rank in tomorrow’s quiz.',
                 'बिना समय वाला यह नतीजा सिर्फ़ आपकी स्ट्रीक में जुड़ता है।',
               )}
             </p>

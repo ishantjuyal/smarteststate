@@ -548,10 +548,6 @@ body:has(dialog[open]) {
 .rules td {
   text-align: center;
 }
-.rules button {
-  color: var(--red);
-  justify-self: start;
-}
 textarea {
   width: 100%;
   padding: 12px;

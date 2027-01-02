@@ -267,11 +267,13 @@ export function PlayerCard({
   lang,
   details,
   account,
+  reset,
 }: {
   profile: Profile
   lang: Lang
   details: () => void
   account: () => void
+  reset: () => void
 }) {
   const l = labels(lang)
   return (
@@ -328,7 +330,23 @@ export function PlayerCard({
           : l('Save profile or log in', 'प्रोफ़ाइल सहेजें या लॉग इन करें')}
         <ArrowRight />
       </button>
+      {p.account === 'guest' && (
+        <button className="text delete-guest" onClick={reset}>
+          {l('Delete guest profile', 'गेस्ट प्रोफ़ाइल हटाएँ')}
+        </button>
+      )}
     </section>
+  )
+}
+
+export function RankingsUnavailable({ lang }: { lang: Lang }) {
+  return (
+    <p role="status">
+      {labels(lang)(
+        'Rankings are unavailable. Check your connection.',
+        'रैंकिंग उपलब्ध नहीं है। अपना इंटरनेट कनेक्शन जाँचें।',
+      )}
+    </p>
   )
 }
 
@@ -346,81 +364,99 @@ export function Standings({
   const l = labels(lang)
   const [scope, setScope] = useState<RankingScope>('overall')
   const [previous, setPrevious] = useState(false)
-  const [board, setBoard] = useState<Board>()
+  const url = '/api/rankings?quiz=' + scope + (previous ? '&season=previous' : '')
+  const [result, setResult] = useState<{ url: string; board: Board }>()
+  const board = ready && result?.url === url ? result.board : undefined
   const [failed, fail] = useState(false)
   const [reload, retry] = useState(0)
   useEffect(() => {
+    setResult(undefined)
+    fail(false)
     if (!ready) return
     const controller = new AbortController()
+    let timer: number
     async function fetchBoard() {
-      setBoard(undefined)
-      fail(false)
       try {
-        const res = await fetch('/api/rankings?quiz=' + scope + (previous ? '&season=previous' : ''), {
+        const res = await fetch(url, {
           cache: 'no-store',
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
         })
         if (!res.ok) throw Error()
         const data: Board = await res.json()
-        if (!controller.signal.aborted) setBoard(data)
+        if (controller.signal.aborted) return
+        setResult({ url, board: data })
+        if (data.nextSeasonInMs !== undefined)
+          timer = window.setTimeout(() => retry((v) => v + 1), data.nextSeasonInMs + 250)
       } catch {
         if (!controller.signal.aborted) fail(true)
       }
     }
     void fetchBoard()
-    return () => controller.abort()
-  }, [scope, previous, ready, reload])
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [url, ready, reload])
   const rows = board?.rows.slice(0, more ? 3 : 100) ?? []
   if (board?.me && board.me.rank > rows.length) rows.push(board.me)
   const mine = board?.me
   return (
-    <section className={more ? 'box standings preview' : 'box standings full'} data-nosnippet="">
-      <div className="row boardhead">
-        <h2>
-          <Trophy />
-          {more ? l('This week', 'इस हफ़्ते') : l('Leaderboard', 'लीडरबोर्ड')}
-        </h2>
-        {more ? (
-          <button className="text" onClick={more}>
+    <section className={more ? 'box standings preview' : 'standings full'} data-nosnippet="">
+      {more ? (
+        <div className="row boardhead">
+          <h2 aria-label={l('Match rankings · This week', 'मैच रैंकिंग · इस हफ़्ते')}>
+            <Trophy />
+            <span>
+              {l('Match rankings', 'मैच रैंकिंग')}
+              <small>{l('This week', 'इस हफ़्ते')}</small>
+            </span>
+          </h2>
+          <button className="text" onClick={more} aria-haspopup="dialog">
             {l('View all', 'सभी देखें')}
             <ArrowRight />
           </button>
-        ) : (
-          <label className="dropdown">
-            <select
-              aria-label={l('Season', 'सप्ताह')}
-              value={Number(previous)}
-              onChange={(e) => setPrevious(e.target.value === '1')}
-            >
-              <option value="0">{l('This week', 'इस हफ़्ते')}</option>
-              <option value="1">{l('Last week', 'पिछले हफ़्ते')}</option>
-            </select>
-            <ChevronDown />
-          </label>
-        )}
-      </div>
-      {!more && (
+        </div>
+      ) : (
         <>
-          <div className="filters" role="group" aria-label={l('Rankings by quiz', 'क्विज़ रैंकिंग')}>
-            {rankingScopes.map((q) => (
-              <button key={q} aria-pressed={q === scope} onClick={() => setScope(q)}>
-                {quizName(q, lang)}
-              </button>
-            ))}
+          <div className="match-filters">
+            <div className="filters" role="group" aria-label={l('Rankings by quiz', 'क्विज़ रैंकिंग')}>
+              {rankingScopes.map((q) => (
+                <button key={q} disabled={!ready} aria-pressed={q === scope} onClick={() => setScope(q)}>
+                  {quizName(q, lang)}
+                </button>
+              ))}
+            </div>
+            <label className="dropdown">
+              <select
+                aria-label={l('Season', 'सप्ताह')}
+                disabled={!ready}
+                value={Number(previous)}
+                onChange={(e) => setPrevious(e.target.value === '1')}
+              >
+                <option value="0">{l('This week', 'इस हफ़्ते')}</option>
+                <option value="1">{l('Last week', 'पिछले हफ़्ते')}</option>
+              </select>
+              <ChevronDown />
+            </label>
           </div>
-          <p className="rank-summary">
-            {mine
-              ? l(
-                  `You ranked #${mine.rank} with ${format(mine.totalPoints)} points.`,
-                  `आपकी रैंक #${mine.rank} है और ${format(mine.totalPoints)} अंक हैं।`,
-                )
-              : board?.membersOnly
-                ? l('Top 100 members by weekly points', 'साप्ताहिक अंक के अनुसार शीर्ष 100 सदस्य')
-                : l('Top 100 players by weekly points', 'साप्ताहिक अंक के अनुसार शीर्ष 100 खिलाड़ी')}
-          </p>
+          {board && (
+            <p className={mine ? 'rank-summary daily-place' : 'rank-summary'}>
+              {mine && <Trophy aria-hidden="true" />}
+              {mine
+                ? l(
+                    `You ranked #${mine.rank} with ${format(mine.totalPoints)} points.`,
+                    `आपकी रैंक #${mine.rank} है और ${format(mine.totalPoints)} अंक हैं।`,
+                  )
+                : board.membersOnly
+                  ? l('Top 100 members by weekly points', 'साप्ताहिक अंक के अनुसार शीर्ष 100 सदस्य')
+                  : l('Top 100 players by weekly points', 'साप्ताहिक अंक के अनुसार शीर्ष 100 खिलाड़ी')}
+            </p>
+          )}
         </>
       )}
-      {failed ? (
+      {!ready && !more ? (
+        <RankingsUnavailable lang={lang} />
+      ) : failed ? (
         <button className="text" onClick={() => retry((v) => v + 1)}>
           {l('Can’t load rankings. Retry', 'रैंकिंग नहीं मिली। फिर कोशिश करें')}
         </button>
@@ -459,7 +495,11 @@ export function Standings({
           <tbody>
             {rows.map((row) => (
               <tr key={row.rank} className={row.rank === mine?.rank ? 'mine' : ''}>
-                <td className="place">{row.rank}</td>
+                <td className="place">
+                  <span className="rank-number" data-rank={row.rank}>
+                    {row.rank}
+                  </span>
+                </td>
                 <td>
                   <span className="player">
                     <Avatar name={row.name} />
@@ -486,7 +526,7 @@ export function Standings({
       )}
       {board?.membersOnly && saveProfile && !previous && (
         <button className="account-access" aria-haspopup="dialog" onClick={saveProfile}>
-          {l('Save your profile to join the leaderboard', 'लीडरबोर्ड में शामिल होने के लिए प्रोफ़ाइल सहेजें')}
+          {l('Sign in to rank in matches', 'मैच रैंकिंग के लिए लॉग इन करें')}
           <ArrowRight />
         </button>
       )}

@@ -244,7 +244,8 @@ if (
   throw Error('MEMBERS_BOARD_FROM must be a Monday in YYYY-MM-DD format')
 
 export async function board(previous: boolean, quiz: RankingScope = 'overall', id?: string): Promise<Board> {
-  const week = calendar(now())
+  const time = now()
+  const week = calendar(time)
   const season = previous ? week.previous : week.season
   const membersOnly = !!cutover && season >= cutover
   const { rows } = await pool.query<Totals & { rank: number }>(
@@ -263,7 +264,9 @@ export async function board(previous: boolean, quiz: RankingScope = 'overall', i
     select * from standings s where rank <= $3 or s.player=$4 order by rank`,
     [season, quiz === 'overall' ? null : quiz, boardSize, id, membersOnly],
   )
-  const result: Board = { season, quiz, previous: week.previous, rows: [] }
+  // Both week filters roll over at the same Monday midnight. Use the server clock.
+  const nextSeasonInMs = Date.parse(week.season + 'T00:00:00+05:30') + 7 * 86_400_000 - time
+  const result: Board = { season, quiz, previous: week.previous, nextSeasonInMs, rows: [] }
   if (membersOnly) result.membersOnly = true
   for (const row of rows) {
     const standing = { ...publicRecord(row), rank: row.rank }

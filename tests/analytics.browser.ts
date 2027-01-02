@@ -58,7 +58,15 @@ async function serve(page: Page, deployment: string) {
       })
     }
     if (path === '/api/session') return route.fulfill({ json: { now: 1000, view: home } })
-    if (path === '/api/daily' && request.postDataJSON().type === 'status')
+    if (path === '/api/rankings') return route.fulfill({ json: { rows: [], membersOnly: true } })
+    if (path === '/api/daily') {
+      const { type, previous } = request.postDataJSON()
+      assert.ok(type === 'status' || type === 'board')
+      const board = {
+        day: previous ? '2026-12-25' : '2026-12-26',
+        rows: [{ rank: 1, name: 'private-leader', score: 9, answerMs: 41000 }],
+        total: 1,
+      }
       return route.fulfill({
         json: {
           now: Date.parse('2026-12-26T12:00:00Z'),
@@ -68,9 +76,12 @@ async function serve(page: Page, deployment: string) {
             phase: 'done',
             streak: 1,
             results: Array(10).fill(true),
+            answerMs: 45000,
+            ...(type === 'board' && { board }),
           },
         },
       })
+    }
     if (path === '/api/ticket') return route.abort()
     if (path === '/api/action') {
       const action = request.postDataJSON()
@@ -137,13 +148,32 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
     const page = await browser.newPage()
     const { events, requests, errors } = await serve(page, 'production')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const leaderboard = page.getByRole('dialog', { name: 'Leaderboard', exact: true })
+    const tab = (name: string) => leaderboard.getByRole('tab', { name, exact: true })
+    const closeBoard = () => leaderboard.getByRole('button', { name: 'Close', exact: true }).click()
+    assert.equal(await button('How to play').count(), 0)
+    assert.equal(await button('Rules & privacy').count(), 0)
     assert.equal(await button('Bollywood').getAttribute('aria-pressed'), 'true')
     await button('View today’s result').click()
     await button('Play Bollywood').click()
     assert.equal(await button('Bollywood').getAttribute('aria-pressed'), 'true')
     await button('Leaderboard').click()
-    await button('Play').click()
+    await leaderboard.getByText('private-leader').waitFor()
+    await button('Yesterday').click()
+    await tab('Matches').click()
+    await page.getByLabel('Season').selectOption({ label: 'Last week' })
+    await tab('Daily Quiz').click()
+    await page.keyboard.press('Escape')
+    await button('View all').click()
+    assert.equal(await tab('Matches').getAttribute('aria-selected'), 'true')
+    await closeBoard()
+    await button('View rankings').click()
+    assert.equal(await tab('Daily Quiz').getAttribute('aria-selected'), 'true')
+    await closeBoard()
     await button('View today’s result').click()
+    await button('View rankings').click()
+    assert.equal(await tab('Daily Quiz').getAttribute('aria-selected'), 'true')
+    await closeBoard()
     await button('Try India Trivia').click()
     assert.equal(await button('India Trivia').getAttribute('aria-pressed'), 'true')
     await button('Play live').click()
@@ -185,19 +215,28 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
       'Big Head Quiz · India Trivia · 1/5\n🟩⬜⬜⬜⬜\n\nCan you beat it?\nhttps://quiz.test/?ref=match&quiz=gk',
     )
     await card.getByRole('button', { name: 'Close' }).click()
-    await button('Back home').click()
-    const sent = (event: string) =>
+    const sent = (marker: string) =>
       page.waitForResponse(
         (response) =>
           response.url().startsWith('https://api-js.mixpanel.com/track') &&
-          !!response.request().postData()?.includes(event),
+          !!response.request().postData()?.includes(marker),
       )
-    await Promise.all([sent('rules_viewed'), button('Rules & privacy').click()])
+    // The first four leaderboard views may still be batched. Wait for the final entry point.
+    await Promise.all([sent('match_result'), button('View match rankings').click()])
+    assert.equal(await tab('Matches').getAttribute('aria-selected'), 'true')
+    await closeBoard()
+    await button('Back home').click()
+    await openProfile(page)
     assert.deepEqual(
-      events.map((e) => e.event),
+      events.map(({ event, properties }) =>
+        event === 'rankings_viewed' ? [event, properties.entry_point, properties.language] : event,
+      ),
       [
         'site_visited',
-        'rankings_viewed',
+        ['rankings_viewed', 'header', 'en'],
+        ['rankings_viewed', 'home_preview', 'en'],
+        ['rankings_viewed', 'daily_home', 'en'],
+        ['rankings_viewed', 'daily_result', 'en'],
         'quiz_selected',
         'play_clicked',
         'search_started',
@@ -206,7 +245,7 @@ test('Mixpanel reports only explicit events, strips URLs, resets identity and st
         'match_started',
         'match_completed',
         'share_clicked',
-        'rules_viewed',
+        ['rankings_viewed', 'match_result', 'en'],
       ],
     )
     const first = events[0].properties

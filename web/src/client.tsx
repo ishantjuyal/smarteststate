@@ -8,6 +8,7 @@ import './account.css'
 import './daily.css'
 import './friend.css'
 import './style.css'
+import './leaderboard.css'
 import './explore.css'
 
 const root = document.getElementById('root')!

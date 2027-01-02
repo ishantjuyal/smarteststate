@@ -3,11 +3,13 @@ import { X } from 'lucide-react'
 
 export function Dialog({
   title,
+  icon,
   onClose,
   locked,
   children,
 }: {
   title: string
+  icon?: ReactNode
   onClose: () => void
   locked?: boolean
   children: ReactNode
@@ -31,7 +33,10 @@ export function Dialog({
     >
       <div className="modal">
         <div className="row">
-          <h2>{title}</h2>
+          <h2>
+            {icon}
+            {title}
+          </h2>
           <button className="icon" disabled={locked} aria-label="Close" onClick={onClose}>
             <X />
           </button>

@@ -83,6 +83,7 @@ export type Standing = Pick<Profile, 'name' | 'played' | 'totalPoints' | 'wins' 
 }
 export type Board = {
   membersOnly?: boolean
+  nextSeasonInMs?: number
   quiz: RankingScope
   season: string
   previous: string

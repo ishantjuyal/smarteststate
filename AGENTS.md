@@ -24,8 +24,7 @@ UI events originate in [main.tsx](web/src/main.tsx), [DailyChallenge.tsx](web/sr
 | --- | --- | --- |
 | `site_visited` | App mounts once per document, including public quiz pages | `quiz` (selected match quiz on a quiz page or match link, otherwise `bollywood`), `language`, acquisition fields |
 | `quiz_selected` | Player changes the match quiz in the picker or on the daily result screen | `quiz`, `previous_quiz`, `language` |
-| `rankings_viewed` | Full board opens | `entry_point` (header or home_preview), `language` |
-| `rules_viewed` | Rules open | `entry_point` (header or footer), `language` |
+| `rankings_viewed` | Count each leaderboard opening once. Tab changes, filters and refreshes are silent. | `entry_point` (header, daily_home, daily_result, home_preview or match_result), `language` |
 | `play_clicked` | New daily quiz, live play, bot, Join, Accept challenge, Start match, Rematch, Accept rematch or replay tapped. Automatic bot matches add no click. | `attempt_id`, `entry_point`, `quiz`, `mode`, `is_open_match` |
 | `search_started` | Server accepts a new public live attempt | `attempt_id`, `starting_quiz`, `is_queued` |
 | `search_cancelled` | Cancel search returns the player home | `attempt_id`, `wait_ms` |
@@ -43,6 +42,6 @@ The Big Ten uses `quiz = bollywood` with `mode = daily` and keeps its attempt se
 ## Adding or modifying an event
 
 1. Use stable `snake_case` event and property names, with past-tense verbs for actions. Use numeric or boolean types for measures and flags. Omit inapplicable fields.
-2. Add the event to the typed map and call the shared helper in the relevant handler. For example, `trackEvent('rules_viewed', { entry_point: 'footer', language: lang })`.
+2. Add the event to the typed map and call the shared helper in the relevant handler. For example, `trackEvent('rankings_viewed', { entry_point: 'header', language: lang })`.
 3. Count outcomes after confirmation. Avoid repeating events on polls, timers, rerenders, reloads or reconnections. Update this list and the tests.
 4. Run `npm test`, `npm run build` and `npm run test:ui` with the local database available. Intercept all analytics requests in tests. Verify real traffic in Mixpanel Events after an authorized production deployment.

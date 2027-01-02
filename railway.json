@@ -10,7 +10,7 @@
   "environments": {
     "production": {
       "deploy": {
-        "startCommand": "env APP_ORIGIN=https://www.bigheadquiz.com node server/dist/server/src/main.js"
+        "startCommand": "env APP_ORIGIN=https://www.bigheadquiz.com MEMBERS_BOARD_FROM=2027-01-04 node server/dist/server/src/main.js"
       }
     }
   }

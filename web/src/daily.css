@@ -390,9 +390,6 @@
   }
 }
 
-/* The daily competition is separate from weekly match points. */
-.board-links,
-.daily-ranking-links,
 .daily-stats,
 .daily-board-date,
 .daily-place,
@@ -401,20 +398,11 @@
   align-items: center;
   gap: 8px;
 }
-.board-links,
 .daily-board-date {
   justify-content: space-between;
 }
-.board-links {
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-.board-links .back {
-  margin-bottom: 0;
-}
-.daily-board-link,
-.daily-ranking-links strong {
-  min-height: 36px;
+.daily-board-link {
+  min-height: 40px;
   font-size: 14px;
   gap: 6px;
   font-weight: 800;
@@ -428,20 +416,13 @@
   color: var(--ink);
   fill: var(--yellow);
 }
-.daily-ranking-links {
-  margin-top: 14px;
-  flex-wrap: wrap;
-  gap: 4px 20px;
+.daily-hero .daily-board-link {
+  margin-top: 10px;
 }
-.daily-ranking-links strong {
-  display: inline-flex;
-  align-items: center;
-}
-.daily-hero .daily-sign-in {
-  color: var(--ink);
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.daily-hero .daily-board-link strong {
+  border-right: 1px solid #40321c70;
+  padding-right: 10px;
+  margin-right: 4px;
 }
 .daily-topic .level {
   display: inline-block;
@@ -482,7 +463,7 @@
 .daily-rank {
   width: min(400px, 100%);
   background: var(--lavender);
-  padding: 14px 12px 6px;
+  padding: 10px 12px;
   border-radius: 15px;
   text-wrap: balance;
 }
@@ -501,8 +482,9 @@
   font-size: 18px;
   font-weight: 850;
 }
-.daily-place + .daily-board-link .lucide-trophy {
-  display: none;
+.daily-rank .daily-board-link strong {
+  font-size: clamp(15px, 4vw, 18px);
+  font-weight: 850;
 }
 .daily-board {
   display: grid;
@@ -521,33 +503,24 @@
   color: var(--muted);
   text-align: left;
 }
-.daily-board .text {
-  text-align: left;
-  justify-self: start;
+.daily-board .account-access {
+  margin: 0;
+}
+.daily-board .untimed {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--lavender);
+  color: var(--ink);
 }
 .daily-board-date {
   font-size: 14px;
   font-weight: 750;
 }
-.daily-board .daily-place {
+.rankings .daily-place {
   font-size: 16px;
   background: var(--lavender);
   border-radius: 12px;
   padding: 10px;
-}
-.daily-board :is(td, th) {
-  padding: 12px 8px;
-}
-.daily-board :is(td, th):first-child {
-  text-align: center;
-  width: 6%;
-}
-.daily-board :is(td, th):nth-child(2) {
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-.daily-board small {
-  color: var(--purple);
 }
 .daily-board-empty {
   display: grid;
@@ -565,13 +538,7 @@
   fill: var(--yellow);
 }
 @media (max-width: 700px) {
-  .daily-ranking-links {
-    margin-top: 10px;
-    gap: 0 14px;
-  }
-  .daily-board-link,
-  .daily-ranking-links strong,
-  .daily-hero .daily-sign-in {
+  .daily-board-link {
     font-size: 13px;
   }
   .daily-stats .daily-time,
@@ -595,9 +562,6 @@
   .daily-board .filters button {
     min-height: 36px;
     font-size: 13px;
-  }
-  .modal:has(.daily-board) {
-    padding: 18px 14px;
   }
   .daily-topic .level {
     margin-inline-start: 4px;
